@@ -107,6 +107,13 @@ export const OG_PAGES: readonly OgPage[] = [
     lines: ["tokens and coinbase stocks on base", "price, change and pool depth", "charts from on-chain trades"],
   },
   {
+    id: "stocks",
+    path: "markets / base stocks",
+    title: "stocks - quadra",
+    description: "435 coinbase tokenized stocks on base with live dex prices, volume, liquidity, chainlink nav and stock-paired coin launches.",
+    lines: ["435 tokenized stocks on base", "live dex price, depth and chainlink nav", "trade or launch paired with a stock"],
+  },
+  {
     id: "weekend",
     path: "research / weekend",
     title: "weekend - quadra",
@@ -159,6 +166,8 @@ const ALIAS: Readonly<Record<string, string>> = {
   basket: "basket",
   "folder-money": "basket",
   markets: "markets",
+  stocks: "stocks",
+  token: "markets",
   weekend: "weekend",
   wallet: "wallet",
   profile: "profile",

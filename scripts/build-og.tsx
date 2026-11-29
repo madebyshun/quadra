@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
-import { OgCard, OG_H, OG_W, XHeader, XPost, X_POSTS } from "@/features/og/OgCard";
+import { OgCard, OG_H, OG_W, XHeader, XPost, X_POSTS, X_POST_H, X_POST_W } from "@/features/og/OgCard";
 import { OG_PAGES } from "@/server/og";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,7 +36,7 @@ try {
   const posts = join(BANNERS, "x-posts");
   mkdirSync(posts, { recursive: true });
   for (const post of X_POSTS) {
-    renderPng(renderToStaticMarkup(<XPost post={post} />), join(posts, `${post.id}.png`), 1080, 1080);
+    renderPng(renderToStaticMarkup(<XPost post={post} artwork={machine} />), join(posts, `${post.id}.png`), X_POST_W, X_POST_H);
   }
 } finally {
   rmSync(work, { recursive: true, force: true });

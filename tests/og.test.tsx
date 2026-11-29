@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { injectMeta, metaFor, OG_PAGES } from "@/server/og";
-import { OgCard, MACHINE, splitAt, XHeader, XPost, X_POSTS } from "@/features/og/OgCard";
+import { OgCard, MACHINE, splitAt, XHeader, XPost, X_POSTS, X_POST_H, X_POST_W } from "@/features/og/OgCard";
 import middleware, { config } from "../scripts/og-middleware-draft";
 
 /**
@@ -19,6 +19,8 @@ const at = (path: string) => new URL(`https://quadra.test${path}`);
 describe("which card a link gets", () => {
   it("is the window's for a ?do= link, the route's for a page, and the desktop's otherwise", () => {
     expect(metaFor(at("/?do=basket")).id).toBe("basket");
+    expect(metaFor(at("/?do=stocks")).id).toBe("stocks");
+    expect(metaFor(at("/?do=token&t=0x1")).id).toBe("markets");
     expect(metaFor(at("/?do=collateral")).id).toBe("research");
     expect(metaFor(at("/?do=x402")).id).toBe("agents");
     expect(metaFor(at("/about")).id).toBe("about");
@@ -133,5 +135,10 @@ it("renders the home brand, about card, long headline, X header, and all X post 
   for (const post of X_POSTS) {
     render(<XPost post={post} />);
     expect(screen.getByRole("img", { name: post.label })).toHaveTextContent(post.first);
+    const file = resolve(ROOT, "public", "brand", "banners", "x-posts", `${post.id}.png`);
+    expect(existsSync(file), `public/brand/banners/x-posts/${post.id}.png — run npm run build:og`).toBe(true);
+    const head = readFileSync(file).subarray(16, 24);
+    expect([head.readUInt32BE(0), head.readUInt32BE(4)], post.id).toEqual([X_POST_W, X_POST_H]);
   }
+  render(<XPost post={X_POSTS.find((p) => p.id === "desktop")!} artwork={MACHINE} />);
 });
