@@ -178,21 +178,48 @@ describe("the card's layout helpers", () => {
 });
 
 describe("the card", () => {
-  it("draws one 1600×900 SVG: picture, WordArt, display name, handle and followers, quote — shipped only for a builder", () => {
+  it("draws one 1600×900 Folio SVG from real X facts: portrait, serif title, indigo slab, sage machine note, and footer caveat", () => {
     const w = cardWords(SHUN, 0, NOW);
-    const { container, rerender } = render(<CardSvg user={SHUN} words={w} picture={null} />);
+    const { container, rerender } = render(<CardSvg user={SHUN} words={{ ...w, title: "AI ECOSYSTEM FARMER" }} picture={null} />);
     const svg = screen.getByRole("img", { name: "Base card for Shun Tr" });
     expect(svg).toHaveAttribute("viewBox", "0 0 1600 900");
     expect(container.querySelector('[aria-label="pixel portrait"]')).not.toBeNull();
-    expect(container.querySelector('[aria-label="shipped!"]')).not.toBeNull();
-    expect(svg).toHaveTextContent("@madebyshun · 2.2K followers");
-    expect(svg).toHaveTextContent("BASE 8453");
-    rerender(<CardSvg user={{ ...DRIL, name: "a display name that is far too long to fit on one line of the card" }} words={{ ...w, title: "MEME LORD", quote: "word ".repeat(60) }} picture="data:image/png;base64,AAA" />);
+    expect(container.querySelector('[aria-label="AI ECOSYSTEM FARMER"]')).not.toBeNull();
+    expect(svg).toHaveTextContent("PORTRAIT.PICT");
+    expect(svg).toHaveTextContent("12×12 COBALT");
+    expect(svg).toHaveTextContent("@madebyshun");
+    expect(svg).toHaveTextContent("2.2K FOLLOWERS");
+    expect(svg).toHaveTextContent("JOINED DEC 2024");
+    expect(svg).toHaveTextContent("NO WALLET CONNECT");
+    expect(svg).toHaveTextContent("01 / BASE CARD · GENERATED FROM X HANDLE");
+    expect(svg).toHaveTextContent("NETWORKBase 8453FOLLOWERS2.2KSTATUSShipping");
+    expect(svg).toHaveTextContent("02 / MACHINE NOTE");
+    expect(svg).toHaveTextContent(`${BRAND.slug} / printed on base 8453 / nothing stored`);
+    expect(svg).toHaveTextContent(`make yours: ${window.location.host}/?do=card`);
+
+    rerender(<CardSvg user={{ ...DRIL, name: "a display name that is far too long to fit cleanly on one single line of the card" }} words={{ ...w, title: "MEME LORD", quote: "word ".repeat(60) }} picture="data:image/png;base64,AAA" />);
     expect(container.querySelector("image")).toHaveAttribute("href", "data:image/png;base64,AAA");
-    expect(container.querySelector('[aria-label="shipped!"]')).toBeNull();
-    expect(container.querySelector('[textLength="880"]')).not.toBeNull();
+    expect(svg).toHaveTextContent("X AVATAR · COBALT");
+    expect(svg).toHaveTextContent("1.6M FOLLOWERS");
+    expect(svg).toHaveTextContent("STATUSOn X");
+    expect(svg).not.toHaveTextContent("Shipping");
+    expect(container.querySelector('[textLength="908"]')).not.toBeNull();
     expect(svg).toHaveTextContent("word…");
     expect(container.querySelector('[aria-label="MEME LORD"]')).not.toBeNull();
+
+    // never invents unread counts or dates when absent
+    rerender(<CardSvg user={BARE} words={{ ...w, title: "MEME LORD", quote: "Minimal bio." }} picture={null} />);
+    expect(svg).toHaveTextContent("X-HANDLE ONLY");
+    expect(svg).toHaveTextContent("SOURCEX HandleSTATUSOn X");
+    expect(svg).not.toHaveTextContent(/FOLLOWER/);
+
+    rerender(<CardSvg user={{ ...BARE, followers: 1 }} words={{ ...w, title: "MEME LORD", quote: "One follower." }} picture={null} />);
+    expect(svg).toHaveTextContent("1 FOLLOWER");
+    expect(svg).not.toHaveTextContent("1 FOLLOWERS");
+
+    rerender(<CardSvg user={{ ...BARE, joined: new Date("2024-12-19T00:00:00Z") }} words={{ ...w, title: "MEME LORD", quote: "Joined only." }} picture={null} />);
+    expect(svg).toHaveTextContent("JOINEDDec 2024STATUSOn X");
+    expect(svg).toHaveTextContent("JOINED DEC 2024");
   });
 
   it("draws the title in its own bitmap letters, sized so the longest line fits", () => {
