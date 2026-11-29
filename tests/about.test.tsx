@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { BRAND } from "@/brand";
+import { CONTRACTS } from "@/config/chain";
+import { COPIED_MS } from "@/features/panels/ContractAddress";
 import { renderAt, settle } from "./helpers";
 import { WELCOME_KEY } from "@/lib/welcome";
 import { BUYBACK, gauge } from "@/pages/About";
@@ -26,6 +28,15 @@ const coin = (trades: number) => ({ trades }) as never;
 const figure = (label: string) => screen.getByText(label).nextElementSibling!.textContent;
 /** The furnace's headline: how much of the token is burnt. */
 const burntHead = () => document.querySelector(".about__burnt strong")!.textContent;
+
+function stubClipboard(writeText: ((t: string) => Promise<void>) | undefined) {
+  Object.defineProperty(navigator, "clipboard", { value: writeText ? { writeText } : undefined, configurable: true });
+}
+
+afterEach(() => {
+  stubClipboard(undefined);
+  vi.useRealTimers();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -117,6 +128,52 @@ describe("the About page", () => {
     renderAt("/");
     await settle();
     expect(screen.getByRole("link", { name: "what is quadra /" })).toBeInTheDocument();
+  });
+
+  it("shows the full official token CA with 1-click copy, Basescan link, and manual selection fallback", async () => {
+    vi.useFakeTimers();
+    const write = vi.fn(async () => {});
+    stubClipboard(write);
+    const token = CONTRACTS.token!;
+    renderAt("/about");
+    await settle();
+
+    const ca = screen.getByRole("region", { name: `Official ${BRAND.ticker} contract address` });
+    expect(ca).toHaveTextContent(token);
+    const link = within(ca).getByRole("link", { name: "basescan" });
+    expect(link).toHaveAttribute("href", `https://basescan.org/token/${token}`);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    const copyBtn = within(ca).getByRole("button", { name: "copy" });
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
+    expect(write).toHaveBeenCalledWith(token);
+    expect(within(ca).getByRole("button", { name: "copied" })).toHaveAttribute("data-copied", "true");
+    act(() => vi.advanceTimersByTime(COPIED_MS));
+    expect(within(ca).getByRole("button", { name: "copy" })).not.toHaveAttribute("data-copied");
+
+    stubClipboard(undefined);
+    await act(async () => {
+      fireEvent.click(within(ca).getByRole("button", { name: "copy" }));
+    });
+    expect(ca).toHaveTextContent("the address is selected: press ctrl+c");
+    expect(window.getSelection()?.toString()).toBe(token);
+  });
+
+  it("omits the token CA bar and token-specific note cleanly when CONTRACTS.token is null", async () => {
+    const own = CONTRACTS.token;
+    (CONTRACTS as { token: string | null }).token = null;
+    try {
+      renderAt("/about");
+      await settle();
+      expect(screen.queryByRole("region", { name: `Official ${BRAND.ticker} contract address` })).toBeNull();
+      expect(screen.queryByRole("link", { name: `view ${BRAND.ticker}` })).toBeNull();
+      expect(burntHead()).toBe("—");
+    } finally {
+      (CONTRACTS as { token: string | null }).token = own;
+    }
   });
 });
 

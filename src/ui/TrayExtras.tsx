@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
+import { BRAND } from "@/brand";
+import { BASE, CONTRACTS } from "@/config/chain";
+import { useCopyState } from "@/features/panels/ContractAddress";
 import { onSoundChange, play, setSoundOn, soundOn } from "@/lib/sound";
+import { explorer, short } from "@/skills/format";
 import { usePulse } from "@/ui/usePulse";
 
 /**
@@ -60,5 +64,38 @@ export function SoundToggle() {
     >
       <span aria-hidden="true">{on ? "snd/on" : "snd/off"}</span>
     </button>
+  );
+}
+
+/** Subtle Platinum contract control in the menu bar: shortened address, one-click copy and Basescan link. */
+export function TrayTokenCa() {
+  const token = CONTRACTS.token;
+  const { state, copy } = useCopyState();
+  if (!token) return null;
+  const copied = state === "copied";
+  return (
+    <span className="tray__ca" role="group" aria-label={`Official ${BRAND.ticker} contract`}>
+      <button
+        type="button"
+        className="tray__ca-copy mono"
+        data-copied={copied ? "true" : undefined}
+        title={`Official ${BRAND.ticker} contract on ${BASE.name}: ${token} (click to copy)`}
+        aria-live="polite"
+        onClick={() => void copy(token)}
+      >
+        <span className="tray__ca-ticker">{BRAND.ticker}</span>{" "}
+        <span className="tray__ca-addr">{short(token)}</span>{" "}
+        <span className="tray__ca-action">{copied ? "copied" : "copy"}</span>
+      </button>
+      <a
+        className="tray__ca-link"
+        href={explorer.token(token)}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={`View ${BRAND.ticker} on Basescan`}
+      >
+        basescan
+      </a>
+    </span>
   );
 }

@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { BlockClock, SoundToggle, clockText } from "@/ui/TrayExtras";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { BRAND } from "@/brand";
+import { CONTRACTS } from "@/config/chain";
+import { COPIED_MS } from "@/features/panels/ContractAddress";
+import { short } from "@/skills/format";
+import { BlockClock, SoundToggle, TrayTokenCa, clockText } from "@/ui/TrayExtras";
 import { PulseContext } from "@/ui/usePulse";
 import { SOUND_KEY, soundOn } from "@/lib/sound";
 import { renderAt, settle } from "./helpers";
 import { fakePulse, pulse } from "./pulseFake";
 
-afterEach(() => vi.useRealTimers());
+function stubClipboard(writeText: ((t: string) => Promise<void>) | undefined) {
+  Object.defineProperty(navigator, "clipboard", { value: writeText ? { writeText } : undefined, configurable: true });
+}
+
+afterEach(() => {
+  stubClipboard(undefined);
+  vi.useRealTimers();
+});
 
 describe("BlockClock", () => {
   it("says it is reading while the pulse waits, and ticks the time every 15 s", () => {
@@ -66,6 +77,57 @@ describe("SoundToggle", () => {
     fireEvent.click(on);
     expect(localStorage.getItem(SOUND_KEY)).toBe("off");
     expect(screen.getByRole("button", { name: "Sound off — click to turn on" })).toHaveAttribute("title", "Sound off");
+  });
+});
+
+describe("TrayTokenCa", () => {
+  it("shows the shortened official CA with 1-click copy and Basescan link", async () => {
+    vi.useFakeTimers();
+    const write = vi.fn(async () => {});
+    stubClipboard(write);
+    const token = CONTRACTS.token!;
+    render(<TrayTokenCa />);
+
+    const group = screen.getByRole("group", { name: `Official ${BRAND.ticker} contract` });
+    const copyBtn = within(group).getByRole("button");
+    expect(copyBtn).toHaveTextContent(`${BRAND.ticker} ${short(token)} copy`);
+    expect(copyBtn).toHaveAttribute("title", `Official ${BRAND.ticker} contract on Base: ${token} (click to copy)`);
+
+    const link = within(group).getByRole("link", { name: "basescan" });
+    expect(link).toHaveAttribute("href", `https://basescan.org/token/${token}`);
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
+    expect(write).toHaveBeenCalledWith(token);
+    expect(copyBtn).toHaveTextContent(`${BRAND.ticker} ${short(token)} copied`);
+    expect(copyBtn).toHaveAttribute("data-copied", "true");
+
+    act(() => vi.advanceTimersByTime(COPIED_MS));
+    expect(copyBtn).toHaveTextContent(`${BRAND.ticker} ${short(token)} copy`);
+    expect(copyBtn).not.toHaveAttribute("data-copied");
+  });
+
+  it("stays un-copied if clipboard fails, and renders nothing when CONTRACTS.token is null", async () => {
+    stubClipboard(undefined);
+    const token = CONTRACTS.token!;
+    const a = render(<TrayTokenCa />);
+    const copyBtn = screen.getByRole("button");
+    await act(async () => {
+      fireEvent.click(copyBtn);
+    });
+    expect(copyBtn).toHaveTextContent(`${BRAND.ticker} ${short(token)} copy`);
+    a.unmount();
+
+    (CONTRACTS as { token: string | null }).token = null;
+    try {
+      const b = render(<TrayTokenCa />);
+      expect(b.container).toBeEmptyDOMElement();
+    } finally {
+      (CONTRACTS as { token: string | null }).token = token;
+    }
   });
 });
 

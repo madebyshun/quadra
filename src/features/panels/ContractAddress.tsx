@@ -33,31 +33,42 @@ function selectAll(el: HTMLElement) {
   sel.addRange(range);
 }
 
+/** Shared clipboard state with a timed reset and optional text-selection fallback. */
+export function useCopyState() {
+  const [state, setState] = useState<CopyState>("idle");
+  useEffect(() => {
+    if (state !== "copied") return;
+    const t = setTimeout(() => setState("idle"), COPIED_MS);
+    return () => clearTimeout(t);
+  }, [state]);
+  const copy = async (text: string, fallbackEl?: HTMLElement | null) => {
+    if (await copyText(text)) {
+      setState("copied");
+      return;
+    }
+    if (fallbackEl) {
+      selectAll(fallbackEl);
+      setState("manual");
+    }
+  };
+  return { state, copy };
+}
+
 /**
  * A coin's contract address, in full, with Copy and the two explorers (2026-10-22, the owner: "the
  * CA, prominently"). The full address is the thing to check against a copycat with the same name, so
  * it is never shortened here.
  */
 export function ContractAddress({ address }: { address: string }) {
-  const [state, setState] = useState<CopyState>("idle");
+  const { state, copy } = useCopyState();
   const value = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (state !== "copied") return;
-    const t = setTimeout(() => setState("idle"), COPIED_MS);
-    return () => clearTimeout(t);
-  }, [state]);
-  const onCopy = async () => {
-    if (await copyText(address)) return setState("copied");
-    selectAll(value.current!);
-    setState("manual");
-  };
   return (
     <p className="ca" aria-label="Contract address">
       <span className="ca__label">CA</span>
       <code className="ca__value" ref={value}>
         {address}
       </code>
-      <button type="button" className="chip" onClick={() => void onCopy()} aria-live="polite">
+      <button type="button" className="chip" onClick={() => void copy(address, value.current)} aria-live="polite">
         {state === "copied" ? "Copied" : "Copy"}
       </button>
       <a className="chip" href={explorer.token(address)} target="_blank" rel="noopener noreferrer">
@@ -73,15 +84,11 @@ export function ContractAddress({ address }: { address: string }) {
 
 /** A coin's CA in a list row: shortened, one click copies the full address. */
 export function CopyCa({ address }: { address: string }) {
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const t = setTimeout(() => setCopied(false), COPIED_MS);
-    return () => clearTimeout(t);
-  }, [copied]);
+  const { state, copy } = useCopyState();
+  const copied = state === "copied";
   const onClick = async (e: MouseEvent) => {
     e.stopPropagation();
-    setCopied(await copyText(address));
+    await copy(address);
   };
   return (
     <button type="button" className="chip ca__short" title={address} aria-label={`Copy contract address ${address}`} onClick={(e) => void onClick(e)}>

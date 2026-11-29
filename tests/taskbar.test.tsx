@@ -5,6 +5,8 @@ import { MemoryRouter } from "react-router-dom";
 import { Taskbar } from "@/ui/Taskbar";
 import { WalletProvider } from "@/ui/WalletProvider";
 import { BRAND } from "@/brand";
+import { CONTRACTS } from "@/config/chain";
+import { short } from "@/skills/format";
 import type { WindowId } from "@/features/registry";
 
 /**
@@ -130,5 +132,35 @@ describe("the Windows menu", () => {
     await user.click(btn);
     expect(onOpenFeature).toHaveBeenCalledWith("wallet");
     vi.unstubAllGlobals();
+  });
+
+  it("shows the official token CA in the menu bar and hides it cleanly when unset", () => {
+    const token = CONTRACTS.token!;
+    const a = render(
+      <MemoryRouter>
+        <WalletProvider>
+          <Taskbar windows={[]} onToggle={() => {}} onStart={() => {}} />
+        </WalletProvider>
+      </MemoryRouter>,
+    );
+    const bar = within(screen.getByLabelText("Menu bar"));
+    const group = bar.getByRole("group", { name: `Official ${BRAND.ticker} contract` });
+    expect(group).toHaveTextContent(short(token));
+    expect(within(group).getByRole("link", { name: "basescan" })).toHaveAttribute("href", `https://basescan.org/token/${token}`);
+    a.unmount();
+
+    (CONTRACTS as { token: string | null }).token = null;
+    try {
+      render(
+        <MemoryRouter>
+          <WalletProvider>
+            <Taskbar windows={[]} onToggle={() => {}} onStart={() => {}} />
+          </WalletProvider>
+        </MemoryRouter>,
+      );
+      expect(screen.queryByRole("group", { name: `Official ${BRAND.ticker} contract` })).toBeNull();
+    } finally {
+      (CONTRACTS as { token: string | null }).token = token;
+    }
   });
 });

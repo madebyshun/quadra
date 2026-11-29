@@ -1,11 +1,12 @@
 import { AboutDisk, AboutMachine } from "./AboutMachine";
 import { IndexNotice } from "@/ui/IndexNotice";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { BRAND } from "@/brand";
-import { BASE, requireContract } from "@/config/chain";
+import { BASE, CONTRACTS, requireContract } from "@/config/chain";
 import { LAUNCHPAD_DECIMALS } from "@/config/launchpad";
 import { launchpadCoins, type LaunchpadIndex } from "@/adapters/http/indexer";
+import { useCopyState } from "@/features/panels/ContractAddress";
 import { furnaceOf, type Furnace } from "@/lib/furnace";
 import { readBackstop, type Backstop } from "@/lib/backstop";
 import { messageOf } from "@/lib/errors";
@@ -39,8 +40,8 @@ async function tokenFurnace(token: string): Promise<Furnace | null> {
   return record === null ? null : furnaceOf(record, token);
 }
 
-/** The token's furnace, or `null` when the token's share goes elsewhere. */
-const readFurnace = () => tokenFurnace(requireContract("token"));
+/** The token's furnace, or `null` when the token is unset or its share goes elsewhere. */
+const readFurnace = async () => (CONTRACTS.token ? tokenFurnace(CONTRACTS.token) : null);
 
 /** Stage C's Backstop for the token. */
 const readTokenBackstop = () => readBackstop(requireContract("backstop"));
@@ -179,9 +180,50 @@ function shownMissing(furnace: Read<Furnace | null>): string {
   return furnace === "reading" ? "…" : furnace === null ? "—" : "not read";
 }
 
+/** Full contract address bar for the product's token, with one-click copy and Basescan link. */
+function OfficialTokenCa({ address }: { address: string }) {
+  const { state, copy } = useCopyState();
+  const value = useRef<HTMLElement>(null);
+  return (
+    <div className="about__ca" role="region" aria-label={`Official ${BRAND.ticker} contract address`}>
+      <div className="about__ca-head">
+        <span className="about__ca-label">official {BRAND.ticker} ca / {BASE.name.toLowerCase()}</span>
+        <span className="about__ca-hint">verify before trading</span>
+      </div>
+      <div className="about__ca-row">
+        <code className="about__ca-value" ref={value}>
+          {address}
+        </code>
+        <div className="about__ca-actions">
+          <button
+            type="button"
+            className="about__ca-btn"
+            data-copied={state === "copied" ? "true" : undefined}
+            onClick={() => void copy(address, value.current)}
+            aria-live="polite"
+          >
+            {state === "copied" ? "copied" : "copy"}
+          </button>
+          <a
+            className="about__ca-btn"
+            href={explorer.token(address)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            basescan
+          </a>
+        </div>
+      </div>
+      {state === "manual" ? (
+        <p className="about__ca-note">copying is blocked here - the address is selected: press ctrl+c (cmd+c on mac).</p>
+      ) : null}
+    </div>
+  );
+}
+
 export function About() {
   const index = useRead(launchpadCoins);
-  const token = requireContract("token");
+  const token = CONTRACTS.token;
   const furnace = useRead(readFurnace);
   const stats = index === "reading" || "problem" in index ? index : statsOf(index);
   const backstop = useRead(readTokenBackstop);
@@ -277,6 +319,7 @@ export function About() {
       <section className="about__section about__live" aria-label="Live">
         <p className="about__eyebrow">from the chain, when you arrive</p>
         <h2>Live on {BASE.name}</h2>
+        {token ? <OfficialTokenCa address={token} /> : null}
         <LiveFolio furnace={furnace} burnt={burnt} backstop={backstop} stats={stats} index={index} />
       </section>
 
@@ -284,16 +327,18 @@ export function About() {
         <p className="about__eyebrow">Follow the flow</p>
         <h2>How fees flow across {BRAND.name} and {BRAND.ticker}</h2>
         <Flywheel />
-        <p className="about__note">
-            {BRAND.ticker} (<a href={explorer.token(token)}>{short(token)}</a> on {BASE.name}) has a fixed supply of 1,000,000,000, no admin, and permanently locked Uniswap v4 liquidity.{" "}
-            {furnace !== null && furnace !== "reading" && !("problem" in furnace) ? (
-              <>
-                Its creator fees go to the furnace <a href={explorer.address(furnace.address)}>{short(furnace.address)}</a>: {furnace.burnBps / 100}% burnt/buyback, the rest to the treasury.
-              </>
-            ) : null}{" "}
-            Buybacks are on-chain transactions anyone can read, not a promise of anything.{" "}
-            <Link to={`/?do=coins&t=${token}`}>view {BRAND.ticker}</Link>
-        </p>
+        {token ? (
+          <p className="about__note">
+              {BRAND.ticker} (<a href={explorer.token(token)}>{short(token)}</a> on {BASE.name}) has a fixed supply of 1,000,000,000, no admin, and permanently locked Uniswap v4 liquidity.{" "}
+              {furnace !== null && furnace !== "reading" && !("problem" in furnace) ? (
+                <>
+                  Its creator fees go to the furnace <a href={explorer.address(furnace.address)}>{short(furnace.address)}</a>: {furnace.burnBps / 100}% burnt/buyback, the rest to the treasury.
+                </>
+              ) : null}{" "}
+              Buybacks are on-chain transactions anyone can read, not a promise of anything.{" "}
+              <Link to={`/?do=coins&t=${token}`}>view {BRAND.ticker}</Link>
+          </p>
+        ) : null}
       </section>
 
       <section className="about__section">

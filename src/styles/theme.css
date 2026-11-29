@@ -1122,12 +1122,17 @@
   padding: 0 10px;
 }
 
+.menubar__spacer {
+  flex: 1 1 auto;
+  min-width: 6px;
+}
+
 .menubar__tray {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
+  white-space: nowrap;
   font-family: var(--font-ui);
   font-size: 12px;
 }
@@ -2479,6 +2484,70 @@
   cursor: pointer;
   padding: 0 2px;
 }
+.tray__ca {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  margin-right: 8px;
+  border: 1px solid #666;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fafafa, #dadada);
+  box-shadow: inset 0 1px 0 #fff;
+  overflow: hidden;
+  white-space: nowrap;
+  flex: none;
+}
+.tray__ca-copy,
+.tray__ca-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #000;
+  text-decoration: none;
+  cursor: pointer;
+}
+.tray__ca-copy {
+  border: none;
+  background: transparent;
+  font-family: var(--font-mono);
+}
+.tray__ca-link {
+  border-left: 1px solid #999;
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+.tray__ca-copy:hover,
+.tray__ca-link:hover {
+  background: var(--pt-select);
+  color: #fff;
+  text-decoration: none;
+}
+.tray__ca-copy:hover .tray__ca-action {
+  color: #fff;
+}
+.tray__ca-copy:focus-visible,
+.tray__ca-link:focus-visible {
+  outline: 2px solid var(--xp-hot);
+  outline-offset: -2px;
+}
+.tray__ca-ticker {
+  font-family: var(--font-chrome);
+  font-weight: 600;
+}
+.tray__ca-action {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  color: var(--pt-accent);
+}
+.tray__ca-copy[data-copied="true"] .tray__ca-action {
+  color: var(--ok);
+}
+.tray__ca-copy[data-copied="true"]:hover .tray__ca-action {
+  color: #fff;
+}
 .menubar__chain {
   font-family: var(--font-chrome);
   font-size: 12.5px;
@@ -2497,16 +2566,24 @@
   z-index: 1;
 }
 
-/* a narrow menu bar keeps the app menu, the wallet, the clock and the Windows menu */
-@media (max-width: 900px) {
-  .menubar__menu--folder,
+/* a narrow menu bar keeps the app menu, the token CA, the wallet, the clock and the Windows menu */
+@media (max-width: 1120px) {
   .menubar__nokey {
     display: none;
   }
 }
-@media (max-width: 600px) {
-  .menubar__chain,
+@media (max-width: 1020px) {
   .tray__block {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .menubar__menu--folder {
+    display: none;
+  }
+}
+@media (max-width: 600px) {
+  .menubar__chain {
     display: none;
   }
   .menubar__tray {

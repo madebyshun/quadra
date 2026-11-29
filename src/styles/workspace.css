@@ -140,6 +140,27 @@
 .welcome__again { font-size: 11px; text-transform: lowercase; }
 .desk-trash { z-index: 2; }
 @media(max-width:650px) {
+  :root:has(.tray__ca) { --menubar-h: 58px; }
+  .menubar:has(.tray__ca) { height: auto; min-height: var(--menubar-h); flex-wrap: wrap; padding: 0 4px 3px; }
+  .menubar__menu--app .menubar__title { padding: 2px 6px; }
+  .menubar__home { padding: 0 6px; }
+  .menubar__spacer { min-width: 2px; }
+  .taskbar__wallet { padding: 0 6px; }
+  .tray__ca {
+    order: 99;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    margin: 2px 0 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-bottom: 0;
+    border-top: 1px solid rgba(23, 27, 41, 0.16);
+    background: transparent;
+    box-shadow: none;
+  }
+  .tray__ca-copy { flex: 1; justify-content: flex-start; padding: 3px 6px; }
+  .tray__ca-link { padding: 3px 8px; border-left-color: rgba(23, 27, 41, 0.16); }
   .desktop { padding: calc(var(--menubar-h) + 16px) 16px 20px; }
   .home { min-height: calc(100dvh - var(--menubar-h) - 36px); grid-template-columns: 1fr; grid-template-rows: auto auto 1fr auto; grid-template-areas: "tools" "files" "brand" "trash"; gap: 24px; }
   .workspace { width: 100%; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 6px; }

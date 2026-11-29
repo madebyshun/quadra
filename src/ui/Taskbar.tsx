@@ -5,7 +5,7 @@ import { BASE } from "@/config/chain";
 import { DESKTOP, entryOf, folderItems, isFolder, type Entry, type FolderId, type WindowId } from "@/features/registry";
 import { Icon } from "@/ui/icons";
 import { WalletStatus } from "@/ui/WalletStatus";
-import { BlockClock, SoundToggle } from "@/ui/TrayExtras";
+import { BlockClock, SoundToggle, TrayTokenCa } from "@/ui/TrayExtras";
 
 export type TaskbarWindow = {
   id: string;
@@ -178,6 +178,8 @@ export function Taskbar({ windows, onToggle, onStart, onHome, onOpenFeature }: T
           "menubar__menu--folder",
         ),
       )}
+      <div className="menubar__spacer" aria-hidden="true" />
+      <TrayTokenCa />
       <div className="menubar__tray">
         <span className="menubar__chain" title={`Chain ${BASE.id}`}>
           {BASE.name}
