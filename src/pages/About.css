@@ -261,7 +261,7 @@
 .about__slab { display: grid; align-content: start; gap: 20px; padding: 22px; }
 .about__slab-path { color: #c9c8ff; margin: 0; }
 .about__burnt { display: grid; gap: 6px; }
-.about__burnt strong { font: 400 clamp(48px, 5.4vw, 80px)/.95 var(--font-serif); letter-spacing: -.04em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.about__burnt strong { font: 400 clamp(28px, 3.3vw, 48px)/1.02 var(--font-serif); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .about__burnt span { font-size: 12px; color: #dcdbff; }
 .about__panel { display: grid; align-content: start; gap: 14px; padding: 18px 16px; }
 .about__panel-head { font-size: 11px; }
