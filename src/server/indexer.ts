@@ -48,6 +48,12 @@ export const FIRST_BLOCK = 52_066_273;
 export const CHUNK = 1_000;
 /** Chunks one sync reads at most, so a request never waits on a whole backfill. */
 export const MAX_CHUNKS = 10;
+/** Chunks one persisted catch-up batch reads before saving (in parallel waves of `WAVE`). */
+export const STEP_CHUNKS = 40;
+/** Concurrent `eth_getLogs` chunks per wave when stepping a persisted index forward. */
+export const WAVE = 4;
+/** Concurrent `eth_getTransactionByHash` calls per batch when resolving recent traders. */
+const TRADER_WAVE = 8;
 /** Pool ids per `eth_getLogs` topic list. */
 export const ID_BATCH = 100;
 /** Launches whose details (quote, name, symbol) one sync reads at most. */
@@ -485,8 +491,12 @@ async function readDetail(state: IndexState, rpc: Rpc, coin: Coin): Promise<Deta
   }
   const q = state.quotes.get(lower)!;
   const fees = key.fee === DYNAMIC_FEE_FLAG ? await hookFee(rpc, key.hooks, poolIdOf(key)) : { fee: key.fee, opening: null };
-  const openSqrt = await openingSqrt(rpc, coin).catch(() => null);
-  return { quote, tokenIs0, name: String(await read(coin.token, "name")), symbol: String(await read(coin.token, "symbol")), quoteSymbol: q.symbol, quoteDecimals: q.decimals, ...fees, openSqrt };
+  const [name, symbol, openSqrt] = await Promise.all([
+    read(coin.token, "name"),
+    read(coin.token, "symbol"),
+    openingSqrt(rpc, coin).catch(() => null),
+  ]);
+  return { quote, tokenIs0, name: String(name), symbol: String(symbol), quoteSymbol: q.symbol, quoteDecimals: q.decimals, ...fees, openSqrt };
 }
 
 /** v4-core's `Initialize`; its data words are fee, tickSpacing, hooks, sqrtPriceX96, tick. */
@@ -504,20 +514,25 @@ export async function openingSqrt(rpc: Rpc, coin: Coin): Promise<bigint | null> 
 async function hookFee(rpc: Rpc, hook: string, id: `0x${string}`): Promise<Pick<Detail, "fee" | "opening">> {
   const [fee] = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "schedules", data: await call(rpc, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "schedules", args: [id] })) });
   if (fee === 0) throw new Error(`The launchpad hook ${hook} has no fee schedule for pool ${id}.`);
-  const startFee = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "startFee", data: await call(rpc, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "startFee" })) });
-  const window = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "window", data: await call(rpc, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "window" })) });
+  const [rawStart, rawWindow] = await Promise.all([
+    call(rpc, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "startFee" })),
+    call(rpc, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "window" })),
+  ]);
+  const startFee = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "startFee", data: rawStart });
+  const window = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "window", data: rawWindow });
   return { fee, opening: { startFee, window } };
 }
 
 export type SyncResult = { readonly chunks: number; readonly launches: number; readonly swaps: number; readonly error: string | null };
 
 /**
- * One bounded step forward: up to `maxChunks` chunks of ≤2,000 blocks from the last synced block
+ * One bounded step forward: up to `maxChunks` chunks of ≤1,000 blocks from the last synced block
  * toward `head` (from the first factory's deploy block on a first run), then up to `MAX_DETAILS`
- * launches' details and `MAX_TRADERS` recent trades' senders. A refusal stops the step and is
- * returned as `error`; what was applied before it stays applied.
+ * launches' details and `MAX_TRADERS` recent trades' senders. With `waveSize > 1`, chunks are read
+ * in parallel waves and applied in ascending block order; any refusal stops before the failed chunk
+ * and is returned as `error`, keeping everything applied before it.
  */
-export async function syncOnce(state: IndexState, rpc: Rpc, head: Head, maxChunks = MAX_CHUNKS): Promise<SyncResult> {
+export async function syncOnce(state: IndexState, rpc: Rpc, head: Head, maxChunks = MAX_CHUNKS, waveSize = 1): Promise<SyncResult> {
   // Base's block clock (skills/blocktime.ts), anchored on the head so a clock off by a second stays right near it
   const clock: Clock = (block) => head.timestamp - (timeOf(head.number) - timeOf(block));
   let chunks = 0;
@@ -525,31 +540,73 @@ export async function syncOnce(state: IndexState, rpc: Rpc, head: Head, maxChunk
   let swaps = 0;
   try {
     while (chunks < maxChunks && state.syncedTo < head.number) {
-      const from = state.syncedTo + 1;
-      const to = Math.min(from + CHUNK - 1, head.number);
-      const range = { fromBlock: hex(from), toBlock: hex(to) };
-      // launches and v3's referrals in one request (topic0 an OR-list); a referral is in its launch's tx, so the same chunk
-      const logs = await rpc("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], ...range }]);
-      launches += applyLaunches(state, logs, clock);
-      applyReferrals(state, logs);
-      const ids = [...state.coins.keys()];
-      for (let i = 0; i < ids.length; i += ID_BATCH) {
-        const logs = await rpc("eth_getLogs", [{ address: UNISWAP_V4_POOL_MANAGER, topics: [SWAP_TOPIC, ids.slice(i, i + ID_BATCH)], ...range }]);
-        swaps += applySwaps(state, logs, clock);
+      const ranges: { readonly from: number; readonly to: number }[] = [];
+      let cursor = state.syncedTo + 1;
+      while (ranges.length < waveSize && chunks + ranges.length < maxChunks && cursor <= head.number) {
+        const to = Math.min(cursor + CHUNK - 1, head.number);
+        ranges.push({ from: cursor, to });
+        cursor = to + 1;
       }
-      state.syncedTo = to;
-      chunks++;
+      // launches and v3's referrals in one request per chunk (topic0 an OR-list); apply contiguously in block order
+      const launchSettled = await Promise.allSettled(
+        ranges.map((r) => rpc("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], fromBlock: hex(r.from), toBlock: hex(r.to) }])),
+      );
+      const okRanges: { readonly from: number; readonly to: number }[] = [];
+      let waveErr: unknown = null;
+      for (let i = 0; i < ranges.length; i++) {
+        const res = launchSettled[i]!;
+        if (res.status === "rejected") {
+          waveErr = res.reason;
+          break;
+        }
+        launches += applyLaunches(state, res.value, clock);
+        applyReferrals(state, res.value);
+        okRanges.push(ranges[i]!);
+      }
+      const ids = [...state.coins.keys()];
+      if (okRanges.length > 0 && ids.length > 0) {
+        const swapSettled = await Promise.allSettled(
+          okRanges.map(async (r) => {
+            const batches: unknown[] = [];
+            for (let i = 0; i < ids.length; i += ID_BATCH) {
+              batches.push(await rpc("eth_getLogs", [{ address: UNISWAP_V4_POOL_MANAGER, topics: [SWAP_TOPIC, ids.slice(i, i + ID_BATCH)], fromBlock: hex(r.from), toBlock: hex(r.to) }]));
+            }
+            return batches;
+          }),
+        );
+        for (let i = 0; i < okRanges.length; i++) {
+          const res = swapSettled[i]!;
+          if (res.status === "rejected") {
+            waveErr = res.reason;
+            break;
+          }
+          for (const logs of res.value) swaps += applySwaps(state, logs, clock);
+          state.syncedTo = okRanges[i]!.to;
+          chunks++;
+        }
+      } else {
+        for (const r of okRanges) {
+          state.syncedTo = r.to;
+          chunks++;
+        }
+      }
+      if (waveErr !== null) throw waveErr;
     }
     for (const coin of [...state.coins.values()].filter((c) => c.detail === null).slice(0, MAX_DETAILS)) {
       coin.detail = await readDetail(state, rpc, coin);
     }
     const since = head.timestamp - DAY;
-    const pending = new Set([...state.swaps.values()].flat().filter((s) => s.at > since && !state.traders.has(s.tx)).map((s) => s.tx));
-    for (const tx of [...pending].slice(0, MAX_TRADERS)) {
-      const body = await rpc("eth_getTransactionByHash", [tx]);
-      const from = isObj(body) ? strOf(body.from) : null;
-      if (from === null) throw new Error(`The Base RPC sent no sender for transaction ${tx}.`);
-      state.traders.set(tx, toChecksumAddress(from));
+    const pending = [...new Set([...state.swaps.values()].flat().filter((s) => s.at > since && !state.traders.has(s.tx)).map((s) => s.tx))].slice(0, MAX_TRADERS);
+    for (let i = 0; i < pending.length; i += TRADER_WAVE) {
+      const batch = pending.slice(i, i + TRADER_WAVE);
+      const bodies = await Promise.all(batch.map((tx) => rpc("eth_getTransactionByHash", [tx])));
+      for (let j = 0; j < batch.length; j++) {
+        const tx = batch[j]!;
+        const body = bodies[j];
+        const from = isObj(body) ? strOf(body.from) : null;
+        if (from === null) throw new Error(`The Base RPC sent no sender for transaction ${tx}.`);
+        state.traders.set(tx, toChecksumAddress(from));
+      }
     }
   } catch (e) {
     return { chunks, launches, swaps, error: messageOf(e) };
@@ -587,6 +644,8 @@ export type IndexerDeps = {
   readonly budgetMs?: number;
   /** Serve persisted snapshots without doing historical RPC work in a user request. */
   readonly readOnly?: boolean;
+  /** Serve persisted snapshots immediately on user reads; only run historical catch-up on `?step=1` or when no snapshot exists yet. */
+  readonly preferSnapshot?: boolean;
 };
 
 /** How long one stored step may spend reading the chain before it answers. */
@@ -610,17 +669,18 @@ export function indexerHandler(deps: IndexerDeps = {}) {
   const rpc = deps.rpc ?? archiveRpc;
   const now = deps.now ?? Date.now;
   const state = deps.state ?? emptyState();
-  const maxChunks = deps.maxChunks ?? MAX_CHUNKS;
+  const store = deps.store ?? null;
+  const maxChunks = deps.maxChunks ?? (store ? STEP_CHUNKS : MAX_CHUNKS);
+  const waveSize = deps.maxChunks !== undefined || !store ? 1 : WAVE;
   const later = deps.later ?? ((step, ms) => void setTimeout(step, ms));
   let last: { at: number; head: number | null; error: string | null } | null = null;
   let inFlight: Promise<void> | null = null;
 
-  const store = deps.store ?? null;
   const budgetMs = deps.budgetMs ?? STORE_BUDGET_MS;
 
-  const step = async (): Promise<void> => {
+  const step = async (skipLoad = false): Promise<void> => {
     // another run may have stepped further and saved; an unreadable store is "start from memory"
-    if (store) {
+    if (store && !skipLoad) {
       const saved = decodeState(await store.load().catch(() => null));
       if (saved && saved.syncedTo > state.syncedTo) adopt(state, saved);
     }
@@ -635,7 +695,7 @@ export function indexerHandler(deps: IndexerDeps = {}) {
     do {
       const before = state.syncedTo;
       const previous = encodeState(state);
-      const result = await syncOnce(state, rpc, head, maxChunks);
+      const result = await syncOnce(state, rpc, head, maxChunks, waveSize);
       last = { at: now(), head: head.number, error: result.error };
       if (store && state.syncedTo > before) {
         try {
@@ -654,16 +714,18 @@ export function indexerHandler(deps: IndexerDeps = {}) {
     } while (now() - started < budgetMs);
 
   };
-  const sync = (): Promise<void> => {
-    inFlight ??= step().finally(() => (inFlight = null));
+  const sync = (skipLoad = false): Promise<void> => {
+    inFlight ??= step(skipLoad).finally(() => (inFlight = null));
     return inFlight;
   };
 
   return async (request: Request): Promise<Response> => {
-    const path = new URL(request.url).pathname.slice(INDEXER_PATH.length);
+    const url = new URL(request.url);
+    const path = url.pathname.slice(INDEXER_PATH.length);
     if (request.headers.get("x-quadra") !== "1") return problem(403, "Requests to this server need the x-quadra: 1 header.");
     if (path !== "/coins" && path !== "/creators" && path !== "/coin") return problem(404, `${path} is not a route of the launchpad index.`);
     if (request.method !== "GET") return problem(405, `${path} takes GET.`);
+    const wantStep = url.searchParams.get("step") === "1";
     if (deps.readOnly) {
       try {
         const saved = decodeState(await store!.load());
@@ -674,26 +736,42 @@ export function indexerHandler(deps: IndexerDeps = {}) {
       } catch (e) {
         return problem(503, `The index snapshot could not be verified: ${messageOf(e)}`);
       }
-    } else if (last === null || now() - last.at >= FRESH_MS) await sync();
+    } else if (deps.preferSnapshot && store && !wantStep) {
+      const saved = decodeState(await store.load().catch(() => null));
+      if (saved !== null && saved.syncedTo >= FIRST_BLOCK) {
+        adopt(state, saved);
+        if (last === null || now() - last.at >= FRESH_MS) {
+          try {
+            const head = await readHead(rpc);
+            last = { at: now(), head: head.number, error: null };
+          } catch (e) {
+            last = { at: now(), head: last?.head ?? null, error: messageOf(e) };
+          }
+        }
+      } else {
+        await sync(true);
+      }
+    } else if (wantStep || last === null || now() - last.at >= FRESH_MS) await sync();
     const { head, error } = last!;
     if (state.syncedTo < FIRST_BLOCK) {
       return problem(502, `The launchpad index has read nothing from Base yet: ${error ?? "the chain is still being read"}`);
     }
+    const cacheControl = wantStep ? "no-store" : "public, max-age=10, s-maxage=15, stale-while-revalidate=60";
     if (path === "/coin") {
-      const token = new URL(request.url).searchParams.get("token") ?? "";
+      const token = url.searchParams.get("token") ?? "";
       if (!/^0x[0-9a-fA-F]{40}$/.test(token)) return problem(400, "/coin takes ?token=0x… — a 20-byte address.");
       const detail = coinDetail(state, token, Math.floor(now() / 1000));
       if (detail === null) return problem(404, `${token} is not a coin of this launchpad, or the index has not reached its launch yet.`);
       return new Response(JSON.stringify({ ...detail, syncedTo: state.syncedTo, head, behind: head === null ? null : Math.max(0, head - state.syncedTo), error }), {
         status: 200,
-        headers: { "content-type": "application/json", "cache-control": "public, max-age=10, s-maxage=15, stale-while-revalidate=60" },
+        headers: { "content-type": "application/json", "cache-control": cacheControl },
       });
     }
     const snap = snapshot(state, Math.floor(now() / 1000), head, error);
     const body = path === "/coins" ? snap : { ...snap, coins: undefined };
     return new Response(JSON.stringify(body), {
       status: 200,
-      headers: { "content-type": "application/json", "cache-control": "public, max-age=10, s-maxage=15, stale-while-revalidate=60" },
+      headers: { "content-type": "application/json", "cache-control": cacheControl },
     });
   };
 }

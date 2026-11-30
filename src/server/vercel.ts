@@ -75,12 +75,12 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
   // a connected store arrives as a read-write token, or as a store id the SDK reaches with Vercel's OIDC token
   const connected = token !== null || Boolean(env.BLOB_STORE_ID);
   const chain = indexerRpc(env);
-  const makeIndex = (readOnly: boolean) => connected && blob
-    ? indexerHandler({ ...(chain ? { rpc: chain } : {}), ...indexer, readOnly, store: blobStore(blob, token, env.BLOB_ACCESS === "public" ? "public" : "private") })
+  const makeIndex = (readOnly: boolean, preferSnapshot: boolean) => connected && blob
+    ? indexerHandler({ ...(chain ? { rpc: chain } : {}), ...indexer, readOnly, preferSnapshot, store: blobStore(blob, token, env.BLOB_ACCESS === "public" ? "public" : "private") })
     : async () => problem(503, "The launchpad index needs a Vercel Blob store connected to this project (BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID).");
-  // Keep request-driven catch-up until a frequent production worker is configured.
-  const launchpad = makeIndex(false);
-  const syncIndex = makeIndex(false);
+  // Serve persisted snapshots immediately for user traffic; step on `?step=1` (GitHub workflow) and `/api/cron/index`.
+  const launchpad = makeIndex(false, true);
+  const syncIndex = makeIndex(false, false);
   const stocks = stocksHandler(fetchImpl);
   const charts = chartsHandler(fetchImpl);
   const logo = logoHandler(fetchImpl);

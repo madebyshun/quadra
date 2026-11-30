@@ -7,12 +7,16 @@ import { BASE } from "@/config/chain";
  */
 
 /** GET `url` as JSON. `null` for a 404 — "no such thing" is an answer, not an outage. */
-export async function getJson(service: string, url: string): Promise<unknown> {
+export async function getJson(service: string, url: string, timeoutMs?: number): Promise<unknown> {
   let res: Response;
+  const ctrl = timeoutMs !== undefined ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    res = await fetch(url, { headers: { accept: "application/json" } });
+    res = await fetch(url, { headers: { accept: "application/json" }, ...(ctrl ? { signal: ctrl.signal } : {}) });
   } catch {
-    throw new Error(`${service} could not be reached. Nothing was read from it.`);
+    throw new Error(ctrl?.signal.aborted ? `${service} timed out on this query.` : `${service} could not be reached. Nothing was read from it.`);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
   if (res.status === 404) return null;
   /**

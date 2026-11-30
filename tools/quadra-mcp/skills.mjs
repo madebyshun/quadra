@@ -3929,12 +3929,16 @@ function readHookAddress(raw) {
 }
 
 // src/skills/http.ts
-async function getJson(service, url) {
+async function getJson(service, url, timeoutMs) {
   let res;
+  const ctrl = timeoutMs !== void 0 ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    res = await fetch(url, { headers: { accept: "application/json" } });
+    res = await fetch(url, { headers: { accept: "application/json" }, ...ctrl ? { signal: ctrl.signal } : {} });
   } catch {
-    throw new Error(`${service} could not be reached. Nothing was read from it.`);
+    throw new Error(ctrl?.signal.aborted ? `${service} timed out on this query.` : `${service} could not be reached. Nothing was read from it.`);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
   if (res.status === 404) return null;
   if (res.status === 504 || res.status === 524) {
@@ -4489,11 +4493,18 @@ function parseLaunchLogs(body, factory) {
   return { launches, more: isObj(body) && isObj(body.next_page_params) };
 }
 var LOG_PAGES = 4;
+var LOG_TIMEOUT_MS = 8e3;
 async function launchesOn(factory, creator) {
   const mine = [];
   let url = `${BLOCKSCOUT}/addresses/${factory}/logs`;
   for (let page = 0; page < LOG_PAGES; page++) {
-    const body = await getJson("Blockscout", url);
+    let body;
+    try {
+      body = await getJson("Blockscout", url, LOG_TIMEOUT_MS);
+    } catch (e) {
+      if (page === 0) throw e;
+      return { launches: mine, complete: false };
+    }
     const { launches, more } = parseLaunchLogs(body, factory);
     mine.push(...launches.filter((l) => creator === null || l.creator.toLowerCase() === creator.toLowerCase()));
     if (!more) return { launches: mine, complete: true };
@@ -4503,8 +4514,12 @@ async function launchesOn(factory, creator) {
   return { launches: mine, complete: false };
 }
 async function launchesBy(creator) {
-  const each = await Promise.all(factories().map((f) => launchesOn(f, creator)));
-  return { launches: each.flatMap((e) => e.launches).sort((a, b) => b.block - a.block), complete: each.every((e) => e.complete) };
+  const settled3 = await Promise.allSettled(factories().map((f) => launchesOn(f, creator)));
+  const ok = settled3.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const failed2 = settled3.find((r) => r.status === "rejected");
+  const launches = ok.flatMap((e) => e.launches).sort((a, b) => b.block - a.block);
+  if (failed2 && launches.length === 0) throw failed2.reason;
+  return { launches, complete: failed2 === void 0 && ok.every((e) => e.complete) };
 }
 async function launchpadOrigin(record) {
   const [launcher, made] = await Promise.all([launcherProfile(record.creator, null), launchesBy(record.creator)]);

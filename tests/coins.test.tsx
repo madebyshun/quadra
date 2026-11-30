@@ -10,7 +10,7 @@ import type { Market } from "@/skills/dexscreener";
 import type { Launch, PoolValue } from "@/skills/launchpad";
 import { row } from "@/skills/types";
 import { OpenWindowProvider } from "@/features/openWindow";
-import { ago, assetsOf, CoinsPanel, coinReport, filterCoins, searchCoins, SHOWN_COINS, sortCoins, statsOf, versionOf, type Listed } from "@/features/panels/CoinsPanel";
+import { ago, assetsOf, CoinsPanel, coinReport, filterCoins, fromIndexedCoin, searchCoins, SHOWN_COINS, sortCoins, statsOf, versionOf, type Listed } from "@/features/panels/CoinsPanel";
 import { WalletProvider } from "@/ui/WalletProvider";
 import { ADDR, copy, FX } from "./fixtures/base";
 import { BLOCKSCOUT } from "@/skills/blockscout";
@@ -514,5 +514,178 @@ describe("the Coins window", () => {
     const list = await screen.findByLabelText("Coins", { selector: "ul" });
     await waitFor(() => expect(list).toHaveTextContent("test (test)"));
     expect(screen.queryByRole("button", { name: "← All coins" })).not.toBeInTheDocument();
+  });
+
+  it("maps indexed coins into Listed rows across v1/v2 and v3 variants", () => {
+    const base = {
+      token: T,
+      factory: LAUNCHPAD.factory,
+      creator: ME,
+      poolId: `0x${"11".repeat(32)}`,
+      launchBlock: 100,
+      launchedAt: 1_750_000_000,
+      launchTx: HASH,
+      name: "Test",
+      symbol: "TEST",
+      quote: null,
+      quoteSymbol: null,
+      quoteDecimals: null,
+      feeBps: 100,
+      opening: null,
+      referrer: null,
+      price: null,
+      mcapInQuote: null,
+      trades: 0,
+      buys: 0,
+      sells: 0,
+      volume: 0,
+      trades24h: 0,
+      buys24h: 0,
+      sells24h: 0,
+      volume24h: 0,
+      traders24h: 0,
+      tradersPending24h: 0,
+      firstTradeAt: null,
+      lastTradeAt: null,
+    };
+    expect(fromIndexedCoin(base)).toMatchObject({ facts: { name: "Test", symbol: "TEST" }, fee: null });
+    expect(fromIndexedCoin({ ...base, name: null, symbol: null }).facts).toBeUndefined();
+
+    const prevV3 = CONTRACTS.launchFactoryV3;
+    const v3Addr = "0x3333333333333333333333333333333333333333";
+    (CONTRACTS as { launchFactoryV3: string | null }).launchFactoryV3 = v3Addr;
+    try {
+      expect(fromIndexedCoin({ ...base, factory: v3Addr, feeBps: 300, opening: { fromBps: 5000, seconds: 15 } }).fee).toEqual({
+        fee: 30_000,
+        opening: { startFee: 500_000, window: 15, openedAt: 1_750_000_000 },
+      });
+      expect(fromIndexedCoin({ ...base, factory: v3Addr, feeBps: 100, opening: null }).fee).toEqual({ fee: 10_000, opening: null });
+      expect("fee" in fromIndexedCoin({ ...base, factory: v3Addr, feeBps: null })).toBe(false);
+    } finally {
+      (CONTRACTS as { launchFactoryV3: string | null }).launchFactoryV3 = prevV3;
+    }
+  });
+
+  it("seeds Coins discover immediately from the fast launchpad index and preserves enriched fields when Blockscout lands", async () => {
+    wallet(null);
+    let releaseLogs!: () => void;
+    const logsGate = new Promise<void>((r) => (releaseLogs = r));
+    const indexedPayload = {
+      syncedTo: 52_071_446,
+      head: 52_071_446,
+      behind: 0,
+      error: null,
+      coins: [
+        {
+          token: T,
+          factory: LAUNCHPAD.factory,
+          creator: ME,
+          poolId: `0x${"11".repeat(32)}`,
+          launchBlock: 52_066_747,
+          launchedAt: 1_750_000_000,
+          launchTx: HASH,
+          name: "test",
+          symbol: "test",
+          quote: null,
+          quoteSymbol: "ETH",
+          quoteDecimals: 18,
+          feeBps: 100,
+          opening: null,
+          referrer: null,
+          trades: 1,
+          trades24h: 1,
+          volume: 1,
+          volume24h: 1,
+          price: 1e-6,
+          marketCap: 1000,
+          lastAt: 1_750_000_010,
+        },
+      ],
+      creators: [],
+    };
+    const base = getRoutes({ index: (u) => (u === "/api/launchpad/coins" ? indexedPayload : undefined) });
+    net({ rpc: chainRoutes(), get: base });
+    const baseFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", (u: string, i?: RequestInit) => {
+      if (String(u) === V1_LOGS) return logsGate.then(() => baseFetch(u, i));
+      return baseFetch(u, i);
+    });
+    try {
+      const m1 = mount("/?do=coins");
+      const list = await screen.findByLabelText("Coins", { selector: "ul" });
+      await waitFor(() => expect(list).toHaveTextContent(/ETH/));
+      // Release Blockscout logs after index seed + enrichment so `known` reuse runs for facts/value/market/fee
+      releaseLogs();
+      await waitFor(() => expect(list).toHaveTextContent("test (test)"));
+      m1.unmount();
+
+      // Index seeds coins while Blockscout returns empty or fails -> keeps seeded coins
+      vi.unstubAllGlobals();
+      net({
+        rpc: chainRoutes(),
+        get: getRoutes({ v1: NO_LOGS, index: (u) => (u === "/api/launchpad/coins" ? indexedPayload : undefined) }),
+      });
+      const m2 = mount("/?do=coins");
+      await waitFor(() => expect(screen.getByLabelText("Coins", { selector: "ul" })).toHaveTextContent("test (test)"));
+      m2.unmount();
+
+      net({
+        rpc: chainRoutes(),
+        get: getRoutes({ v1: DOWN, index: (u) => (u === "/api/launchpad/coins" ? indexedPayload : undefined) }),
+      });
+      const m3 = mount("/?do=coins");
+      await waitFor(() => expect(screen.getByLabelText("Coins", { selector: "ul" })).toHaveTextContent("test (test)"));
+      m3.unmount();
+
+      // Unmount while Blockscout is failing -> ignores late rejection
+      let releaseFail!: () => void;
+      const failGate = new Promise<void>((r) => (releaseFail = r));
+      net({ rpc: chainRoutes(), get: getRoutes({ v1: DOWN }) });
+      const baseFetch2 = globalThis.fetch;
+      vi.stubGlobal("fetch", (u: string, i?: RequestInit) => {
+        if (String(u) === V1_LOGS) return failGate.then(() => baseFetch2(u, i));
+        return baseFetch2(u, i);
+      });
+      const m4 = mount("/?do=coins");
+      m4.unmount();
+      releaseFail();
+      await act(async () => {});
+
+      // Late launchpadCoins response arriving after Blockscout already resolved is ignored (logsResolved = true)
+      vi.unstubAllGlobals();
+      let releaseIdx!: () => void;
+      const idxGate = new Promise<void>((r) => (releaseIdx = r));
+      net({ rpc: chainRoutes(), get: getRoutes({ index: (u) => (u === "/api/launchpad/coins" ? indexedPayload : undefined) }) });
+      const baseFetch3 = globalThis.fetch;
+      vi.stubGlobal("fetch", (u: string, i?: RequestInit) => {
+        if (String(u) === "/api/launchpad/coins") return idxGate.then(() => baseFetch3(u, i));
+        return baseFetch3(u, i);
+      });
+      const m5 = mount("/?do=coins");
+      await waitFor(() => expect(screen.getByLabelText("Coins", { selector: "ul" })).toHaveTextContent("test (test)"));
+      releaseIdx();
+      await act(async () => {});
+      m5.unmount();
+
+      // Unmount while marketsOf & RPC enrichment are still pending -> guards in enrich return early
+      vi.unstubAllGlobals();
+      let releaseSlow!: () => void;
+      const slowGate = new Promise<void>((r) => (releaseSlow = r));
+      net({ rpc: chainRoutes(), get: getRoutes() });
+      const baseFetch4 = globalThis.fetch;
+      vi.stubGlobal("fetch", (u: string, i?: RequestInit) => {
+        if (String(u).startsWith("https://api.dexscreener.com/") || (typeof i?.body === "string" && i.body.includes("eth_call"))) {
+          return slowGate.then(() => baseFetch4(u, i));
+        }
+        return baseFetch4(u, i);
+      });
+      const m6 = mount("/?do=coins");
+      await screen.findByLabelText("Coins", { selector: "ul" });
+      m6.unmount();
+      releaseSlow();
+      await act(async () => {});
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

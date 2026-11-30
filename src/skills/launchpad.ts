@@ -93,13 +93,21 @@ export function parseLaunchLogs(body: unknown, factory: string): { readonly laun
 
 /** Pages of a factory's log index read at most — 50 logs each. */
 export const LOG_PAGES = 4;
+/** Timeout per Blockscout log-page request so slow pagination cannot stall the list indefinitely. */
+export const LOG_TIMEOUT_MS = 8_000;
 
 /** A factory's launches from its log index — every one, or only `creator`'s. */
 async function launchesOn(factory: string, creator: string | null): Promise<{ launches: Launch[]; complete: boolean }> {
   const mine: Launch[] = [];
   let url = `${BLOCKSCOUT}/addresses/${factory}/logs`;
   for (let page = 0; page < LOG_PAGES; page++) {
-    const body = await getJson("Blockscout", url);
+    let body: unknown;
+    try {
+      body = await getJson("Blockscout", url, LOG_TIMEOUT_MS);
+    } catch (e) {
+      if (page === 0) throw e;
+      return { launches: mine, complete: false };
+    }
     const { launches, more } = parseLaunchLogs(body, factory);
     mine.push(...launches.filter((l) => creator === null || l.creator.toLowerCase() === creator.toLowerCase()));
     if (!more) return { launches: mine, complete: true };
@@ -114,8 +122,12 @@ async function launchesOn(factory: string, creator: string | null): Promise<{ la
  * Blockscout's index of their logs.
  */
 export async function launchesBy(creator: string | null): Promise<{ readonly launches: Launch[]; readonly complete: boolean }> {
-  const each = await Promise.all(factories().map((f) => launchesOn(f, creator)));
-  return { launches: each.flatMap((e) => e.launches).sort((a, b) => b.block - a.block), complete: each.every((e) => e.complete) };
+  const settled = await Promise.allSettled(factories().map((f) => launchesOn(f, creator)));
+  const ok = settled.filter((r): r is PromiseFulfilledResult<{ launches: Launch[]; complete: boolean }> => r.status === "fulfilled").map((r) => r.value);
+  const failed = settled.find((r): r is PromiseRejectedResult => r.status === "rejected");
+  const launches = ok.flatMap((e) => e.launches).sort((a, b) => b.block - a.block);
+  if (failed && launches.length === 0) throw failed.reason;
+  return { launches, complete: failed === undefined && ok.every((e) => e.complete) };
 }
 
 /**

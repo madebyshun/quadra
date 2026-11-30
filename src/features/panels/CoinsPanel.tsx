@@ -2,6 +2,7 @@ import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { collectTx } from "@/adapters/http/launchpad";
+import { launchpadCoins, type IndexedCoin } from "@/adapters/http/indexer";
 import { BASE, CONTRACTS } from "@/config/chain";
 import { TRADE_CRYPTO } from "@/config/markets";
 import { checkAddress, toChecksumAddress } from "@/lib/address";
@@ -25,6 +26,7 @@ import {
   type PoolValue,
 } from "@/skills/launchpad";
 import { tokenVerdict, poolValueRows } from "@/skills/verdict";
+import { recentCoinSwaps, type LiveCoinSwaps } from "@/skills/liveSwaps";
 import { row, type Report } from "@/skills/types";
 import { Gel } from "@/ui/Gel";
 import { PlatinumSelect } from "@/ui/Select";
@@ -58,7 +60,31 @@ import { ContractAddress, CopyCa } from "@/features/panels/ContractAddress";
 /** The newest this many launches are listed — each costs a few reads. */
 export const SHOWN_COINS = 20;
 /** Reads in flight at once while the list fills in, so a burst does not trip the public RPC's limit. */
-const AT_ONCE = 4;
+const AT_ONCE = 6;
+
+/** Map an indexed launchpad coin into a Listed row with pre-populated name, symbol, and fee when known. */
+export function fromIndexedCoin(c: IndexedCoin): Listed {
+  const v3 = isV3(c.factory);
+  return {
+    factory: c.factory,
+    token: c.token,
+    creator: c.creator,
+    block: c.launchBlock,
+    at: new Date(c.launchedAt * 1000),
+    tx: c.launchTx,
+    ...(c.name && c.symbol ? { facts: { name: c.name, symbol: c.symbol } } : {}),
+    ...(v3
+      ? c.feeBps !== null
+        ? {
+            fee: {
+              fee: c.feeBps * 100,
+              opening: c.opening ? { startFee: c.opening.fromBps * 100, window: c.opening.seconds, openedAt: c.launchedAt } : null,
+            },
+          }
+        : {}
+      : { fee: null }),
+  };
+}
 
 type Facts = { readonly name: string; readonly symbol: string } | null;
 /**
@@ -206,7 +232,7 @@ export function coinReport(
   };
 }
 
-export function CoinPage({ token, listed, onBack }: { token: string; listed: Listed | null; onBack: () => void }) {
+export function CoinPage({ token, listed = null, onBack }: { token: string; listed?: Listed | null | undefined; onBack: () => void }) {
   const { wallet, signingProvider, connectInjected, busy } = useWalletSession();
   const openWindow = useOpenWindow();
   const ready = wallet?.kind === "ready" ? wallet : null;
@@ -220,11 +246,29 @@ export function CoinPage({ token, listed, onBack }: { token: string; listed: Lis
   const [fresh, setFresh] = useState(0);
   const collecting = useTxSteps();
   const page = useCoinPage(token, fresh);
-  const fee = useCoinFee(record !== null && typeof record === "object" && "factory" in record ? record.factory : "", token);
-  const referrer = useCoinReferrer(record !== null && typeof record === "object" && "factory" in record ? record.factory : "", token);
+  const factoryAddr = record !== null && typeof record === "object" && "factory" in record ? record.factory : null;
+  const fee = useCoinFee(factoryAddr ?? "", token);
+  const referrer = useCoinReferrer(factoryAddr ?? "", token);
   const [holders, setHolders] = useState<number | null>(null);
   const [market, setMarket] = useState<Market | null>(listed?.market ?? null);
+  const [liveSwaps, setLiveSwaps] = useState<LiveCoinSwaps | null>(null);
   const [now] = useState(() => Math.floor(Date.now() / 1000));
+  const pageBehind = page === "reading" ? false : "problem" in page ? true : page.behind !== 0;
+  const pageSyncedTo = page !== "reading" && !("problem" in page) ? page.syncedTo : null;
+  useEffect(() => {
+    if (!factoryAddr || !pageBehind) {
+      setLiveSwaps(null);
+      return;
+    }
+    let active = true;
+    recentCoinSwaps(factoryAddr, token, { afterBlock: pageSyncedTo }).then(
+      (s) => active && setLiveSwaps(s),
+      () => active && setLiveSwaps(null),
+    );
+    return () => {
+      active = false;
+    };
+  }, [factoryAddr, token, pageBehind, pageSyncedTo, fresh]);
   useEffect(() => {
     tokenInfo(token).then(
       (i) => setHolders(i?.holders ?? null),
@@ -424,11 +468,11 @@ export function CoinPage({ token, listed, onBack }: { token: string; listed: Lis
         </div>
 
         <div className="coin__main stack">
-          <TokenStats page={page} value={value} holders={holders} market={market} />
+          <TokenStats page={page} value={value} holders={holders} market={market} live={liveSwaps} />
           <div className="coin__section">
-            <TokenChart page={page} token={token} symbol={symbol} value={value} quoteUsd={value?.quoteUsd ?? null} />
+            <TokenChart page={page} token={token} symbol={symbol} value={value} quoteUsd={value?.quoteUsd ?? null} live={liveSwaps} />
           </div>
-          <PairExposure page={page !== "reading" && !("problem" in page) ? page : null} value={value} now={now} />
+          <PairExposure page={page !== "reading" && !("problem" in page) ? page : null} value={value} now={now} livePoints={liveSwaps?.points ?? null} />
           <CoinMoves token={token} />
           <div className="coin__section">
             <TokenTabs
@@ -437,6 +481,7 @@ export function CoinPage({ token, listed, onBack }: { token: string; listed: Lis
               now={now}
               symbol={symbol}
               quoteUsd={value?.quoteUsd ?? null}
+              live={liveSwaps}
               feesTab={
                 <div className="stack">
                   <CoinRewards token={token} symbol={symbol} record={record} />
@@ -510,35 +555,91 @@ export function CoinsPanel() {
     setParams(next, { replace: true });
   };
 
-  // read once, when the window opens; a state set after it closed is dropped by React, so no guard is kept
+  // Load the discover list from the fast launchpad index first, with progressive Blockscout refresh in parallel.
   useEffect(() => {
-    launchesBy(null).then(
-      async ({ launches, complete }) => {
-        let coins: Listed[] = launches.slice(0, SHOWN_COINS);
-        const total = launches.length;
-        setList({ coins, total, complete });
-        // one DexScreener request for every listed coin's markets; a failure leaves them "not read"
-        const markets = await marketsOf(coins.map((c) => c.token)).catch(() => null);
-        // unread stays `undefined` (said as nothing); read-and-none is `null` ("not traded yet")
-        const marketOf = (token: string) => (markets === null ? undefined : deepest(markets.filter((m) => m.base?.toLowerCase() === token.toLowerCase())));
-        const usdOf = sharedQuoteUsd();
-        for (let i = 0; i < coins.length; i += AT_ONCE) {
-          const chunk = await Promise.all(
-            coins.slice(i, i + AT_ONCE).map(async (c) => ({
-              ...c,
-              market: marketOf(c.token),
-              facts: await chainToken(c.token).then((t) => ({ name: t.name, symbol: t.symbol }), () => null),
-              value: await poolValue(c.factory, c.token, usdOf).catch(() => null),
-              fee: await v3FeeOf(c, c.token),
-            })),
-          );
-          coins = [...coins.slice(0, i), ...chunk, ...coins.slice(i + AT_ONCE)];
+    if (linked) return;
+    let alive = true;
+    let activeRun = 0;
+    let seededFromIndex = false;
+    let logsResolved = false;
+    const known = new Map<string, Listed>();
+    const usdOf = sharedQuoteUsd();
+
+    const enrich = async (initial: Listed[], total: number, complete: boolean, runId: number) => {
+      let coins: Listed[] = initial.map((c) => {
+        const prev = known.get(c.token.toLowerCase());
+        return prev ? { ...prev, ...c } : c;
+      });
+      setList({ coins, total, complete });
+
+      // Start DexScreener live market lookup in parallel so 24h volume, trades and % move land immediately.
+      const marketsDone = marketsOf(coins.map((c) => c.token))
+        .then((markets) => {
+          if (!alive || runId !== activeRun) return;
+          const marketOf = (token: string) => deepest(markets.filter((m) => m.base?.toLowerCase() === token.toLowerCase()));
+          coins = coins.map((c) => {
+            const next = { ...c, market: marketOf(c.token) };
+            known.set(c.token.toLowerCase(), next);
+            return next;
+          });
           setList({ coins, total, complete });
+        })
+        .catch(() => {
+          // Leave unread markets as `undefined` when DexScreener fails.
+        });
+
+      for (let i = 0; i < coins.length; i += AT_ONCE) {
+        const chunk = await Promise.all(
+          coins.slice(i, i + AT_ONCE).map(async (c) => {
+            const [facts, value, fee] = await Promise.all([
+              c.facts !== undefined ? Promise.resolve(c.facts) : chainToken(c.token).then((t) => ({ name: t.name, symbol: t.symbol }), () => null),
+              c.value !== undefined ? Promise.resolve(c.value) : poolValue(c.factory, c.token, usdOf).catch(() => null),
+              "fee" in c ? Promise.resolve(c.fee) : v3FeeOf(c, c.token),
+            ]);
+            return { token: c.token, facts, value, fee };
+          }),
+        );
+        if (!alive || runId !== activeRun) return;
+        const next = coins.slice();
+        for (let j = 0; j < chunk.length; j++) {
+          const updated: Listed = { ...next[i + j]!, ...chunk[j]! };
+          next[i + j] = updated;
+          known.set(updated.token.toLowerCase(), updated);
         }
+        coins = next;
+        setList({ coins, total, complete });
+      }
+      await marketsDone;
+    };
+
+    launchpadCoins()
+      .then((idx) => {
+        if (!alive || logsResolved || idx.coins.length === 0) return;
+        seededFromIndex = true;
+        void enrich(idx.coins.slice(0, SHOWN_COINS).map(fromIndexedCoin), idx.coins.length, idx.behind === 0, ++activeRun);
+      })
+      .catch(() => {
+        // Index server absent or unavailable; launchesBy below handles full discovery.
+      });
+
+    launchesBy(null).then(
+      ({ launches, complete }) => {
+        if (!alive) return;
+        logsResolved = true;
+        if (launches.length === 0 && seededFromIndex) return;
+        void enrich(launches.slice(0, SHOWN_COINS), launches.length, complete, ++activeRun);
       },
-      (e: unknown) => setList({ problem: messageOf(e) }),
+      (e: unknown) => {
+        if (!alive) return;
+        logsResolved = true;
+        if (!seededFromIndex) setList({ problem: messageOf(e) });
+      },
     );
-  }, []);
+
+    return () => {
+      alive = false;
+    };
+  }, [linked]);
 
   const open = (token: string | null, symbol?: string) => {
     if (token && openWindow) {
@@ -552,7 +653,7 @@ export function CoinsPanel() {
   };
 
   if (linked) {
-    const listed = typeof list === "object" && "coins" in list ? (list.coins.find((c) => c.token.toLowerCase() === linked.toLowerCase()) ?? null) : null;
+    const listed = typeof list === "object" && "coins" in list ? list.coins.find((c) => c.token.toLowerCase() === linked.toLowerCase()) : null;
     return <CoinPage key={linked} token={linked} listed={listed} onBack={() => open(null)} />;
   }
 

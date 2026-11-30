@@ -3993,12 +3993,16 @@ function readHookAddress(raw) {
 }
 
 // src/skills/http.ts
-async function getJson(service, url) {
+async function getJson(service, url, timeoutMs) {
   let res;
+  const ctrl = timeoutMs !== void 0 ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
   try {
-    res = await fetch(url, { headers: { accept: "application/json" } });
+    res = await fetch(url, { headers: { accept: "application/json" }, ...ctrl ? { signal: ctrl.signal } : {} });
   } catch {
-    throw new Error(`${service} could not be reached. Nothing was read from it.`);
+    throw new Error(ctrl?.signal.aborted ? `${service} timed out on this query.` : `${service} could not be reached. Nothing was read from it.`);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
   if (res.status === 404) return null;
   if (res.status === 504 || res.status === 524) {
@@ -4554,11 +4558,18 @@ function parseLaunchLogs(body, factory) {
   return { launches, more: isObj(body) && isObj(body.next_page_params) };
 }
 var LOG_PAGES = 4;
+var LOG_TIMEOUT_MS = 8e3;
 async function launchesOn(factory, creator) {
   const mine = [];
   let url = `${BLOCKSCOUT}/addresses/${factory}/logs`;
   for (let page = 0; page < LOG_PAGES; page++) {
-    const body = await getJson("Blockscout", url);
+    let body;
+    try {
+      body = await getJson("Blockscout", url, LOG_TIMEOUT_MS);
+    } catch (e) {
+      if (page === 0) throw e;
+      return { launches: mine, complete: false };
+    }
     const { launches, more } = parseLaunchLogs(body, factory);
     mine.push(...launches.filter((l) => creator === null || l.creator.toLowerCase() === creator.toLowerCase()));
     if (!more) return { launches: mine, complete: true };
@@ -4568,8 +4579,12 @@ async function launchesOn(factory, creator) {
   return { launches: mine, complete: false };
 }
 async function launchesBy(creator) {
-  const each = await Promise.all(factories().map((f) => launchesOn(f, creator)));
-  return { launches: each.flatMap((e) => e.launches).sort((a, b) => b.block - a.block), complete: each.every((e) => e.complete) };
+  const settled3 = await Promise.allSettled(factories().map((f) => launchesOn(f, creator)));
+  const ok2 = settled3.filter((r) => r.status === "fulfilled").map((r) => r.value);
+  const failed2 = settled3.find((r) => r.status === "rejected");
+  const launches = ok2.flatMap((e) => e.launches).sort((a, b) => b.block - a.block);
+  if (failed2 && launches.length === 0) throw failed2.reason;
+  return { launches, complete: failed2 === void 0 && ok2.every((e) => e.complete) };
 }
 async function launchpadOrigin(record) {
   const [launcher, made] = await Promise.all([launcherProfile(record.creator, null), launchesBy(record.creator)]);
@@ -7084,7 +7099,9 @@ var sendCheckSkill = {
 var CHARTS_PATH = "/api/charts";
 var GECKO = "https://api.geckoterminal.com/api/v2";
 var FRESH_MS = 12e4;
+var LIVE_CHART_MS = 3e4;
 var STALE_MS = 6 * 60 * 6e4;
+var UPSTREAM_TIMEOUT_MS = 1e4;
 var NETWORKS = /* @__PURE__ */ new Set(["base", "robinhood"]);
 var FRAMES = { minute: [1, 5, 15], hour: [1, 4], day: [1] };
 var POOL = /^0x(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$/;
@@ -7127,29 +7144,33 @@ function poolsUpstreamUrl(search) {
 function chartsHandler(fetchImpl = fetch, now = Date.now) {
   const cache = /* @__PURE__ */ new Map();
   const inFlight = /* @__PURE__ */ new Map();
-  const serve = (entry, stale) => new Response(entry.body, {
+  const serve = (entry, stale, shortCache = false) => new Response(entry.body, {
     status: 200,
     headers: {
       "content-type": "application/json",
-      "cache-control": "public, max-age=60, s-maxage=120, stale-while-revalidate=3600",
+      "cache-control": shortCache ? "public, max-age=15, s-maxage=15, stale-while-revalidate=60" : "public, max-age=60, s-maxage=120, stale-while-revalidate=3600",
       ...stale ? { "x-quadra-stale": String(Math.round((now() - entry.at) / 1e3)) } : {}
     }
   });
-  const ask = async (url) => {
+  const ask = async (url, shortCache) => {
     const cached = cache.get(url);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT_MS);
     let upstream;
     try {
-      upstream = await fetchImpl(url, { headers: { accept: "application/json" }, redirect: "manual" });
+      upstream = await fetchImpl(url, { headers: { accept: "application/json" }, redirect: "manual", signal: ctrl.signal });
     } catch {
-      return cached && now() - cached.at < STALE_MS ? serve(cached, true) : problem(502, "GeckoTerminal could not be reached.");
+      return cached && now() - cached.at < STALE_MS ? serve(cached, true, shortCache) : problem(502, "GeckoTerminal could not be reached.");
+    } finally {
+      clearTimeout(timer);
     }
     if (!upstream.ok) {
-      if (cached && now() - cached.at < STALE_MS) return serve(cached, true);
+      if (cached && now() - cached.at < STALE_MS) return serve(cached, true, shortCache);
       return upstream.status === 429 ? problem(429, "GeckoTerminal is rate-limiting this server right now. The chart is asked for again on the next refresh.") : problem(502, `GeckoTerminal answered ${upstream.status}.`);
     }
     const entry = { body: await upstream.text(), at: now() };
     cache.set(url, entry);
-    return serve(entry, false);
+    return serve(entry, false, shortCache);
   };
   return async (request) => {
     const url = new URL(request.url);
@@ -7159,12 +7180,13 @@ function chartsHandler(fetchImpl = fetch, now = Date.now) {
     if (request.method !== "GET") return problem(405, `${sub} takes GET.`);
     const target = sub === "/trades" ? tradesUpstreamUrl(url.searchParams) : sub === "/pools" ? poolsUpstreamUrl(url.searchParams) : upstreamUrl(url.searchParams);
     if (typeof target !== "string") return problem(400, target.refused);
-    const ttl = sub === "/trades" ? 3e4 : FRESH_MS;
+    const shortCache = sub === "/trades" || sub === "/ohlcv" && url.searchParams.get("frame") === "minute";
+    const ttl = shortCache ? LIVE_CHART_MS : FRESH_MS;
     const cached = cache.get(target);
-    if (cached && now() - cached.at < ttl) return serve(cached, false);
+    if (cached && now() - cached.at < ttl) return serve(cached, false, shortCache);
     let pending = inFlight.get(target);
     if (!pending) {
-      pending = ask(target).finally(() => inFlight.delete(target));
+      pending = ask(target, shortCache).finally(() => inFlight.delete(target));
       inFlight.set(target, pending);
     }
     return (await pending).clone();
@@ -8690,6 +8712,9 @@ var SWAP_TOPIC = toHex(keccak256(utf8("Swap(bytes32,address,int128,int128,uint16
 var FIRST_BLOCK = 52066273;
 var CHUNK = 1e3;
 var MAX_CHUNKS = 10;
+var STEP_CHUNKS = 40;
+var WAVE = 4;
+var TRADER_WAVE = 8;
 var ID_BATCH = 100;
 var MAX_DETAILS = 10;
 var MAX_TRADERS = 40;
@@ -8912,8 +8937,12 @@ async function readDetail(state, rpc2, coin) {
   }
   const q = state.quotes.get(lower);
   const fees = key.fee === DYNAMIC_FEE_FLAG ? await hookFee(rpc2, key.hooks, poolIdOf(key)) : { fee: key.fee, opening: null };
-  const openSqrt = await openingSqrt(rpc2, coin).catch(() => null);
-  return { quote: quote2, tokenIs0, name: String(await read4(coin.token, "name")), symbol: String(await read4(coin.token, "symbol")), quoteSymbol: q.symbol, quoteDecimals: q.decimals, ...fees, openSqrt };
+  const [name, symbol, openSqrt] = await Promise.all([
+    read4(coin.token, "name"),
+    read4(coin.token, "symbol"),
+    openingSqrt(rpc2, coin).catch(() => null)
+  ]);
+  return { quote: quote2, tokenIs0, name: String(name), symbol: String(symbol), quoteSymbol: q.symbol, quoteDecimals: q.decimals, ...fees, openSqrt };
 }
 var INITIALIZE_TOPIC2 = toHex(keccak256(utf8("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")));
 async function openingSqrt(rpc2, coin) {
@@ -8925,41 +8954,87 @@ async function openingSqrt(rpc2, coin) {
 async function hookFee(rpc2, hook, id) {
   const [fee] = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "schedules", data: await call2(rpc2, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "schedules", args: [id] })) });
   if (fee === 0) throw new Error(`The launchpad hook ${hook} has no fee schedule for pool ${id}.`);
-  const startFee = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "startFee", data: await call2(rpc2, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "startFee" })) });
-  const window = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "window", data: await call2(rpc2, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "window" })) });
+  const [rawStart, rawWindow] = await Promise.all([
+    call2(rpc2, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "startFee" })),
+    call2(rpc2, hook, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "window" }))
+  ]);
+  const startFee = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "startFee", data: rawStart });
+  const window = decodeFunctionResult({ abi: LAUNCH_HOOK_ABI, functionName: "window", data: rawWindow });
   return { fee, opening: { startFee, window } };
 }
-async function syncOnce(state, rpc2, head2, maxChunks = MAX_CHUNKS) {
+async function syncOnce(state, rpc2, head2, maxChunks = MAX_CHUNKS, waveSize = 1) {
   const clock = (block) => head2.timestamp - (timeOf(head2.number) - timeOf(block));
   let chunks = 0;
   let launches = 0;
   let swaps = 0;
   try {
     while (chunks < maxChunks && state.syncedTo < head2.number) {
-      const from = state.syncedTo + 1;
-      const to = Math.min(from + CHUNK - 1, head2.number);
-      const range = { fromBlock: hex(from), toBlock: hex(to) };
-      const logs = await rpc2("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], ...range }]);
-      launches += applyLaunches(state, logs, clock);
-      applyReferrals(state, logs);
-      const ids = [...state.coins.keys()];
-      for (let i = 0; i < ids.length; i += ID_BATCH) {
-        const logs2 = await rpc2("eth_getLogs", [{ address: UNISWAP_V4_POOL_MANAGER, topics: [SWAP_TOPIC, ids.slice(i, i + ID_BATCH)], ...range }]);
-        swaps += applySwaps(state, logs2, clock);
+      const ranges = [];
+      let cursor = state.syncedTo + 1;
+      while (ranges.length < waveSize && chunks + ranges.length < maxChunks && cursor <= head2.number) {
+        const to = Math.min(cursor + CHUNK - 1, head2.number);
+        ranges.push({ from: cursor, to });
+        cursor = to + 1;
       }
-      state.syncedTo = to;
-      chunks++;
+      const launchSettled = await Promise.allSettled(
+        ranges.map((r) => rpc2("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], fromBlock: hex(r.from), toBlock: hex(r.to) }]))
+      );
+      const okRanges = [];
+      let waveErr = null;
+      for (let i = 0; i < ranges.length; i++) {
+        const res = launchSettled[i];
+        if (res.status === "rejected") {
+          waveErr = res.reason;
+          break;
+        }
+        launches += applyLaunches(state, res.value, clock);
+        applyReferrals(state, res.value);
+        okRanges.push(ranges[i]);
+      }
+      const ids = [...state.coins.keys()];
+      if (okRanges.length > 0 && ids.length > 0) {
+        const swapSettled = await Promise.allSettled(
+          okRanges.map(async (r) => {
+            const batches = [];
+            for (let i = 0; i < ids.length; i += ID_BATCH) {
+              batches.push(await rpc2("eth_getLogs", [{ address: UNISWAP_V4_POOL_MANAGER, topics: [SWAP_TOPIC, ids.slice(i, i + ID_BATCH)], fromBlock: hex(r.from), toBlock: hex(r.to) }]));
+            }
+            return batches;
+          })
+        );
+        for (let i = 0; i < okRanges.length; i++) {
+          const res = swapSettled[i];
+          if (res.status === "rejected") {
+            waveErr = res.reason;
+            break;
+          }
+          for (const logs of res.value) swaps += applySwaps(state, logs, clock);
+          state.syncedTo = okRanges[i].to;
+          chunks++;
+        }
+      } else {
+        for (const r of okRanges) {
+          state.syncedTo = r.to;
+          chunks++;
+        }
+      }
+      if (waveErr !== null) throw waveErr;
     }
     for (const coin of [...state.coins.values()].filter((c) => c.detail === null).slice(0, MAX_DETAILS)) {
       coin.detail = await readDetail(state, rpc2, coin);
     }
     const since = head2.timestamp - DAY;
-    const pending = new Set([...state.swaps.values()].flat().filter((s) => s.at > since && !state.traders.has(s.tx)).map((s) => s.tx));
-    for (const tx of [...pending].slice(0, MAX_TRADERS)) {
-      const body = await rpc2("eth_getTransactionByHash", [tx]);
-      const from = isObj(body) ? strOf(body.from) : null;
-      if (from === null) throw new Error(`The Base RPC sent no sender for transaction ${tx}.`);
-      state.traders.set(tx, toChecksumAddress(from));
+    const pending = [...new Set([...state.swaps.values()].flat().filter((s) => s.at > since && !state.traders.has(s.tx)).map((s) => s.tx))].slice(0, MAX_TRADERS);
+    for (let i = 0; i < pending.length; i += TRADER_WAVE) {
+      const batch = pending.slice(i, i + TRADER_WAVE);
+      const bodies = await Promise.all(batch.map((tx) => rpc2("eth_getTransactionByHash", [tx])));
+      for (let j = 0; j < batch.length; j++) {
+        const tx = batch[j];
+        const body = bodies[j];
+        const from = isObj(body) ? strOf(body.from) : null;
+        if (from === null) throw new Error(`The Base RPC sent no sender for transaction ${tx}.`);
+        state.traders.set(tx, toChecksumAddress(from));
+      }
     }
   } catch (e) {
     return { chunks, launches, swaps, error: messageOf(e) };
@@ -8987,14 +9062,15 @@ function indexerHandler(deps = {}) {
   const rpc2 = deps.rpc ?? archiveRpc;
   const now = deps.now ?? Date.now;
   const state = deps.state ?? emptyState();
-  const maxChunks = deps.maxChunks ?? MAX_CHUNKS;
+  const store = deps.store ?? null;
+  const maxChunks = deps.maxChunks ?? (store ? STEP_CHUNKS : MAX_CHUNKS);
+  const waveSize = deps.maxChunks !== void 0 || !store ? 1 : WAVE;
   const later = deps.later ?? ((step2, ms) => void setTimeout(step2, ms));
   let last = null;
   let inFlight = null;
-  const store = deps.store ?? null;
   const budgetMs = deps.budgetMs ?? STORE_BUDGET_MS;
-  const step = async () => {
-    if (store) {
+  const step = async (skipLoad = false) => {
+    if (store && !skipLoad) {
       const saved = decodeState(await store.load().catch(() => null));
       if (saved && saved.syncedTo > state.syncedTo) adopt(state, saved);
     }
@@ -9009,7 +9085,7 @@ function indexerHandler(deps = {}) {
     do {
       const before = state.syncedTo;
       const previous = encodeState(state);
-      const result = await syncOnce(state, rpc2, head2, maxChunks);
+      const result = await syncOnce(state, rpc2, head2, maxChunks, waveSize);
       last = { at: now(), head: head2.number, error: result.error };
       if (store && state.syncedTo > before) {
         try {
@@ -9029,15 +9105,17 @@ function indexerHandler(deps = {}) {
       }
     } while (now() - started < budgetMs);
   };
-  const sync = () => {
-    inFlight ??= step().finally(() => inFlight = null);
+  const sync = (skipLoad = false) => {
+    inFlight ??= step(skipLoad).finally(() => inFlight = null);
     return inFlight;
   };
   return async (request) => {
-    const path = new URL(request.url).pathname.slice(INDEXER_PATH.length);
+    const url = new URL(request.url);
+    const path = url.pathname.slice(INDEXER_PATH.length);
     if (request.headers.get("x-quadra") !== "1") return problem7(403, "Requests to this server need the x-quadra: 1 header.");
     if (path !== "/coins" && path !== "/creators" && path !== "/coin") return problem7(404, `${path} is not a route of the launchpad index.`);
     if (request.method !== "GET") return problem7(405, `${path} takes GET.`);
+    const wantStep = url.searchParams.get("step") === "1";
     if (deps.readOnly) {
       try {
         const saved = decodeState(await store.load());
@@ -9048,26 +9126,42 @@ function indexerHandler(deps = {}) {
       } catch (e) {
         return problem7(503, `The index snapshot could not be verified: ${messageOf(e)}`);
       }
-    } else if (last === null || now() - last.at >= FRESH_MS3) await sync();
+    } else if (deps.preferSnapshot && store && !wantStep) {
+      const saved = decodeState(await store.load().catch(() => null));
+      if (saved !== null && saved.syncedTo >= FIRST_BLOCK) {
+        adopt(state, saved);
+        if (last === null || now() - last.at >= FRESH_MS3) {
+          try {
+            const head3 = await readHead(rpc2);
+            last = { at: now(), head: head3.number, error: null };
+          } catch (e) {
+            last = { at: now(), head: last?.head ?? null, error: messageOf(e) };
+          }
+        }
+      } else {
+        await sync(true);
+      }
+    } else if (wantStep || last === null || now() - last.at >= FRESH_MS3) await sync();
     const { head: head2, error } = last;
     if (state.syncedTo < FIRST_BLOCK) {
       return problem7(502, `The launchpad index has read nothing from Base yet: ${error ?? "the chain is still being read"}`);
     }
+    const cacheControl = wantStep ? "no-store" : "public, max-age=10, s-maxage=15, stale-while-revalidate=60";
     if (path === "/coin") {
-      const token = new URL(request.url).searchParams.get("token") ?? "";
+      const token = url.searchParams.get("token") ?? "";
       if (!/^0x[0-9a-fA-F]{40}$/.test(token)) return problem7(400, "/coin takes ?token=0x\u2026 \u2014 a 20-byte address.");
       const detail = coinDetail(state, token, Math.floor(now() / 1e3));
       if (detail === null) return problem7(404, `${token} is not a coin of this launchpad, or the index has not reached its launch yet.`);
       return new Response(JSON.stringify({ ...detail, syncedTo: state.syncedTo, head: head2, behind: head2 === null ? null : Math.max(0, head2 - state.syncedTo), error }), {
         status: 200,
-        headers: { "content-type": "application/json", "cache-control": "public, max-age=10, s-maxage=15, stale-while-revalidate=60" }
+        headers: { "content-type": "application/json", "cache-control": cacheControl }
       });
     }
     const snap = snapshot2(state, Math.floor(now() / 1e3), head2, error);
     const body = path === "/coins" ? snap : { ...snap, coins: void 0 };
     return new Response(JSON.stringify(body), {
       status: 200,
-      headers: { "content-type": "application/json", "cache-control": "public, max-age=10, s-maxage=15, stale-while-revalidate=60" }
+      headers: { "content-type": "application/json", "cache-control": cacheControl }
     });
   };
 }
@@ -9096,9 +9190,9 @@ function routes(env, fetchImpl = fetch, blob2 = null, indexer = {}) {
   const token = env.BLOB_READ_WRITE_TOKEN ?? null;
   const connected = token !== null || Boolean(env.BLOB_STORE_ID);
   const chain = indexerRpc(env);
-  const makeIndex = (readOnly) => connected && blob2 ? indexerHandler({ ...chain ? { rpc: chain } : {}, ...indexer, readOnly, store: blobStore(blob2, token, env.BLOB_ACCESS === "public" ? "public" : "private") }) : async () => problem8(503, "The launchpad index needs a Vercel Blob store connected to this project (BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID).");
-  const launchpad = makeIndex(false);
-  const syncIndex = makeIndex(false);
+  const makeIndex = (readOnly, preferSnapshot) => connected && blob2 ? indexerHandler({ ...chain ? { rpc: chain } : {}, ...indexer, readOnly, preferSnapshot, store: blobStore(blob2, token, env.BLOB_ACCESS === "public" ? "public" : "private") }) : async () => problem8(503, "The launchpad index needs a Vercel Blob store connected to this project (BLOB_READ_WRITE_TOKEN or BLOB_STORE_ID).");
+  const launchpad = makeIndex(false, true);
+  const syncIndex = makeIndex(false, false);
   const stocks = stocksHandler(fetchImpl);
   const charts = chartsHandler(fetchImpl);
   const logo = logoHandler(fetchImpl);

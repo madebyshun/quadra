@@ -55,6 +55,8 @@ export function chainRoutes(
     if (m === "eth_getCode") return over.code ?? "0x";
     const extra = over.calls?.(m, p);
     if (extra !== undefined) return extra;
+    if (m === "eth_getBlockByNumber") return { number: "0x1", timestamp: "0x66fc6d29" };
+    if (m === "eth_getLogs") return [];
     if (m !== "eth_call" || !call?.to) return undefined;
     if (call.to.toLowerCase() === UNISWAP_V4_POOL_MANAGER.toLowerCase()) return over.pool ?? (call.data!.endsWith(SLOT0_TEST_SLOT.slice(2)) ? LX.slot0Test : undefined);
     if (call.to.toLowerCase() === T.toLowerCase() && call.data!.startsWith("0x70a08231")) {

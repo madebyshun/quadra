@@ -2,13 +2,14 @@ import { IndexNotice } from "@/ui/IndexNotice";
 import { useEffect, useState, type ReactNode } from "react";
 import { BRAND } from "@/brand";
 import { CONTRACTS, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
-import { launchpadCoin, launchpadCoins, type IndexedCoin, type IndexedCoinPage } from "@/adapters/http/indexer";
+import { launchpadCoin, launchpadCoins, type IndexedCoin, type IndexedCoinPage, type IndexedTrade } from "@/adapters/http/indexer";
 import { candles, poolTrades, spots, type Candle, type PoolTradeItem, type Range } from "@/adapters/http/markets";
 import { balanceOf } from "@/lib/erc20";
 import { messageOf } from "@/lib/errors";
 import { topHolders, type Holding } from "@/skills/blockscout";
 import { compact, explorer, quoteAmountText, quoteWithUsd, short, tinyPrice, usd } from "@/skills/format";
 import { coinFeeOf, isV3, launchesBy, referrerOf, type CoinFee, type PoolValue } from "@/skills/launchpad";
+import type { LiveCoinSwaps } from "@/skills/liveSwaps";
 import { deepest, marketsOf, type Market } from "@/skills/dexscreener";
 import { feePercent, LAUNCHPAD_DECIMALS, LAUNCHPAD_EXPECTS } from "@/config/launchpad";
 import { CandleChart, type ChartStyle } from "@/features/markets/Chart";
@@ -263,26 +264,85 @@ export function TokenStats({
   value,
   holders,
   market = null,
+  live = null,
 }: {
   page: Read<IndexedCoinPage>;
   value: PoolValue | null;
   holders: number | null;
   market?: Market | null;
+  live?: LiveCoinSwaps | null;
 }) {
   const p = isDone(page) ? page.coin : null;
+  const isBehind = !p || (isDone(page) && page.behind !== 0);
   const qs = p?.quoteSymbol ?? value?.quoteSymbol ?? "";
   const qUsd = value?.quoteUsd ?? null;
-  const mcap = p?.mcapInQuote ?? value?.supplyInQuote ?? null;
-  const livePrice = p?.price ?? (value ? value.supplyInQuote / FIXED_SUPPLY : null);
+  const mcap = isBehind ? (value?.supplyInQuote ?? p?.mcapInQuote ?? null) : (p.mcapInQuote ?? value?.supplyInQuote ?? null);
+  const livePrice = isBehind
+    ? ((value ? value.supplyInQuote / FIXED_SUPPLY : null) ?? live?.points.at(-1)?.price ?? p?.price ?? null)
+    : (p.price ?? (value ? value.supplyInQuote / FIXED_SUPPLY : null));
   const dexTrades = market && (market.buys24h !== null || market.sells24h !== null) ? (market.buys24h ?? 0) + (market.sells24h ?? 0) : null;
-  const vol24Val = p ? inBoth(p.volume24h, qs, qUsd) : market?.volume24h != null ? usd(market.volume24h) : "not read";
-  const vol24Sub = p ? trades(p.trades24h) : dexTrades !== null ? `${trades(dexTrades)} · DexScreener` : undefined;
+
+  let vol24Val: string;
+  let vol24Sub: string | undefined;
+  if (!isBehind && p) {
+    vol24Val = inBoth(p.volume24h, qs, qUsd);
+    vol24Sub = trades(p.trades24h);
+  } else {
+    const live24Quote = live ? (p && live.reachedSync ? (p.volume24h ?? 0) + live.volume24hQuote : live.volume24hQuote) : null;
+    const live24Trades = live ? (p && live.reachedSync ? p.trades24h + live.trades24h : live.trades24h) : null;
+    const live24Usd = live24Quote !== null && qUsd !== null ? live24Quote * qUsd : null;
+    if (market?.volume24h != null && (live24Usd === null || market.volume24h >= live24Usd)) {
+      vol24Val = usd(market.volume24h);
+      vol24Sub = dexTrades !== null ? `${trades(Math.max(dexTrades, live24Trades ?? 0))} · DexScreener` : live24Trades !== null ? trades(live24Trades) : undefined;
+    } else if (live24Quote !== null && live24Trades !== null && live24Trades > 0) {
+      vol24Val = inBoth(live24Quote, qs, qUsd);
+      vol24Sub = live?.reachedSync ? trades(live24Trades) : `${trades(live24Trades)} · live`;
+    } else if (p) {
+      vol24Val = inBoth(p.volume24h, qs, qUsd);
+      vol24Sub = trades(p.trades24h);
+    } else {
+      vol24Val = "not read";
+      vol24Sub = dexTrades !== null ? `${trades(dexTrades)} · DexScreener` : undefined;
+    }
+  }
+
+  let lifeVal: string;
+  let lifeSub: string | undefined;
+  if (!isBehind && p) {
+    lifeVal = inBoth(p.volume, qs, qUsd);
+    lifeSub = trades(p.trades);
+  } else {
+    const combinedQuote = (p?.volume ?? 0) + (live?.volumeAfterSync ?? 0);
+    const combinedTrades = (p?.trades ?? 0) + (live?.tradesAfterSync ?? 0);
+    if (p && live?.reachedSync) {
+      lifeVal = inBoth(combinedQuote, qs, qUsd);
+      lifeSub = trades(combinedTrades);
+    } else {
+      const combinedUsd = (p || live) && qUsd !== null ? combinedQuote * qUsd : null;
+      const floorUsd = market?.volume24h != null ? Math.max(market.volume24h, combinedUsd ?? 0) : null;
+      const floorTrades = Math.max(combinedTrades, dexTrades ?? 0);
+      if (floorUsd !== null && (combinedUsd === null || floorUsd > combinedUsd || (dexTrades ?? 0) > combinedTrades)) {
+        lifeVal = `≥ ${usd(floorUsd)}`;
+        lifeSub = `≥ ${trades(floorTrades)} · catching up`;
+      } else if (live && live.tradesAfterSync > 0) {
+        lifeVal = `≥ ${inBoth(combinedQuote, qs, qUsd)}`;
+        lifeSub = `≥ ${trades(combinedTrades)} · catching up`;
+      } else if (p) {
+        lifeVal = inBoth(p.volume, qs, qUsd);
+        lifeSub = trades(p.trades);
+      } else {
+        lifeVal = "not read";
+        lifeSub = undefined;
+      }
+    }
+  }
+
   return (
     <div className="token__cards" aria-label="Numbers">
       <Card label="Market cap" value={mcap === null ? "not read" : qUsd === null ? quoteAmountText(mcap, qs) : usd(mcap * qUsd)} sub={mcap !== null && qUsd !== null ? quoteAmountText(mcap, qs) : undefined} />
       <Card label="Price" value={livePrice != null && qUsd !== null ? tinyPrice(livePrice * qUsd) : livePrice != null ? quoteAmountText(livePrice, qs) : "no trade yet"} sub={livePrice != null && qUsd !== null ? quoteAmountText(livePrice, qs) : undefined} />
       <Card label="Volume 24h" value={vol24Val} sub={vol24Sub} />
-      <Card label="Lifetime volume" value={p ? inBoth(p.volume, qs, qUsd) : "not read"} sub={p ? trades(p.trades) : undefined} />
+      <Card label="Lifetime volume" value={lifeVal} sub={lifeSub} />
       <Card label="Total supply" value="1B" sub="fixed — nobody can mint" />
       <Card label="Holders" value={holders === null ? "not read" : holders.toLocaleString("en-US")} />
     </div>
@@ -365,6 +425,36 @@ export function CreatorLaunches({ creator, current }: { creator: string; current
 export type ChartMode = "price" | "mcap";
 const FIXED_SUPPLY = 1e9;
 const GECKO_RANGES: readonly Range[] = ["1m", "5m", "15m", "1D", "7D", "30D"];
+const RANGE_STEP_MS: Record<Range, number> = {
+  "1m": 60_000,
+  "5m": 300_000,
+  "15m": 900_000,
+  "1D": 3_600_000,
+  "7D": 14_400_000,
+  "30D": 86_400_000,
+};
+
+/** Merge live on-chain swap points (in quote units) onto the right edge of USD OHLCV candles. */
+export function mergeLiveCandles(series: readonly Candle[], points: readonly Point[], quoteUsd: number, stepMs: number): Candle[] {
+  if (series.length === 0 || points.length === 0) return [...series];
+  const out = [...series];
+  for (const pt of points) {
+    const bucketT = Math.floor((pt.at * 1000) / stepMs) * stepMs;
+    const tail = out[out.length - 1]!;
+    if (bucketT < tail.t) continue;
+    const usdPx = pt.price * quoteUsd;
+    if (bucketT === tail.t) {
+      out[out.length - 1] = { ...tail, h: Math.max(tail.h, usdPx), l: Math.min(tail.l, usdPx), c: usdPx };
+    } else {
+      const gap = Math.min(200, Math.floor((bucketT - tail.t) / stepMs) - 1);
+      for (let k = 1; k <= gap; k++) {
+        out.push({ t: tail.t + k * stepMs, o: tail.c, h: tail.c, l: tail.c, c: tail.c });
+      }
+      out.push({ t: bucketT, o: tail.c, h: Math.max(tail.c, usdPx), l: Math.min(tail.c, usdPx), c: usdPx });
+    }
+  }
+  return out;
+}
 
 function ChartCanvasPlaceholder({
   priceLabel,
@@ -399,19 +489,21 @@ function ChartCanvasPlaceholder({
   );
 }
 
-/** The price or market cap over time: launchpad index first, GeckoTerminal OHLCV fallback, or live slot0 reference frame. */
+/** The price or market cap over time: live merged index/RPC points, GeckoTerminal OHLCV + live edge when lagging, or live slot0 reference frame. */
 export function TokenChart({
   page,
   token,
   symbol,
   value = null,
   quoteUsd = null,
+  live = null,
 }: {
   page: Read<IndexedCoinPage>;
   token?: string;
   symbol?: string | null;
   value?: PoolValue | null;
   quoteUsd?: number | null;
+  live?: LiveCoinSwaps | null;
 }) {
   const [picked, setPicked] = useState<Frame | null>(null);
   const [mode, setMode] = useState<ChartMode>("price");
@@ -420,8 +512,14 @@ export function TokenChart({
   const [userPickedRange, setUserPickedRange] = useState(false);
   const [gecko, setGecko] = useState<readonly Candle[] | "reading" | null>(null);
 
-  const hasIndex = isDone(page) && page.points.length >= 2;
-  const needGecko = Boolean(token) && page !== "reading" && !hasIndex;
+  const indexedPoints = isDone(page) ? page.points : [];
+  const lastIndexedAt = indexedPoints.at(-1)?.at ?? -Infinity;
+  const livePoints = (live?.points ?? []).filter((pt) => pt.at >= lastIndexedAt);
+  const mergedPoints = [...indexedPoints, ...livePoints];
+  const hasMerged = mergedPoints.length >= 2;
+  const isBehind = isDone(page) && page.behind !== 0;
+  const hasGap = !isDone(page) || (isBehind && !live?.reachedSync);
+  const needGecko = Boolean(token) && page !== "reading" && (!hasMerged || hasGap);
 
   useEffect(() => {
     if (!needGecko || !token) {
@@ -485,53 +583,11 @@ export function TokenChart({
     </div>
   );
 
-  // Tier 1: Launchpad index chart
-  if (hasIndex) {
-    const frame = picked ?? autoFrame(page.points);
-    const qs = page.coin.quoteSymbol ?? "";
-    const scale = mode === "mcap" ? FIXED_SUPPLY * (quoteUsd ?? 1) : 1;
-    const scaled = scale === 1 ? page.points : page.points.map((p) => ({ at: p.at, price: p.price * scale }));
-    const bars = bucket(scaled, FRAMES.find((f) => f.id === frame)!.seconds);
-    const fmt = mode === "mcap" && quoteUsd !== null ? (n: number) => usd(n) : (n: number) => quoteAmountText(n, qs);
-    const unitLabel = mode === "mcap" ? (quoteUsd !== null ? "market cap in USD" : `market cap in ${qs}`) : `price in ${qs}`;
-    const coinTitle = `${page.coin.symbol ?? "Coin"}/${qs || "USD"} · ${mode === "mcap" ? "Market cap" : "Price"}`;
-    return (
-      <div className="coin__chart-frame stack">
-        <div className="coin__chart-bar">
-          <div className="row" role="group" aria-label="Chart frame">
-            {FRAMES.map((f) => (
-              <button key={f.id} type="button" className="chip chip--mode" aria-pressed={frame === f.id} onClick={() => setPicked(f.id)}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <div className="row">
-            {styleToggle}
-            {metricToggle}
-          </div>
-        </div>
-        {bars.length < 2 ? (
-          <ChartCanvasPlaceholder
-            priceLabel={fmt(bars[bars.length - 1]!.c)}
-            status={`Every trade so far falls in one ${frame} candle — pick a finer frame.`}
-          />
-        ) : (
-          <CandleChart
-            series={bars}
-            title={coinTitle}
-            style={chartStyle}
-            label={`${page.coin.symbol ?? "Coin"} ${unitLabel}, from its pool's opening price and trades`}
-            format={fmt}
-          />
-        )}
-      </div>
-    );
-  }
-
-  // Tier 2: GeckoTerminal OHLCV fallback when launchpad index is lagging or absent
-  if (Array.isArray(gecko) && gecko.length >= 2) {
+  // Tier 2 (preferred when historical index is missing or has an unindexed gap): GeckoTerminal OHLCV + live RPC swap edge
+  if (Array.isArray(gecko) && gecko.length >= 2 && (!hasMerged || hasGap)) {
+    const liveGecko = live && live.points.length > 0 && quoteUsd !== null ? mergeLiveCandles(gecko, live.points, quoteUsd, RANGE_STEP_MS[geckoRange]) : gecko;
     const scale = mode === "mcap" ? FIXED_SUPPLY : 1;
-    const bars = scale === 1 ? gecko : gecko.map((c) => ({ ...c, o: c.o * scale, h: c.h * scale, l: c.l * scale, c: c.c * scale }));
+    const bars = scale === 1 ? liveGecko : liveGecko.map((c) => ({ ...c, o: c.o * scale, h: c.h * scale, l: c.l * scale, c: c.c * scale }));
     const fmt = mode === "mcap" ? (n: number) => usd(n) : (n: number) => tinyPrice(n);
     const coinLabel = symbol ?? "Coin";
     const qs = value?.quoteSymbol ?? "ETH";
@@ -560,6 +616,50 @@ export function TokenChart({
           label={`${coinLabel} ${unitLabel}, from GeckoTerminal`}
           format={fmt}
         />
+      </div>
+    );
+  }
+
+  // Tier 1: Launchpad index + live head-backwards RPC swap points
+  if (hasMerged) {
+    const frame = picked ?? autoFrame(mergedPoints);
+    const qs = (isDone(page) ? page.coin.quoteSymbol : null) ?? value?.quoteSymbol ?? "";
+    const scale = mode === "mcap" ? FIXED_SUPPLY * (quoteUsd ?? 1) : 1;
+    const scaled = scale === 1 ? mergedPoints : mergedPoints.map((p) => ({ at: p.at, price: p.price * scale }));
+    const bars = bucket(scaled, FRAMES.find((f) => f.id === frame)!.seconds);
+    const fmt = mode === "mcap" && quoteUsd !== null ? (n: number) => usd(n) : (n: number) => quoteAmountText(n, qs);
+    const unitLabel = mode === "mcap" ? (quoteUsd !== null ? "market cap in USD" : `market cap in ${qs}`) : `price in ${qs}`;
+    const coinSym = (isDone(page) ? page.coin.symbol : null) ?? symbol ?? "Coin";
+    const coinTitle = `${coinSym}/${qs || "USD"} · ${mode === "mcap" ? "Market cap" : "Price"}`;
+    return (
+      <div className="coin__chart-frame stack">
+        <div className="coin__chart-bar">
+          <div className="row" role="group" aria-label="Chart frame">
+            {FRAMES.map((f) => (
+              <button key={f.id} type="button" className="chip chip--mode" aria-pressed={frame === f.id} onClick={() => setPicked(f.id)}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <div className="row">
+            {styleToggle}
+            {metricToggle}
+          </div>
+        </div>
+        {bars.length < 2 ? (
+          <ChartCanvasPlaceholder
+            priceLabel={fmt(bars[bars.length - 1]!.c)}
+            status={`Every trade so far falls in one ${frame} candle — pick a finer frame.`}
+          />
+        ) : (
+          <CandleChart
+            series={bars}
+            title={coinTitle}
+            style={chartStyle}
+            label={`${coinSym} ${unitLabel}, from its pool's opening price and trades`}
+            format={fmt}
+          />
+        )}
       </div>
     );
   }
@@ -700,9 +800,17 @@ type UnifiedTrade = {
   readonly trader: string | null;
 };
 
-function unifyTrades(page: Read<IndexedCoinPage>, fallback: readonly PoolTradeItem[] | null, quoteUsd: number | null): readonly UnifiedTrade[] {
-  if (isDone(page) && page.trades.length > 0) {
-    return page.trades.map((t) => ({
+function unifyTrades(
+  page: Read<IndexedCoinPage>,
+  liveRpc: readonly IndexedTrade[] | null,
+  fallback: readonly PoolTradeItem[] | null,
+  quoteUsd: number | null,
+): readonly UnifiedTrade[] {
+  const indexed = isDone(page) ? page.trades : [];
+  const rpc = liveRpc ?? [];
+  const gecko = fallback ?? [];
+  if (rpc.length === 0 && gecko.length === 0) {
+    return indexed.map((t) => ({
       at: t.at,
       tx: t.tx,
       side: t.side,
@@ -715,18 +823,52 @@ function unifyTrades(page: Read<IndexedCoinPage>, fallback: readonly PoolTradeIt
       trader: t.trader,
     }));
   }
-  return (fallback ?? []).map((t) => ({
-    at: t.at,
-    tx: t.tx,
-    side: t.side,
-    tokens: t.tokens,
-    quote: null,
-    usdValue: t.usd,
-    priceUsd: t.priceUsd,
-    fee: null,
-    feeIn: null,
-    trader: t.trader,
-  }));
+  const geckoByTx = new Map<string, PoolTradeItem>();
+  for (const g of gecko) {
+    const key = g.tx.toLowerCase();
+    if (!geckoByTx.has(key)) geckoByTx.set(key, g);
+  }
+  const seen = new Set<string>();
+  const out: UnifiedTrade[] = [];
+  const pushOnChain = (t: IndexedTrade) => {
+    const key = t.tx.toLowerCase();
+    seen.add(key);
+    const g = geckoByTx.get(key);
+    out.push({
+      at: t.at,
+      tx: t.tx,
+      side: t.side,
+      tokens: t.tokens,
+      quote: t.quote,
+      usdValue: quoteUsd !== null ? t.quote * quoteUsd : (g?.usd ?? null),
+      priceUsd: quoteUsd !== null ? t.price * quoteUsd : (g?.priceUsd ?? null),
+      fee: t.fee,
+      feeIn: t.feeIn,
+      trader: t.trader ?? g?.trader ?? null,
+    });
+  };
+  for (const t of rpc) pushOnChain(t);
+  for (const t of indexed) {
+    if (!seen.has(t.tx.toLowerCase())) pushOnChain(t);
+  }
+  for (const g of gecko) {
+    const key = g.tx.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      at: g.at,
+      tx: g.tx,
+      side: g.side,
+      tokens: g.tokens,
+      quote: null,
+      usdValue: g.usd,
+      priceUsd: g.priceUsd,
+      fee: null,
+      feeIn: null,
+      trader: g.trader,
+    });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, 100);
 }
 
 function TradesTable({
@@ -789,7 +931,7 @@ function TradesTable({
                   <td className="mono">{compact(t.tokens)}</td>
                   <td className="mono">{t.usdValue === null ? "—" : usd(t.usdValue)}</td>
                   <td className="mono">{t.priceUsd === null ? "—" : tinyPrice(t.priceUsd)}</td>
-                  {qs ? <td className="mono">{compact(t.quote!)}</td> : null}
+                  {qs ? <td className="mono">{t.quote === null ? "—" : compact(t.quote)}</td> : null}
                   <td className="mono">
                     {t.trader ? (
                       <a href={explorer.address(t.trader)} target="_blank" rel="noreferrer">
@@ -911,6 +1053,7 @@ export function TokenTabs({
   now,
   symbol,
   quoteUsd = null,
+  live = null,
   feesTab,
   poolTab,
   disclosuresTab,
@@ -920,6 +1063,7 @@ export function TokenTabs({
   now: number;
   symbol?: string | null;
   quoteUsd?: number | null;
+  live?: LiveCoinSwaps | null;
   feesTab?: ReactNode;
   poolTab?: ReactNode;
   disclosuresTab?: ReactNode;
@@ -929,14 +1073,15 @@ export function TokenTabs({
   const [liveTrades, setLiveTrades] = useState<readonly PoolTradeItem[] | "reading" | null>(null);
 
   const hasIndexedTrades = isDone(page) && page.trades.length > 0;
-  const needLiveTrades = typeof page === "object" && "problem" in page;
+  const isBehind = isDone(page) && page.behind !== 0;
+  const needLiveTrades = (typeof page === "object" && "problem" in page) || isBehind;
 
   useEffect(() => {
     if (!needLiveTrades) {
       setLiveTrades(null);
       return;
     }
-    let live = true;
+    let liveReq = true;
     setLiveTrades("reading");
     spots("base", [token])
       .then((m) => {
@@ -944,15 +1089,17 @@ export function TokenTabs({
         return pool ? poolTrades("base", pool, token) : [];
       })
       .then(
-        (items) => live && setLiveTrades(items),
-        () => live && setLiveTrades([]),
+        (items) => liveReq && setLiveTrades(items),
+        () => liveReq && setLiveTrades([]),
       );
     return () => {
-      live = false;
+      liveReq = false;
     };
   }, [needLiveTrades, token]);
 
-  const allTrades = unifyTrades(page, Array.isArray(liveTrades) ? liveTrades : null, quoteUsd);
+  const geckoList = Array.isArray(liveTrades) ? liveTrades : null;
+  const rpcList = live && live.trades.length > 0 ? live.trades : null;
+  const allTrades = unifyTrades(page, rpcList, geckoList, quoteUsd);
   const filteredTrades = allTrades.filter((t) => only === "all" || t.side === only);
   const sym = (isDone(page) ? page.coin.symbol : null) ?? symbol ?? "coin";
   const qs = isDone(page) ? (page.coin.quoteSymbol ?? "") : "";
@@ -965,7 +1112,17 @@ export function TokenTabs({
     ...(poolTab || disclosuresTab ? [{ id: "pool" as const, label: "Pool" }] : []),
   ];
 
-  const readingTrades = page === "reading" || (needLiveTrades && liveTrades === "reading");
+  const readingTrades = page === "reading" || (!hasIndexedTrades && !rpcList && needLiveTrades && liveTrades === "reading");
+  const sourceNote =
+    isDone(page) && page.behind === 0
+      ? null
+      : rpcList && geckoList && geckoList.length > 0
+        ? "Live swaps · Base + GeckoTerminal"
+        : rpcList
+          ? "Live swaps · Base"
+          : geckoList && geckoList.length > 0
+            ? "Live swaps · GeckoTerminal"
+            : null;
 
   return (
     <div className="stack">
@@ -1011,7 +1168,7 @@ export function TokenTabs({
           sym={sym}
           qs={qs}
           behind={isDone(page) ? page.behind : null}
-          sourceNote={!hasIndexedTrades && allTrades.length > 0 ? "Live swaps · GeckoTerminal" : null}
+          sourceNote={sourceNote}
         />
       )}
     </div>

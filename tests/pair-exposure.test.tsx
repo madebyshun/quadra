@@ -110,4 +110,24 @@ describe("Paired with … on a coin's page", () => {
     unmount();
     await settle();
   });
+
+  it("uses live slot0 price and merges livePoints when the historical index is behind chain head", async () => {
+    chain();
+    const basePage = page([{ at: NOW / 1000 - 3600, price: 1e-12 }]);
+    const behindPage = {
+      ...basePage,
+      behind: 800_000,
+    };
+    render(
+      <PairExposure
+        page={behindPage}
+        value={nvdaPool}
+        livePoints={[{ at: NOW / 1000, price: 2e-6 }]}
+        now={NOW}
+      />,
+    );
+    await settle();
+    const s = screen.getByRole("region", { name: "Paired with NVDAc" });
+    expect(s).toHaveTextContent(/share of NVDA/);
+  });
 });

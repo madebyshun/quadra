@@ -163,62 +163,73 @@ async function ask(path: string): Promise<unknown> {
   return body;
 }
 
+/** Timeout for optional recent-launches augmentation from Blockscout so slow external logs never block the index. */
+export const RECENT_LAUNCHES_TIMEOUT_MS = 2_500;
+
 /** Merge recent LaunchFactoryV3 `Launched` logs from Blockscout when the server snapshot is behind head. */
 async function mergeRecentLaunches(index: LaunchpadIndex): Promise<LaunchpadIndex> {
   if (index.behind === 0 || !CONTRACTS.launchFactoryV3) return index;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), RECENT_LAUNCHES_TIMEOUT_MS);
   try {
-    const res = await fetch(`${BLOCKSCOUT}/addresses/${CONTRACTS.launchFactoryV3}/logs`, { headers: { accept: "application/json" } });
-    if (!res.ok) return index;
-    const body = (await res.json()) as unknown;
-    const items = listOf(isObj(body) ? body.items : null);
-    const seen = new Set(index.coins.map((c) => c.token.toLowerCase()));
-    const fresh: IndexedCoin[] = [];
-    for (const item of items) {
-      if (!isObj(item)) continue;
-      const topics = listOf(item.topics).filter((t): t is string => typeof t === "string");
-      if (topics[0]?.toLowerCase() !== LAUNCHED_TOPIC.toLowerCase() || topics.length < 4) continue;
-      const token = addr(`0x${topics[1]!.slice(-40)}`);
-      const creator = addr(`0x${topics[2]!.slice(-40)}`);
-      const poolId = topics[3]!.toLowerCase();
-      const block = numOf(item.block_number) ?? 0;
-      const tx = strOf(item.transaction_hash) ?? "";
-      if (!token || !creator || seen.has(token.toLowerCase())) continue;
-      seen.add(token.toLowerCase());
-      fresh.push({
-        token,
-        factory: CONTRACTS.launchFactoryV3,
-        creator,
-        poolId,
-        launchBlock: block,
-        launchedAt: Math.floor(Date.now() / 1000),
-        launchTx: tx,
-        name: null,
-        symbol: null,
-        quote: null,
-        quoteSymbol: null,
-        quoteDecimals: null,
-        feeBps: null,
-        opening: null,
-        referrer: null,
-        price: null,
-        mcapInQuote: null,
-        trades: 0,
-        buys: null,
-        sells: null,
-        volume: null,
-        trades24h: 0,
-        buys24h: null,
-        sells24h: null,
-        volume24h: null,
-        traders24h: 0,
-        tradersPending24h: 0,
-        firstTradeAt: null,
-        lastTradeAt: null,
-      });
+    try {
+      const res = await fetch(`${BLOCKSCOUT}/addresses/${CONTRACTS.launchFactoryV3}/logs`, { headers: { accept: "application/json" }, signal: ctrl.signal });
+      if (!res.ok) return index;
+      const body = (await res.json()) as unknown;
+      const items = listOf(isObj(body) ? body.items : null);
+      const seen = new Set(index.coins.map((c) => c.token.toLowerCase()));
+      const fresh: IndexedCoin[] = [];
+      for (const item of items) {
+        if (!isObj(item)) continue;
+        const topics = listOf(item.topics).filter((t): t is string => typeof t === "string");
+        if (topics[0]?.toLowerCase() !== LAUNCHED_TOPIC.toLowerCase() || topics.length < 4) continue;
+        const token = addr(`0x${topics[1]!.slice(-40)}`);
+        const creator = addr(`0x${topics[2]!.slice(-40)}`);
+        const poolId = topics[3]!.toLowerCase();
+        const block = numOf(item.block_number) ?? 0;
+        const tx = strOf(item.transaction_hash) ?? "";
+        if (!token || !creator || seen.has(token.toLowerCase())) continue;
+        seen.add(token.toLowerCase());
+        const parsedAt = Date.parse(strOf(item.block_timestamp) ?? "");
+        const launchedAt = Number.isNaN(parsedAt) ? Math.floor(Date.now() / 1000) : Math.floor(parsedAt / 1000);
+        fresh.push({
+          token,
+          factory: CONTRACTS.launchFactoryV3,
+          creator,
+          poolId,
+          launchBlock: block,
+          launchedAt,
+          launchTx: tx,
+          name: null,
+          symbol: null,
+          quote: null,
+          quoteSymbol: null,
+          quoteDecimals: null,
+          feeBps: null,
+          opening: null,
+          referrer: null,
+          price: null,
+          mcapInQuote: null,
+          trades: 0,
+          buys: null,
+          sells: null,
+          volume: null,
+          trades24h: 0,
+          buys24h: null,
+          sells24h: null,
+          volume24h: null,
+          traders24h: 0,
+          tradersPending24h: 0,
+          firstTradeAt: null,
+          lastTradeAt: null,
+        });
+      }
+      if (fresh.length === 0) return index;
+      const coins = [...fresh, ...index.coins].sort((a, b) => b.launchBlock - a.launchBlock);
+      return { ...index, coins };
+    } finally {
+      clearTimeout(timer);
     }
-    if (fresh.length === 0) return index;
-    const coins = [...fresh, ...index.coins].sort((a, b) => b.launchBlock - a.launchBlock);
-    return { ...index, coins };
   } catch {
     return index;
   }
@@ -254,6 +265,7 @@ export type IndexedCoinPage = {
   /** the highest fee any trade paid, in basis points — above `feeBps` when a v3 opening charged more */
   readonly maxPaidBps: number | null;
   readonly behind: number | null;
+  readonly syncedTo?: number | null;
 };
 
 function tradeOf(v: unknown): IndexedTrade | null {
@@ -294,6 +306,7 @@ export function parseCoinPage(body: unknown): IndexedCoinPage {
     feeBps: numOf(b.feeBps),
     maxPaidBps: numOf(b.maxPaidBps),
     behind: numOf(b.behind),
+    syncedTo: numOf(b.syncedTo),
   };
 }
 

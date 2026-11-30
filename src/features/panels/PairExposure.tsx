@@ -43,7 +43,17 @@ const pct = (x: number | null) => (x === null ? "not read" : `${x >= 0 ? "+" : "
 /** The quote's own name for the sentence: the stock's ticker ("AAPL"), else its symbol ("ETH"). */
 const nameOf = (symbol: string, stock: BaseStock | null) => stock?.ticker ?? symbol.replace(/^WETH$/, "ETH");
 
-export function PairExposure({ page, value, now = Date.now() }: { page: IndexedCoinPage | null; value: PoolValue | null; now?: number }) {
+export function PairExposure({
+  page,
+  value,
+  now = Date.now(),
+  livePoints = null,
+}: {
+  page: IndexedCoinPage | null;
+  value: PoolValue | null;
+  now?: number;
+  livePoints?: readonly { readonly at: number; readonly price: number }[] | null;
+}) {
   const [market, setMarket] = useState<Market | null | "unread">(null);
   const [stock, setStock] = useState<BaseStock | null>(null);
   const quote = value?.quote ?? null;
@@ -72,9 +82,11 @@ export function PairExposure({ page, value, now = Date.now() }: { page: IndexedC
   const qs = value.quoteSymbol;
   const name = nameOf(qs, stock);
   const m = market === "unread" ? null : market;
-  // the last trade's price from the index, else the pool's own (the whole 1B supply's value in the quote)
-  const price = page?.coin.price ?? value.supplyInQuote / SUPPLY;
-  const points = page?.points ?? [];
+  // When the historical index is behind chain head, use the live pool slot0 price rather than a stale indexed trade.
+  const price = page?.behind != null && page.behind > 0 ? value.supplyInQuote / SUPPLY : (page?.coin.price ?? value.supplyInQuote / SUPPLY);
+  const indexed = page?.points ?? [];
+  const lastAt = indexed.at(-1)?.at ?? -Infinity;
+  const points = livePoints && livePoints.length > 0 ? [...indexed, ...livePoints.filter((p) => p.at >= lastAt)] : indexed;
   const coin = coinMove(points, now);
   const young = points.length > 0 && !points.some((p) => p.at <= now - DAY_MS);
   const split = splitMove(m?.change.h24 == null ? null : m.change.h24 / 100, coin);

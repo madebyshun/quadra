@@ -25,6 +25,6 @@ describe("the Vercel functions", () => {
     const config = JSON.parse(readFileSync(resolve(ROOT, "vercel.json"), "utf8")) as { rewrites: { source: string; destination: string }[] };
     const rule = new RegExp(`^${config.rewrites[0]!.source.replace("/(", "/(")}$`);
     for (const page of ["/", "/docs", "/api", "/verify", "/no-such-page"]) expect(rule.test(page), page).toBe(true);
-    for (const fn of ["/api/stocks/base", "/api/skills", "/api/charts/ohlcv"]) expect(rule.test(fn), fn).toBe(false);
+    for (const fn of ["/api/stocks/base", "/api/skills", "/api/charts/ohlcv", "/_vercel/insights/script.js"]) expect(rule.test(fn), fn).toBe(false);
   });
 });

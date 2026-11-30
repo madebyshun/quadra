@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { encodeFunctionResult, parseAbi } from "viem";
 import { BLOCKSCOUT } from "@/skills/blockscout";
 import { chainToken } from "@/skills/chaintoken";
+import { getJson } from "@/skills/http";
 import {
   factories,
   LAUNCHED_TOPIC,
@@ -198,6 +199,38 @@ describe("launches in a window, and by a creator", () => {
     const o = await launchpadOrigin({ factory: LAUNCHPAD.factory, creator: LAUNCHPAD.creator, creatorRecipient: LAUNCHPAD.creator });
     expect(o.via).toEqual({ address: LAUNCHPAD.factory, name: "Quadra's launchpad" });
     expect(o.launcher).toMatchObject({ address: LAUNCHPAD.creator, factoryCalls: 1, callsComplete: true, complete: false });
+  });
+
+  it("keeps page-0 launches when a later pagination page fails, and keeps surviving factory launches on partial failure", async () => {
+    const v1Base = `${BLOCKSCOUT}/addresses/${LAUNCHPAD.factory}/logs`;
+    net({
+      get: (u) =>
+        u === v1Base
+          ? { ...LX.blockscoutFactoryLogs, next_page_params: { index: 50 } }
+          : u.startsWith(`${v1Base}?`)
+            ? DOWN
+            : u === V2_LOGS_URL(BLOCKSCOUT)
+              ? DOWN
+              : undefined,
+    });
+    const partial = await launchesBy(null);
+    expect(partial.complete).toBe(false);
+    expect(partial.launches).toHaveLength(1);
+  });
+
+  it("names a service timeout when getJson aborts after timeoutMs", async () => {
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, init?: RequestInit) =>
+        new Promise((_res, rej) => {
+          init?.signal?.addEventListener("abort", () => rej(new DOMException("Aborted", "AbortError")));
+        }),
+    );
+    try {
+      await expect(getJson("Blockscout", "https://example.com/slow", 5)).rejects.toThrow("Blockscout timed out on this query.");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

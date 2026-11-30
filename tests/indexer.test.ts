@@ -868,4 +868,55 @@ describe("the index kept between function runs (T3, 2026-11-04)", () => {
     const snap = (await (await indexerHandler({ rpc: node.rpc, state: { ...emptyState(), syncedTo: 52_066_246 }, store: broken, maxChunks: 100 })(get("/coins"))).json()) as Snapshot;
     expect(snap).toMatchObject({ status: 502, detail: expect.stringContaining("node refused") });
   });
+
+  it("advances empty parallel waves cleanly and serves stored snapshots immediately when preferSnapshot is set", async () => {
+    // Empty parallel wave (no coins yet): advances syncedTo and chunks across ranges
+    const emptyState0 = { ...emptyState(), syncedTo: 52_060_000 };
+    const emptyRpc: Rpc = async (m) => (m === "eth_getLogs" ? [] : undefined);
+    const wave = await syncOnce(emptyState0, emptyRpc, { number: 52_062_500, timestamp: clock(52_062_500) }, 4, 4);
+    expect(wave).toEqual({ chunks: 3, launches: 0, swaps: 0, error: null });
+    expect(emptyState0.syncedTo).toBe(52_062_500);
+
+    // preferSnapshot: serves persisted snapshot without running eth_getLogs, caches head for FRESH_MS, and survives readHead errors
+    let t = 0;
+    let headOk = true;
+    let logCalls = 0;
+    const saved = { ...emptyState(), syncedTo: 52_066_747 };
+    const { store } = memory(encodeState(saved));
+    const rpc: Rpc = async (m) => {
+      if (m === "eth_getBlockByNumber") {
+        if (!headOk) throw new Error("rpc hiccup");
+        return atHead(52_071_446);
+      }
+      logCalls++;
+      return [];
+    };
+    const handle = indexerHandler({ rpc, now: () => t, store, preferSnapshot: true });
+    const first = await handle(get("/coins"));
+    expect(first.status).toBe(200);
+    expect(logCalls).toBe(0);
+    expect(await first.json()).toMatchObject({ syncedTo: 52_066_747, head: 52_071_446, behind: 4699, error: null });
+
+    // Within FRESH_MS: reuses cached head without calling RPC
+    t = 1_000;
+    headOk = false;
+    const cached = await (await handle(get("/coins"))).json();
+    expect(cached).toMatchObject({ head: 52_071_446, error: null });
+
+    // After FRESH_MS: readHead fails, still serves stored snapshot with error noted
+    t = FRESH_MS + 10_000;
+    const degraded = await (await handle(get("/coins"))).json();
+    expect(degraded).toMatchObject({ syncedTo: 52_066_747, head: 52_071_446, error: "rpc hiccup" });
+
+    // ?step=1 bypasses snapshot fast-path and marks response no-store
+    headOk = true;
+    const stepped = await handle(get("/creators?step=1"));
+    expect(stepped.status).toBe(200);
+    expect(stepped.headers.get("cache-control")).toBe("no-store");
+    expect(logCalls).toBeGreaterThan(0);
+
+    // Cold preferSnapshot instance when readHead fails on the very first request: head stays null
+    const coldFail = indexerHandler({ rpc: async () => Promise.reject(new Error("cold rpc down")), store, preferSnapshot: true });
+    expect(await (await coldFail(get("/coins"))).json()).toMatchObject({ syncedTo: 52_071_446, head: null, behind: null, error: "cold rpc down" });
+  });
 });

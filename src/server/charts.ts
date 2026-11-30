@@ -16,8 +16,12 @@ const GECKO = "https://api.geckoterminal.com/api/v2";
 
 /** How long a chart is served without asking again. Hourly candles; two minutes is plenty. */
 export const FRESH_MS = 120_000;
+/** Minute candles and recent pool trades refresh every 30 seconds so live launches stay current. */
+export const LIVE_CHART_MS = 30_000;
 /** How long a chart is still served, marked stale, when GeckoTerminal will not answer. */
 export const STALE_MS = 6 * 60 * 60_000;
+/** Timeout for upstream GeckoTerminal requests so a hung origin falls back to stale cache or 502 quickly. */
+const UPSTREAM_TIMEOUT_MS = 10_000;
 
 const NETWORKS = new Set(["base", "robinhood"]);
 const FRAMES: Record<string, readonly number[]> = { minute: [1, 5, 15], hour: [1, 4], day: [1] };
@@ -73,33 +77,39 @@ export function chartsHandler(fetchImpl: typeof fetch = fetch, now: () => number
   /** one upstream request per URL at a time — ten tabs opening at once ask once */
   const inFlight = new Map<string, Promise<Response>>();
 
-  const serve = (entry: Entry, stale: boolean) =>
+  const serve = (entry: Entry, stale: boolean, shortCache = false) =>
     new Response(entry.body, {
       status: 200,
       headers: {
         "content-type": "application/json",
-        "cache-control": "public, max-age=60, s-maxage=120, stale-while-revalidate=3600",
+        "cache-control": shortCache
+          ? "public, max-age=15, s-maxage=15, stale-while-revalidate=60"
+          : "public, max-age=60, s-maxage=120, stale-while-revalidate=3600",
         ...(stale ? { "x-quadra-stale": String(Math.round((now() - entry.at) / 1000)) } : {}),
       },
     });
 
-  const ask = async (url: string): Promise<Response> => {
+  const ask = async (url: string, shortCache: boolean): Promise<Response> => {
     const cached = cache.get(url);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), UPSTREAM_TIMEOUT_MS);
     let upstream: Response;
     try {
-      upstream = await fetchImpl(url, { headers: { accept: "application/json" }, redirect: "manual" });
+      upstream = await fetchImpl(url, { headers: { accept: "application/json" }, redirect: "manual", signal: ctrl.signal });
     } catch {
-      return cached && now() - cached.at < STALE_MS ? serve(cached, true) : problem(502, "GeckoTerminal could not be reached.");
+      return cached && now() - cached.at < STALE_MS ? serve(cached, true, shortCache) : problem(502, "GeckoTerminal could not be reached.");
+    } finally {
+      clearTimeout(timer);
     }
     if (!upstream.ok) {
-      if (cached && now() - cached.at < STALE_MS) return serve(cached, true);
+      if (cached && now() - cached.at < STALE_MS) return serve(cached, true, shortCache);
       return upstream.status === 429
         ? problem(429, "GeckoTerminal is rate-limiting this server right now. The chart is asked for again on the next refresh.")
         : problem(502, `GeckoTerminal answered ${upstream.status}.`);
     }
     const entry = { body: await upstream.text(), at: now() };
     cache.set(url, entry);
-    return serve(entry, false);
+    return serve(entry, false, shortCache);
   };
 
   return async (request: Request): Promise<Response> => {
@@ -115,12 +125,13 @@ export function chartsHandler(fetchImpl: typeof fetch = fetch, now: () => number
           ? poolsUpstreamUrl(url.searchParams)
           : upstreamUrl(url.searchParams);
     if (typeof target !== "string") return problem(400, target.refused);
-    const ttl = sub === "/trades" ? 30_000 : FRESH_MS;
+    const shortCache = sub === "/trades" || (sub === "/ohlcv" && url.searchParams.get("frame") === "minute");
+    const ttl = shortCache ? LIVE_CHART_MS : FRESH_MS;
     const cached = cache.get(target);
-    if (cached && now() - cached.at < ttl) return serve(cached, false);
+    if (cached && now() - cached.at < ttl) return serve(cached, false, shortCache);
     let pending = inFlight.get(target);
     if (!pending) {
-      pending = ask(target).finally(() => inFlight.delete(target));
+      pending = ask(target, shortCache).finally(() => inFlight.delete(target));
       inFlight.set(target, pending);
     }
     return (await pending).clone();

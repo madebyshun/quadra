@@ -5,7 +5,7 @@ import { CONTRACTS, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
 import { parseCoinPage, type IndexedCoinPage } from "@/adapters/http/indexer";
 import { BLOCKSCOUT } from "@/skills/blockscout";
 import type { PoolValue } from "@/skills/launchpad";
-import { ago, autoFrame, bucket, CoinMoves, Disclosures, FeeLedger, FRAMES, inBoth, NewLaunches, TokenChart, TokenGuarantees, TokenInfo, TokenPosition, TokenStats, TokenTabs, TokenWarning, useCoinPage } from "@/features/panels/TokenPage";
+import { ago, autoFrame, bucket, CoinMoves, Disclosures, FeeLedger, FRAMES, inBoth, mergeLiveCandles, NewLaunches, TokenChart, TokenGuarantees, TokenInfo, TokenPosition, TokenStats, TokenTabs, TokenWarning, useCoinPage } from "@/features/panels/TokenPage";
 import { MemoryRouter } from "react-router-dom";
 import { WETH } from "@/config/chain";
 import { CBBTC } from "@/config/markets";
@@ -1039,5 +1039,176 @@ describe("TokenWindow", () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     forgetCatalog();
+  });
+
+  it("handles live behind-head stats, mergeLiveCandles, Gecko+RPC chart edge, and unified live/indexed/gecko trades", async () => {
+    // mergeLiveCandles edge cases
+    expect(mergeLiveCandles([], [{ at: 100, price: 1 }], 2000, 60_000)).toEqual([]);
+    const baseCandles = [{ t: 120_000, o: 10, h: 12, l: 9, c: 11 }];
+    const merged = mergeLiveCandles(
+      baseCandles,
+      [
+        { at: 60, price: 1 }, // older than last candle -> skipped
+        { at: 150, price: 0.01 }, // same bucket (120_000): 0.01 * 2000 = 20 -> updates h & c
+        { at: 200, price: 0.004 }, // new bucket (180_000): 0.004 * 2000 = 8 -> appends new candle
+        { at: 320, price: 0.006 }, // gap bucket (240_000 filled flat at 8) + new bucket (300_000 at 12)
+      ],
+      2000,
+      60_000,
+    );
+    expect(merged).toEqual([
+      { t: 120_000, o: 10, h: 20, l: 9, c: 20 },
+      { t: 180_000, o: 20, h: 20, l: 8, c: 8 },
+      { t: 240_000, o: 8, h: 8, l: 8, c: 8 },
+      { t: 300_000, o: 8, h: 12, l: 8, c: 12 },
+    ]);
+
+    const behindPage = { ...pageOf(), behind: 800_000, syncedTo: 52_000_000 };
+    const val: PoolValue = { quote: WETH.address, quoteSymbol: "ETH", quoteDecimals: 18, supplyInQuote: 5000, quoteUsd: 2000 };
+    const liveGap = {
+      poolId: `0x${"11".repeat(32)}`,
+      head: 52_800_000,
+      fromBlock: 52_780_000,
+      reachedSync: false,
+      trades: [
+        { at: AT + 500, tx: "0xrpc1", side: "buy" as const, price: 5e-6, tokens: 1000, quote: 2, fee: 0.02, feeIn: "quote" as const, trader: null },
+      ],
+      points: [{ at: AT + 500, price: 5e-6 }],
+      volumeAfterSync: 2,
+      tradesAfterSync: 1,
+      volume24hQuote: 2,
+      trades24h: 1,
+    };
+    const liveReached = { ...liveGap, reachedSync: true };
+    const mkt = { pair: POOL_ADDR, dex: "uniswap", base: COINS.eth, quote: "WETH", priceUsd: 0.01, liquidityUsd: 50_000, volume24h: 100_000, buys24h: 350, sells24h: 200, change: { m5: null, h1: null, h6: null, h24: 195 }, createdAt: null, url: null, symbol: "TEST", marketCap: null };
+
+    // 1) Behind with DexScreener market + liveGap -> shows DexScreener 24h & ≥ catching up lifetime floor
+    const st1 = render(<TokenStats page={behindPage} value={val} holders={12} market={mkt} live={liveGap} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("550 trades · DexScreener");
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("≥ $100,000.00");
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("catching up");
+    st1.unmount();
+
+    // 2) Behind with DexScreener market (no buys/sells) + liveReached -> exact combined lifetime
+    const st2 = render(<TokenStats page={behindPage} value={null} holders={null} market={{ ...mkt, buys24h: null, sells24h: null }} live={liveReached} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("2 trades");
+    st2.unmount();
+
+    // 3) Behind with live RPC only (no DexScreener) -> live 24h & ≥ catching up lifetime
+    const st3 = render(<TokenStats page={behindPage} value={val} holders={null} market={null} live={liveGap} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("1 trade · live");
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("catching up");
+    st3.unmount();
+
+    // 4) Behind with liveReached (no DexScreener) -> live 24h without "· live" suffix
+    const st4 = render(<TokenStats page={behindPage} value={val} holders={null} market={null} live={liveReached} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("2 trades");
+    st4.unmount();
+
+    // 5) Behind with no live swaps & no DexScreener -> falls back to indexed p
+    const st5 = render(<TokenStats page={behindPage} value={null} holders={null} market={null} live={null} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("1 trade");
+    st5.unmount();
+
+    // 5b) Behind with p.volume24h = null + liveReached, market with volume24h = null + buys24h, and market.volume24h < combinedUsd
+    const st5b = render(<TokenStats page={{ ...behindPage, coin: { ...behindPage.coin, volume24h: null } }} value={val} holders={null} market={null} live={liveReached} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("2 trades");
+    st5b.unmount();
+    const st5c = render(<TokenStats page={{ problem: "down" }} value={null} holders={null} market={{ ...mkt, volume24h: null }} live={null} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("550 trades · DexScreener");
+    st5c.unmount();
+    const st5d = render(<TokenStats page={behindPage} value={val} holders={null} market={{ ...mkt, volume24h: 1, buys24h: 0, sells24h: 0 }} live={liveGap} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("catching up");
+    st5d.unmount();
+    // floorUsd <= combinedUsd but dexTrades > combinedTrades (line 324) + synced page with null price/mcap (lines 279/282)
+    const st5e = render(<TokenStats page={behindPage} value={val} holders={null} market={{ ...mkt, volume24h: 1, buys24h: 10, sells24h: 0 }} live={liveGap} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("≥ 10 trades · catching up");
+    st5e.unmount();
+    const syncedNull = { ...pageOf(), behind: 0, coin: { ...pageOf().coin, mcapInQuote: null, price: null } };
+    const st5f = render(<TokenStats page={syncedNull} value={null} holders={null} market={null} live={null} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("no trade yet");
+    st5f.unmount();
+    const st5g = render(<TokenStats page={syncedNull} value={val} holders={null} market={null} live={null} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("$0.01");
+    st5g.unmount();
+    const st5h = render(<TokenStats page={behindPage} value={val} holders={null} market={{ ...mkt, volume24h: 1, buys24h: null, sells24h: null }} live={liveGap} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("catching up");
+    st5h.unmount();
+
+    // 5e) TokenChart Tier 1 with problem page + >=2 live RPC points (both value=null and value=val for line 626)
+    const chLiveOnly = render(
+      <TokenChart
+        page={{ problem: "down" }}
+        value={null}
+        live={{
+          ...liveGap,
+          points: [
+            { at: AT + 100, price: 4e-6 },
+            { at: AT + 500, price: 5e-6 },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByRole("group", { name: "Chart frame" })).toBeInTheDocument();
+    chLiveOnly.unmount();
+    const chLiveVal = render(
+      <TokenChart
+        page={{ problem: "down" }}
+        value={val}
+        live={{
+          ...liveGap,
+          points: [
+            { at: AT + 100, price: 4e-6 },
+            { at: AT + 500, price: 5e-6 },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByRole("group", { name: "Chart frame" })).toBeInTheDocument();
+    chLiveVal.unmount();
+
+    // 6) TokenChart when behind with hasGap: merges live RPC edge onto GeckoTerminal candles
+    net({
+      get: (u) => {
+        if (u.startsWith("https://api.dexscreener.com/")) return [{ baseToken: { address: COINS.eth, symbol: "TEST", name: "Test" }, pairAddress: POOL_ADDR, priceUsd: "0.01", liquidity: { usd: 5000 } }];
+        if (u.startsWith(`${CHARTS_PATH}/ohlcv`)) return ohlcvPayload;
+        return undefined;
+      },
+    });
+    const ch1 = render(<TokenChart page={behindPage} token={COINS.eth} symbol="TEST" value={val} quoteUsd={2000} live={liveGap} />);
+    await waitFor(() => expect(screen.getByText("GeckoTerminal · USD")).toBeInTheDocument());
+    ch1.unmount();
+
+    // 7) TokenTabs when behind: merges live RPC + GeckoTerminal + indexed trades, deduplicates by tx, enriches trader & usd
+    net({
+      get: (u) => {
+        if (u.startsWith("https://api.dexscreener.com/")) return [{ baseToken: { address: COINS.eth, symbol: "TEST", name: "Test" }, pairAddress: POOL_ADDR, priceUsd: "0.01", liquidity: { usd: 5000 } }];
+        if (u.startsWith(`${CHARTS_PATH}/trades`)) {
+          return {
+            data: [
+              // Same tx as live RPC -> enriches trader & usd when quoteUsd is null
+              { attributes: { block_timestamp: new Date((AT + 500) * 1000).toISOString(), tx_hash: "0xrpc1", kind: "buy", to_token_amount: "1000", volume_in_usd: "4000", price_to_in_usd: "4", tx_from_address: TRADER_A } },
+              // Duplicate tx in gecko list -> ignored
+              { attributes: { block_timestamp: new Date((AT + 500) * 1000).toISOString(), tx_hash: "0xrpc1", kind: "buy", to_token_amount: "1000", volume_in_usd: "4000", price_to_in_usd: "4", tx_from_address: TRADER_A } },
+              // Distinct gecko-only trade -> quote is null -> renders "—"
+              { attributes: { block_timestamp: new Date((AT + 400) * 1000).toISOString(), tx_hash: "0xgeckoOnly", kind: "sell", from_token_amount: "500", volume_in_usd: "1500", price_from_in_usd: "3", tx_from_address: TRADER_B } },
+            ],
+          };
+        }
+        return undefined;
+      },
+    });
+    const tb1 = render(<TokenTabs token={COINS.eth} page={behindPage} now={AT + 600} quoteUsd={null} live={liveGap} />);
+    await waitFor(() => expect(screen.getByText("Live swaps · Base + GeckoTerminal")).toBeInTheDocument());
+    expect(screen.getByRole("table")).toHaveTextContent("—");
+    tb1.unmount();
+
+    // 8) TokenTabs when behind with RPC only (GeckoTerminal returns empty) -> "Live swaps · Base"
+    net({
+      get: (u) => (u.startsWith("https://api.dexscreener.com/") ? [] : undefined),
+    });
+    const tb2 = render(<TokenTabs token={COINS.eth} page={behindPage} now={AT + 600} quoteUsd={2000} live={liveGap} />);
+    await waitFor(() => expect(screen.getByText("Live swaps · Base")).toBeInTheDocument());
+    tb2.unmount();
   });
 });
