@@ -10,6 +10,8 @@ import { useCopyState } from "@/features/panels/ContractAddress";
 import { furnaceOf, type Furnace } from "@/lib/furnace";
 import { readBackstop, type Backstop } from "@/lib/backstop";
 import { messageOf } from "@/lib/errors";
+import { LAUNCHPAD_PATH } from "@/lib/surface";
+import { SiteHeader } from "@/pages/SiteChrome";
 import { launchOf } from "@/skills/launchpad";
 import { explorer, short, tokenAmount } from "@/skills/format";
 import { Flywheel } from "./Flywheel";
@@ -234,17 +236,7 @@ export function About() {
 
   return (
     <div className="about">
-      <header className="about__bar" id="about-top">
-        <Link to="/" state={{ fromPage: true }} className="about__brand">
-          <img src="/brand/icon.svg" width="30" height="30" alt="" />
-          {BRAND.name}
-        </Link>
-        <nav aria-label="About navigation">
-          <a href="#tools">The tools</a>
-          <Link to="/docs">Docs</Link>
-          <Link to="/" state={{ fromPage: true }} className="about__button about__button--small">Open the computer</Link>
-        </nav>
-      </header>
+      <SiteHeader current="about" id="about-top" navLabel="About navigation" brandTo="/about" />
 
       <section className="about__hero" aria-labelledby="about-hero-title">
         <div className="about__hero-inner">
@@ -311,6 +303,7 @@ export function About() {
         </div>
         <div className="about__more">
           <span>Already have something in mind?</span>
+          <Link to={LAUNCHPAD_PATH}>Open Launchpad</Link>
           <Link to="/?do=coins">Browse coins</Link>
           <Link to="/?do=trade">Trade on {BASE.name}</Link>
         </div>
@@ -376,6 +369,7 @@ export function About() {
           <div className="about__colophon">
             <span>{BRAND.name} · built on {BASE.name}</span>
             <nav aria-label="Footer navigation">
+              <Link to={LAUNCHPAD_PATH}>Launchpad</Link>
               <Link to="/docs">Docs</Link>
               <Link to="/api">API</Link>
               <a href="#about-top">Back to top <span aria-hidden="true">↑</span></a>

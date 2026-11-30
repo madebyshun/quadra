@@ -1,0 +1,279 @@
+/* Launchpad surface styles layered cleanly on About.css + folio.css */
+
+.about.lp {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+.lp__wrap {
+  flex: 1;
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: clamp(32px, 5vw, 56px) 24px 72px;
+}
+
+.lp__intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 32px;
+  margin-bottom: 32px;
+}
+
+.lp__intro-copy {
+  max-width: 640px;
+}
+
+.lp__intro h1 {
+  margin: 0;
+  font: 400 clamp(44px, 6.2vw, 84px)/0.94 var(--font-serif);
+  letter-spacing: -0.05em;
+  color: var(--about-ink);
+}
+
+.lp__intro h1 em {
+  color: var(--about-blue);
+}
+
+.lp__intro p {
+  margin: 18px 0 0;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--folio-muted, #5d584e);
+  max-width: 56ch;
+}
+
+.lp__intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.lp__button--primary {
+  background: var(--about-blue);
+  color: var(--about-paper) !important;
+  border-color: #1c1d20;
+  box-shadow: 3px 3px 0 #1c1d20;
+}
+
+.lp__button--primary:hover {
+  transform: translate(1px, 1px);
+  box-shadow: 2px 2px 0 #1c1d20;
+}
+
+/* Inline wallet control inside the Launchpad folio bar */
+.lp__folio-right {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.lp__wallet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lp__wallet-addr {
+  padding: 4px 9px;
+  border: 1px solid #1c1d20;
+  background: #fffdf6;
+  font: 600 11px/1.2 var(--font-mono);
+  color: var(--about-ink);
+}
+
+.lp__wallet-btn {
+  cursor: pointer;
+  padding: 4px 11px;
+  border: 1px solid #1c1d20;
+  box-shadow: 2px 2px 0 #1c1d20;
+  background: var(--about-blue);
+  color: var(--about-paper);
+  font: 600 11.5px/1.2 var(--font-ui);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp__wallet-btn:hover:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1c1d20;
+}
+
+.lp__wallet-btn--quiet {
+  background: #fffdf6;
+  color: var(--about-ink);
+}
+
+.lp__wallet-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.lp__folio {
+  margin: 0;
+}
+
+.lp__folio-bar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.lp__folio-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lp__subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lp__subtab {
+  padding: 4px 11px;
+  border: 1px solid transparent;
+  font: 600 12px/1.2 var(--font-ui);
+  text-decoration: none;
+  color: var(--folio-ink, #24221e);
+  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lp__subtab:hover {
+  background: rgba(36, 34, 207, 0.08);
+  color: var(--about-blue);
+}
+
+.lp__subtab--active {
+  background: var(--folio-card, #f4f0e6);
+  border-color: var(--folio-ink, #24221e);
+  color: var(--about-blue);
+}
+
+.lp__folio-body {
+  padding: 26px 28px 32px;
+  background: #faf8f3;
+}
+
+/* Remove redundant inner desktop-window headers/banners/buttons inside the editorial folio */
+.lp__folio-body .coins__mast,
+.lp__folio-body .feature-banner,
+.lp__folio-body .stocks__hero-copy,
+.lp__folio-body .coin__topbar-back,
+.lp__folio-body .coin__topbar-wallet {
+  display: none;
+}
+
+.lp__folio-body .stocks__hero {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+}
+
+.lp__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--folio-muted, #5d584e);
+  text-decoration: none;
+}
+
+.lp__back:hover {
+  color: var(--about-blue);
+  text-decoration: underline;
+}
+
+.lp__token-links {
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(36, 34, 30, 0.16);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.lp__token-links-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.lp__token-links a {
+  color: var(--about-blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.lp__token-links a:hover {
+  text-decoration: underline;
+}
+
+.lp__invalid {
+  padding: 12px 0;
+}
+
+.lp__invalid h1 {
+  margin: 0 0 10px;
+  font: 400 32px/1.05 var(--font-serif);
+  letter-spacing: -0.03em;
+}
+
+.lp__invalid p {
+  margin: 0 0 20px;
+}
+
+@media (max-width: 780px) {
+  .lp__wrap {
+    padding: 24px 16px 52px;
+  }
+
+  .lp__folio-body {
+    padding: 18px 14px 24px;
+  }
+}
+
+@media (max-width: 650px) {
+  .lp .about__bar {
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    gap: 12px;
+  }
+
+  .lp .about__bar nav {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  .lp .about__bar nav > a:first-child {
+    display: inline;
+  }
+
+  .lp__folio-right {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp__subtab,
+  .lp__wallet-btn,
+  .lp__button--primary {
+    transition: none;
+  }
+}

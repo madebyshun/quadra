@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { BRAND } from "@/brand";
 import { messageOf } from "@/lib/errors";
+import { tokenShareUrl } from "@/lib/surface";
 import { short } from "@/skills/format";
 import { CARD_H, CARD_W, drawCard } from "@/features/panels/BaseCard";
 import { HalftoneSky, KIT, MONO, SANS, SERIF, Win } from "@/features/panels/cardKit";
@@ -16,7 +17,7 @@ import { Gel } from "@/ui/Gel";
 export type CoinCard = { readonly token: string; readonly name: string; readonly symbol: string; readonly pair: string; readonly cap: string };
 
 /** The coin page's address, from wherever the page is served. */
-export const coinLink = (token: string): string => `${window.location.origin}/?do=coins&t=${token}`;
+export const coinLink = (token: string): string => tokenShareUrl(token, window.location);
 
 /** The post for X: the coin, its pair and its page — the picture is the poster's to attach. */
 export function postUrl(c: CoinCard): string {

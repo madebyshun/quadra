@@ -21,10 +21,27 @@
   padding: 15px max(24px, calc((100vw - 1240px) / 2));
   background: var(--about-paper);
 }
-.about__brand { font: 400 35px/.95 var(--font-serif); letter-spacing: -2px; text-decoration: none; color: var(--about-blue) !important; }
-.about__bar nav { display: flex; align-items: center; gap: 28px; font-size: 13px; }
+.about__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 34px/.95 var(--font-serif);
+  letter-spacing: -0.045em;
+  text-decoration: none;
+  color: var(--about-blue) !important;
+}
+.about__brand img { display: block; flex-shrink: 0; }
+.about__bar nav { display: flex; align-items: center; gap: 26px; font-size: 13px; }
 .about__bar nav > a { text-decoration: none; }
 .about__bar nav > a:hover { text-decoration: underline; }
+.about__bar nav > a.site__nav-active {
+  color: var(--about-blue);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.site__foot-inner { padding: 34px 24px 26px; }
+.site__foot-inner .about__colophon { margin-top: 0; padding-top: 0; border-top: 0; }
 .about__button {
   display: inline-flex;
   align-items: center;

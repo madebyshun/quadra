@@ -26,11 +26,20 @@ import { CandleChart, type ChartStyle } from "@/features/markets/Chart";
 type Read<T> = T | "reading" | { readonly problem: string };
 const isDone = <T extends object>(r: Read<T>): r is T => r !== "reading" && !("problem" in r);
 
-export function useCoinPage(token: string, fresh = 0): Read<IndexedCoinPage> {
-  const [page, setPage] = useState<Read<IndexedCoinPage>>("reading");
+export function useCoinPage(token: string, fresh = 0, initialPage: IndexedCoinPage | null = null): Read<IndexedCoinPage> {
+  const [page, setPage] = useState<Read<IndexedCoinPage>>(() =>
+    initialPage && initialPage.coin.token.toLowerCase() === token.toLowerCase() ? initialPage : "reading",
+  );
   useEffect(() => {
     let live = true;
-    setPage("reading");
+    const matchesInitial = initialPage && initialPage.coin.token.toLowerCase() === token.toLowerCase();
+    if (matchesInitial && fresh === 0) {
+      setPage(initialPage);
+      return () => {
+        live = false;
+      };
+    }
+    if (!matchesInitial) setPage("reading");
     launchpadCoin(token).then(
       (p) => live && setPage(p),
       (e: unknown) => live && setPage({ problem: messageOf(e) }),
@@ -38,7 +47,7 @@ export function useCoinPage(token: string, fresh = 0): Read<IndexedCoinPage> {
     return () => {
       live = false;
     };
-  }, [token, fresh]);
+  }, [token, fresh, initialPage]);
   return page;
 }
 
@@ -602,7 +611,6 @@ export function TokenChart({
                 {r}
               </button>
             ))}
-            <span className="dim">GeckoTerminal · USD</span>
           </div>
           <div className="row">
             {styleToggle}

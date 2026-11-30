@@ -21,7 +21,7 @@ import { RESTRICTED_TEXT, useStocksClosed } from "@/lib/region";
 import { topHolders, type Holding } from "@/skills/blockscout";
 import { chainToken } from "@/skills/chaintoken";
 import { compact, explorer, price, short, tinyPrice, usd } from "@/skills/format";
-import { launchOf } from "@/skills/launchpad";
+import { launchOf, type LaunchRecord } from "@/skills/launchpad";
 import { registerTokenLabel } from "@/features/registry";
 import { useOpenWindow } from "@/features/openWindow";
 import { CandleChart, formatChange, type ChartStyle } from "@/features/markets/Chart";
@@ -47,7 +47,7 @@ const RANGES: readonly Range[] = ["1m", "5m", "15m", "1D", "7D", "30D"];
 
 type TokenKind =
   | { readonly kind: "loading" }
-  | { readonly kind: "coin" }
+  | { readonly kind: "coin"; readonly initialRecord: LaunchRecord }
   | { readonly kind: "stock"; readonly stock: BaseStock }
   | { readonly kind: "crypto"; readonly symbol: string; readonly name: string; readonly decimals: number };
 
@@ -61,8 +61,8 @@ function knownCrypto(addr: string): { symbol: string; name: string; decimals: nu
 /**
  * Unified per-token window for every asset on Base:
  * - Launched coins (LaunchFactory) -> full CoinPage (PoolTrade + TokenChart + TokenTabs + Token Verdict)
- * - Coinbase tokenized stocks -> Stock Detail & Trade (no Token Verdict, full Blue Agent GeckoTerminal pools + trades + KPIs)
- * - Base crypto tokens -> Crypto Detail & Trade (full GeckoTerminal pools + trades + Relay SwapPanel)
+ * - Coinbase tokenized stocks -> Stock Detail & Trade (no Token Verdict, full pools + trades + KPIs)
+ * - Base crypto tokens -> Crypto Detail & Trade (full pools + trades + Relay SwapPanel)
  */
 export function TokenWindow({ address, onTitle }: { address: string; onTitle?: (title: string) => void }) {
   const checksummed = useMemo(() => toChecksumAddress(address.toLowerCase()), [address]);
@@ -73,13 +73,11 @@ export function TokenWindow({ address, onTitle }: { address: string; onTitle?: (
     let live = true;
     setResolved({ kind: "loading" });
     (async () => {
-      const [record, stockCatalog] = await Promise.all([
-        launchOf(checksummed).catch(() => null),
-        baseStocks().catch(() => new Map<string, BaseStock>()),
-      ]);
+      // Fast path: check launchpad factory directly without blocking on the 435-stock catalog.
+      const record = await launchOf(checksummed).catch(() => null);
       if (!live) return;
       if (record !== null) {
-        setResolved({ kind: "coin" });
+        setResolved({ kind: "coin", initialRecord: record });
         chainToken(checksummed)
           .then((t) => {
             if (!live) return;
@@ -89,6 +87,17 @@ export function TokenWindow({ address, onTitle }: { address: string; onTitle?: (
           .catch(() => {});
         return;
       }
+
+      const known = knownCrypto(checksummed);
+      if (known) {
+        registerTokenLabel(checksummed, known.symbol);
+        onTitle?.(known.symbol);
+        setResolved({ kind: "crypto", ...known });
+        return;
+      }
+
+      const stockCatalog = await baseStocks().catch(() => new Map<string, BaseStock>());
+      if (!live) return;
       const lower = checksummed.toLowerCase();
       const stock = [...stockCatalog.values()].find((s) => s.address.toLowerCase() === lower) ?? null;
       if (stock) {
@@ -97,13 +106,7 @@ export function TokenWindow({ address, onTitle }: { address: string; onTitle?: (
         setResolved({ kind: "stock", stock });
         return;
       }
-      const known = knownCrypto(checksummed);
-      if (known) {
-        registerTokenLabel(checksummed, known.symbol);
-        onTitle?.(known.symbol);
-        setResolved({ kind: "crypto", ...known });
-        return;
-      }
+
       const onChain = await chainToken(checksummed).catch(() => null);
       if (!live) return;
       const symbol = onChain?.symbol ?? short(checksummed);
@@ -130,6 +133,7 @@ export function TokenWindow({ address, onTitle }: { address: string; onTitle?: (
       <CoinPage
         token={checksummed}
         listed={null}
+        initialRecord={resolved.initialRecord}
         onBack={() => openWindow?.("coins")}
       />
     );
@@ -497,7 +501,6 @@ function MarketTokenDetail({
                       {r}
                     </button>
                   ))}
-                  <span className="dim">GeckoTerminal · USD</span>
                 </div>
                 <div className="coins__seg" role="group" aria-label="Chart style">
                   {([["candles", "Candles"], ["line", "Line"]] as const).map(([id, label]) => (

@@ -923,7 +923,7 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
 }
 .coins__thead {
   display: grid;
-  grid-template-columns: minmax(190px, 1.4fr) 86px minmax(120px, 1fr) 72px minmax(110px, 0.9fr) minmax(96px, 0.8fr);
+  grid-template-columns: minmax(210px, 1.55fr) minmax(130px, 1fr) minmax(104px, 0.8fr) minmax(90px, 0.7fr) 64px 72px 74px;
   gap: 10px;
   padding: 8px 12px;
   border-bottom: 1.5px solid #292a31;
@@ -943,7 +943,7 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
 }
 .coins-discover .coins__item {
   display: grid;
-  grid-template-columns: minmax(190px, 1.4fr) 86px minmax(120px, 1fr) 72px minmax(110px, 0.9fr) minmax(96px, 0.8fr);
+  grid-template-columns: minmax(210px, 1.55fr) minmax(130px, 1fr) minmax(104px, 0.8fr) minmax(90px, 0.7fr) 64px 72px 74px;
   align-items: center;
   gap: 10px;
   padding: 9px 12px;
@@ -964,7 +964,13 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
 }
 .coins__cell-main {
   display: grid;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
+}
+.coins__name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
 }
 .coins__name-btn {
@@ -979,6 +985,26 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
 .coins__name-btn:hover {
   color: #0a3dff;
   text-decoration: underline;
+}
+.coins__pair-pill {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid #d4cfc3;
+  background: #f4f0e6;
+  color: #2422cf;
+  font: 600 10px/1.2 var(--font-mono);
+}
+.coins__fee-pill {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid #e4e0d7;
+  background: #fffdf6;
+  color: #5b574f;
+  font: 500 10px/1.2 var(--font-mono);
+}
+.coins__mcap-main {
+  font-weight: 600;
+  color: #171b29;
 }
 .coins__sub-actions {
   display: flex;
@@ -1002,6 +1028,96 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
   text-align: right;
   min-width: 0;
   font-variant-numeric: tabular-nums;
+}
+.coins__cell-act {
+  display: flex;
+  justify-content: flex-end;
+}
+.coins__trade-btn {
+  cursor: pointer;
+  padding: 4px 10px;
+  border: 1px solid #1c1d20;
+  box-shadow: 2px 2px 0 #1c1d20;
+  background: #2422cf;
+  color: #fffdf6;
+  font: 600 11px/1.2 var(--font-ui);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.coins__trade-btn:hover {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #1c1d20;
+}
+.coins__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+}
+.coins__card {
+  display: grid;
+  gap: 10px;
+  padding: 13px 14px;
+  border: 1px solid #292a31;
+  background: #fffdf6;
+  box-shadow: 2px 2px 0 #17243a1f;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.coins__card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 #17243a2e;
+}
+.coins__card--official {
+  background: #f5f6ff;
+  border-color: #2422cf;
+  box-shadow: 2px 2px 0 #2422cf;
+}
+.coins__card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.coins__card-pair {
+  flex: none;
+  font: 600 11px/1.2 var(--font-mono);
+  color: #2422cf;
+}
+.coins__card-nums {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+}
+.coins__card-nums > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.coins__card-nums strong {
+  font-size: 14px;
+  color: #171b29;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coins__card-meta {
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.coins__card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #e4e0d7;
+  font-size: 11px;
 }
 @container (max-width: 680px) {
   .coins__thead {
@@ -1056,41 +1172,61 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
   padding: 10px 12px;
 }
 .coin__header {
-  padding: 12px 14px;
-  border: 1.5px solid #171b29;
-  background: #0a3dff;
-  color: #fffdf6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 18px;
+  padding: 14px 16px;
+  border: 1.5px solid #292a31;
+  border-left: 4px solid #2422cf;
+  background: #fffdf6;
+  color: #171b29;
+  box-shadow: 2px 2px 0 #17243a1f;
+}
+.coin__header-left {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.coin__header-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 .coin__header .coin__head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 6px;
+  gap: 4px 8px;
   margin: 0;
-  color: rgba(255, 253, 246, 0.9);
-  font-size: 12px;
+  color: #49463f;
+  font-size: 12.5px;
 }
 .coin__hero-name {
-  font: 700 20px/1.1 var(--font-serif);
-  letter-spacing: -0.02em;
-  color: #fffdf6;
+  font: 700 22px/1.1 var(--font-serif);
+  letter-spacing: -0.03em;
+  color: #171b29;
 }
 .coin__hero-meta {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+  color: #5b574f;
 }
 .coin__creator-btn {
-  background: rgba(244, 240, 230, 0.16);
-  border-color: rgba(255, 253, 246, 0.45);
-  color: #fffdf6;
+  background: #f4f0e6;
+  border-color: #bab6ae;
+  color: #2422cf;
 }
 .coin__creator-btn:hover {
-  background: #fffdf6;
-  color: #0a3dff;
+  background: #eef0ff;
+  border-color: #2422cf;
 }
 .coin-page .token__cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 0;
   border: 1px solid #bab6ae;
   background: #fffdf6;
@@ -1099,15 +1235,46 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
   background: transparent;
   border: 0;
   border-right: 1px solid #e4e0d7;
-  border-bottom: 1px solid #e4e0d7;
   padding: 10px 12px;
   font-variant-numeric: tabular-nums;
 }
-.coin-page .token__card:nth-child(3n) {
+.coin-page .token__card:last-child {
   border-right: 0;
 }
-.coin-page .token__card:nth-last-child(-n + 3) {
-  border-bottom: 0;
+.coin__info-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid #bab6ae;
+  background: #fffdf6;
+  margin: 0;
+  font-size: 12px;
+}
+.coin__info-strip > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.coin__info-strip dt {
+  font-size: 11px;
+  color: #5b574f;
+}
+.coin__info-strip dd {
+  margin: 0;
+  font-weight: 600;
+  color: #171b29;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coin__info-strip dd a {
+  color: #2422cf;
+  text-decoration: none;
+}
+.coin__info-strip dd a:hover {
+  text-decoration: underline;
 }
 .coin-page .coin__section {
   display: grid;
@@ -1232,9 +1399,9 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
   display: inline-flex;
   align-items: center;
   padding: 2px 7px;
-  border: 1px solid rgba(255, 253, 246, 0.45);
-  background: rgba(255, 253, 246, 0.14);
-  color: #fffdf6;
+  border: 1px solid #d4cfc3;
+  background: #f4f0e6;
+  color: #2422cf;
   font: 600 10.5px/1.2 var(--font-mono);
 }
 .coin__badge--warn {
@@ -1334,7 +1501,24 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
     top: 4px;
   }
 }
-@container (max-width: 680px) {
+@container (max-width: 780px) {
+  .coin-page .token__cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .coin-page .token__card {
+    border-bottom: 1px solid #e4e0d7;
+  }
+  .coin-page .token__card:nth-child(3n) {
+    border-right: 0;
+  }
+  .coin-page .token__card:nth-last-child(-n + 3) {
+    border-bottom: 0;
+  }
+  .coin__info-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 560px) {
   .coin-page .token__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1343,6 +1527,9 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
   }
   .coin-page .token__card:nth-child(2n) {
     border-right: 0;
+  }
+  .coin-page .token__card:nth-last-child(-n + 2) {
+    border-bottom: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,7 @@
 import { BRAND } from "@/brand";
 import { BASE } from "@/config/chain";
+import { LAUNCHPAD_PATH } from "@/lib/surface";
+import { SiteFooter, SiteHeader } from "@/pages/SiteChrome";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import "./About.css";
@@ -101,16 +103,7 @@ export function DocsBody({ standalone = false }: { standalone?: boolean }) {
 export function Docs() {
   return (
     <div className="about docs">
-      <header className="about__bar" id="docs-top">
-        <Link to="/about" className="about__brand">
-          <img src="/brand/icon.svg" width="30" height="30" alt="" />{BRAND.name}
-        </Link>
-        <nav aria-label="Docs navigation">
-          <Link to="/about">About</Link>
-          <Link to="/developers">Developers</Link>
-          <Link to="/" state={{ fromPage: true }} className="about__button about__button--small">Back to the desktop</Link>
-        </nav>
-      </header>
+      <SiteHeader current="docs" id="docs-top" navLabel="Docs navigation" desktopLabel="Back to the desktop" brandTo="/about" />
       <main className="docs__main">
         <header className="docs__intro">
           <h1>{BRAND.name} <em>Docs.</em></h1>
@@ -133,7 +126,7 @@ export function Docs() {
               </ol>
               <p>Launches start with a fixed supply of one billion tokens and permanently locked Uniswap v4 liquidity. The v3 opening fee begins at 50% and falls to the selected rate over 15 seconds.</p>
               <p>For standard v3 launches, the creator receives 80% of pool fees. A recorded approved referrer receives 5% from the protocol share, leaving the treasury 15% with a referrer or 20% without one.</p>
-              <Link to="/?do=launch">Open Launch</Link> · <Link to="/about">See the fee flow</Link>
+              <Link to={`${LAUNCHPAD_PATH}/create`}>Open Launchpad</Link> · <Link to="/?do=launch">Open in desktop</Link> · <Link to="/about">See the fee flow</Link>
             </section>
             <section id="developer-access" className="docs__section">
               <h2>Developer access</h2>
@@ -143,16 +136,7 @@ export function Docs() {
           </article>
         </div>
       </main>
-      <footer className="about__foot">
-        <div className="about__foot-inner docs__footer">
-          <span>{BRAND.name} · built on {BASE.name}</span>
-          <nav aria-label="Docs footer">
-            <Link to="/about">About {BRAND.name}</Link>
-            <Link to="/developers">Developers</Link>
-            <a href="#docs-top">Back to top ↑</a>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter navLabel="Docs footer" topId="docs-top" />
     </div>
   );
 }

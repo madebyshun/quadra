@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { decodeFunctionData, encodeFunctionResult, erc20Abi, getAddress } from "viem";
 import { BASE, USDC } from "@/config/chain";
-import { BALANCE_TRIES, ethReceived, parseReceipt, sendTransaction, SIMULATE_TRIES, simulate, tokenReceived, TRANSFER_TOPIC, waitForReceipt, type Receipt } from "@/lib/transact";
+import { BALANCE_TRIES, BUILDER_CODE, BUILDER_DATA_SUFFIX, ethReceived, parseReceipt, sendTransaction, SIMULATE_TRIES, simulate, tokenReceived, TRANSFER_TOPIC, waitForReceipt, withBuilderCode, type Receipt } from "@/lib/transact";
 import { accountKind, allowance, approveData, balanceOf, ETH, kindOfCode, readToken, transferData } from "@/lib/erc20";
 import type { Eip1193Provider, Eip1193Request } from "@/lib/wallet";
 import { contractAt, DOWN, ethCalls, net, RpcError, useNet } from "./net";
@@ -37,16 +37,20 @@ function wallet(account: string | null, send: (params: unknown) => unknown = () 
 }
 
 describe("sendTransaction", () => {
-  it("asks the wallet to send, from the account on screen, and returns the hash", async () => {
+  it("asks the wallet to send with ERC-8021 builder attribution, and returns the hash", async () => {
     const w = wallet(FROM.toLowerCase());
+    expect(BUILDER_CODE).toBe("bc_fb5m5f57");
     expect(await sendTransaction(w, FROM, { to: TO, value: 10n ** 15n })).toBe(HASH);
-    expect(w.sent).toEqual([{ from: FROM.toLowerCase(), to: TO, value: "0x38d7ea4c68000" }]);
+    expect(w.sent).toEqual([{ from: FROM.toLowerCase(), to: TO, value: "0x38d7ea4c68000", data: BUILDER_DATA_SUFFIX }]);
   });
 
-  it("includes calldata only when there is some, and sends zero value by default", async () => {
+  it("appends the ERC-8021 builder suffix idempotently to calldata, and sends zero value by default", async () => {
     const w = wallet(FROM);
     await sendTransaction(w, FROM, { to: TO, data: "0xa9059cbb" });
-    expect(w.sent[0]).toEqual({ from: FROM.toLowerCase(), to: TO, value: "0x0", data: "0xa9059cbb" });
+    const expected = withBuilderCode("0xa9059cbb");
+    expect(w.sent[0]).toEqual({ from: FROM.toLowerCase(), to: TO, value: "0x0", data: expected });
+    expect(withBuilderCode(expected)).toBe(expected);
+    expect(withBuilderCode("0x")).toBe(BUILDER_DATA_SUFFIX);
   });
 
   /** Reviewed for A, must never go out from B. */
@@ -110,8 +114,8 @@ describe("simulating before sending", () => {
     net({ rpc: (m, p) => (m === "eth_call" ? (asked.push(p), "0x") : undefined) });
     const w = wallet(FROM);
     await sendTransaction(w, FROM, { to: TO, data: "0xa9059cbb", value: 5n });
-    // from the account the wallet reports, as it reports it
-    expect(asked).toEqual([[{ from: FROM.toLowerCase(), to: TO, value: "0x5", data: "0xa9059cbb" }, "latest"]]);
+    // from the account the wallet reports, as it reports it, including the ERC-8021 builder suffix
+    expect(asked).toEqual([[{ from: FROM.toLowerCase(), to: TO, value: "0x5", data: withBuilderCode("0xa9059cbb") }, "latest"]]);
     expect(w.sent).toHaveLength(1);
     asked.length = 0;
     expect(await simulate(FROM, { to: TO })).toBeNull();

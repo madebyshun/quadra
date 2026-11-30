@@ -9,7 +9,7 @@ import { RELAY } from "@/config/routes";
 import { forgetCatalog, parseBaseStocks } from "@/adapters/http/markets";
 import { approveData } from "@/lib/erc20";
 import { basketProblem, MAX_LEGS, PRESETS, split, topUp, weightsNow, type Leg } from "@/lib/basket";
-import { TRANSFER_TOPIC } from "@/lib/transact";
+import { TRANSFER_TOPIC, withBuilderCode } from "@/lib/transact";
 import { STOCKS_PATH } from "@/server/stocks";
 import { BasketPanel, catalog, PACE, quoteLeg } from "@/features/panels/BasketPanel";
 import { WalletProvider } from "@/ui/WalletProvider";
@@ -317,10 +317,10 @@ describe("the Treasury Basket window", () => {
     // two fresh quotes at signing, four signatures: approve exactly, buy — per leg
     expect(asked).toHaveLength(4);
     expect(sent).toHaveLength(4);
-    // the first approval is for exactly the first leg's USDC
+    // the first approval is for exactly the first leg's USDC (with ERC-8021 builder code suffix)
     expect(String(sent[0]!.to).toLowerCase()).toBe(USDC.address.toLowerCase());
-    expect(String(sent[0]!.data).endsWith((6_000_000n).toString(16).padStart(64, "0"))).toBe(true);
-    expect(String(sent[2]!.data).endsWith((4_000_000n).toString(16).padStart(64, "0"))).toBe(true);
+    expect(sent[0]!.data).toBe(withBuilderCode(approveData(RELAY.approvalProxy, 6_000_000n)));
+    expect(sent[2]!.data).toBe(withBuilderCode(approveData(RELAY.approvalProxy, 4_000_000n)));
     expect(screen.getByRole("table", { name: "The basket, quoted" })).toHaveTextContent("arrived: 0.3 NVDAc");
     expect(screen.getByRole("table", { name: "The basket, quoted" })).toHaveTextContent("arrived: 0 AAPLc");
   });
@@ -339,8 +339,8 @@ describe("the Treasury Basket window", () => {
     await userEvent.click(cta());
     await settle();
     expect(sent).toHaveLength(4);
-    expect(sent[0]!.data).toBe(approveData(RELAY.approvalProxy, 250_000n));
-    expect(sent[2]!.data).toBe(approveData(RELAY.approvalProxy, 250_000n));
+    expect(sent[0]!.data).toBe(withBuilderCode(approveData(RELAY.approvalProxy, 250_000n)));
+    expect(sent[2]!.data).toBe(withBuilderCode(approveData(RELAY.approvalProxy, 250_000n)));
   });
 
   it("refuses zero USDC before requesting quotes", async () => {
@@ -428,7 +428,7 @@ describe("the Treasury Basket window", () => {
     await userEvent.click(screen.getByRole("button", { name: "Buy the basket — 5 USDC" }));
     await settle();
     expect(String(sent[0]!.to).toLowerCase()).toBe(USDC.address.toLowerCase());
-    expect(sent[0]!.data).toBe(approveData(RELAY.approvalProxy, 5_000_000n));
+    expect(sent[0]!.data).toBe(withBuilderCode(approveData(RELAY.approvalProxy, 5_000_000n)));
   });
 
   it("resumes at the leg that failed, rather than charging the confirmed legs again", async () => {

@@ -2,13 +2,13 @@ import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { collectTx } from "@/adapters/http/launchpad";
-import { launchpadCoins, type IndexedCoin } from "@/adapters/http/indexer";
+import { launchpadCoins, type IndexedCoin, type IndexedCoinPage } from "@/adapters/http/indexer";
 import { BASE, CONTRACTS } from "@/config/chain";
 import { TRADE_CRYPTO } from "@/config/markets";
 import { checkAddress, toChecksumAddress } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
 import { chainToken } from "@/skills/chaintoken";
-import { explorer, short, usd } from "@/skills/format";
+import { compact, explorer, quoteAmountText, short, usd } from "@/skills/format";
 import { deepest, marketsOf, type Market } from "@/skills/dexscreener";
 import { useOpenWindow } from "@/features/openWindow";
 import { tokenWindowId } from "@/features/registry";
@@ -29,7 +29,7 @@ import { tokenVerdict, poolValueRows } from "@/skills/verdict";
 import { recentCoinSwaps, type LiveCoinSwaps } from "@/skills/liveSwaps";
 import { row, type Report } from "@/skills/types";
 import { Gel } from "@/ui/Gel";
-import { PlatinumSelect } from "@/ui/Select";
+import { PlatinumSelect, type SelectGroup } from "@/ui/Select";
 import { useWalletSession } from "@/ui/WalletProvider";
 import { ReportView } from "@/features/panels/ReportView";
 import { PoolTrade } from "@/features/panels/PoolTrade";
@@ -59,12 +59,13 @@ import { ContractAddress, CopyCa } from "@/features/panels/ContractAddress";
 
 /** The newest this many launches are listed — each costs a few reads. */
 export const SHOWN_COINS = 20;
-/** Reads in flight at once while the list fills in, so a burst does not trip the public RPC's limit. */
-const AT_ONCE = 6;
+/** Enrich all visible coins in one parallel wave instead of sequential chunks. */
+const AT_ONCE = SHOWN_COINS;
 
-/** Map an indexed launchpad coin into a Listed row with pre-populated name, symbol, and fee when known. */
+/** Map an indexed launchpad coin into a Listed row with pre-populated name, symbol, pair/mcap, and fee when known. */
 export function fromIndexedCoin(c: IndexedCoin): Listed {
   const v3 = isV3(c.factory);
+  const hasValue = c.quote !== null && c.quoteSymbol !== null && c.quoteDecimals !== null && c.mcapInQuote !== null;
   return {
     factory: c.factory,
     token: c.token,
@@ -73,6 +74,17 @@ export function fromIndexedCoin(c: IndexedCoin): Listed {
     at: new Date(c.launchedAt * 1000),
     tx: c.launchTx,
     ...(c.name && c.symbol ? { facts: { name: c.name, symbol: c.symbol } } : {}),
+    ...(hasValue
+      ? {
+          value: {
+            quote: c.quote!,
+            quoteSymbol: c.quoteSymbol!,
+            quoteDecimals: c.quoteDecimals!,
+            supplyInQuote: c.mcapInQuote!,
+            quoteUsd: null,
+          },
+        }
+      : {}),
     ...(v3
       ? c.feeBps !== null
         ? {
@@ -84,6 +96,23 @@ export function fromIndexedCoin(c: IndexedCoin): Listed {
         : {}
       : { fee: null }),
   };
+}
+
+/**
+ * Union-merge indexed coins and raw Blockscout launch logs by lowercase token address.
+ * Prevents a truncated Blockscout log page (e.g. 21 items) from overwriting a fuller index (e.g. 29 items)
+ * while preserving pre-populated index metadata and keeping newest launches first.
+ */
+export function mergeDiscoverLaunches(indexed: readonly Listed[], logs: readonly Launch[]): Listed[] {
+  const keyOf = (l: Launch) => `${l.token.toLowerCase()}:${l.tx.toLowerCase()}`;
+  const byKey = new Map<string, Listed>();
+  for (const l of logs) byKey.set(keyOf(l), l);
+  for (const c of indexed) {
+    const key = keyOf(c);
+    const prev = byKey.get(key);
+    byKey.set(key, prev ? { ...prev, ...c } : c);
+  }
+  return [...byKey.values()].sort((a, b) => (b.block ?? 0) - (a.block ?? 0) || (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
 }
 
 type Facts = { readonly name: string; readonly symbol: string } | null;
@@ -163,6 +192,19 @@ export function assetsOf(coins: readonly Listed[]): string[] {
   return seen.sort((a, b) => (a === "ETH" ? -1 : b === "ETH" ? 1 : a.localeCompare(b)));
 }
 
+/** Group available quote pairs into Native, Crypto, and Stocks (Pons-style pair picker). */
+export function assetGroupsOf(coins: readonly Listed[]): SelectGroup[] {
+  const all = assetsOf(coins);
+  const native = all.filter((a) => a.toUpperCase() === "ETH");
+  const crypto = all.filter((a) => a.toUpperCase() !== "ETH" && CRYPTO_QUOTES.has(a.toUpperCase()));
+  const stocks = all.filter((a) => !CRYPTO_QUOTES.has(a.toUpperCase()));
+  const groups: SelectGroup[] = [];
+  if (native.length) groups.push({ label: "Native", options: native.map((a) => ({ value: a, label: a })) });
+  if (crypto.length) groups.push({ label: "Crypto", options: crypto.map((a) => ({ value: a, label: a })) });
+  if (stocks.length) groups.push({ label: "Stocks", options: stocks.map((a) => ({ value: a, label: a })) });
+  return groups;
+}
+
 export type Stats = {
   readonly launched: string;
   readonly volume: string;
@@ -232,20 +274,54 @@ export function coinReport(
   };
 }
 
-export function CoinPage({ token, listed = null, onBack }: { token: string; listed?: Listed | null | undefined; onBack: () => void }) {
+function seededValueOf(c: IndexedCoin): PoolValue | null {
+  if (c.quote === null || c.quoteSymbol === null || c.quoteDecimals === null || c.mcapInQuote === null) return null;
+  return {
+    quote: c.quote,
+    quoteSymbol: c.quoteSymbol,
+    quoteDecimals: c.quoteDecimals,
+    supplyInQuote: c.mcapInQuote,
+    quoteUsd: null,
+  };
+}
+
+export function CoinPage({
+  token,
+  listed = null,
+  initialRecord = null,
+  initialPage = null,
+  onBack,
+}: {
+  token: string;
+  listed?: Listed | null | undefined;
+  initialRecord?: LaunchRecord | null | undefined;
+  initialPage?: IndexedCoinPage | null | undefined;
+  onBack: () => void;
+}) {
   const { wallet, signingProvider, connectInjected, busy } = useWalletSession();
   const openWindow = useOpenWindow();
   const ready = wallet?.kind === "ready" ? wallet : null;
-  const [record, setRecord] = useState<LaunchRecord | null | "reading" | { readonly problem: string }>("reading");
-  const [facts, setFacts] = useState<Facts>(listed?.facts ?? null);
-  const [value, setValue] = useState<PoolValue | null>(listed?.value ?? null);
+  const seedCoin = initialPage?.coin ?? null;
+  const [record, setRecord] = useState<LaunchRecord | null | "reading" | { readonly problem: string }>(() =>
+    initialRecord
+      ? initialRecord
+      : seedCoin
+        ? { factory: seedCoin.factory, creator: seedCoin.creator, creatorRecipient: seedCoin.creator }
+        : listed
+          ? { factory: listed.factory, creator: listed.creator, creatorRecipient: listed.creator }
+          : "reading",
+  );
+  const [facts, setFacts] = useState<Facts>(() =>
+    listed?.facts ?? (seedCoin?.name && seedCoin?.symbol ? { name: seedCoin.name, symbol: seedCoin.symbol } : null),
+  );
+  const [value, setValue] = useState<PoolValue | null>(() => listed?.value ?? (seedCoin ? seededValueOf(seedCoin) : null));
   const [fees, setFees] = useState<Awaited<ReturnType<typeof pendingFees>> | null>(null);
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [shareOpen, setShareOpen] = useState(false);
   const [verdict, setVerdict] = useState<Report | "running" | { readonly problem: string } | null>(null);
   const [fresh, setFresh] = useState(0);
   const collecting = useTxSteps();
-  const page = useCoinPage(token, fresh);
+  const page = useCoinPage(token, fresh, initialPage);
   const factoryAddr = record !== null && typeof record === "object" && "factory" in record ? record.factory : null;
   const fee = useCoinFee(factoryAddr ?? "", token);
   const referrer = useCoinReferrer(factoryAddr ?? "", token);
@@ -255,6 +331,18 @@ export function CoinPage({ token, listed = null, onBack }: { token: string; list
   const [now] = useState(() => Math.floor(Date.now() / 1000));
   const pageBehind = page === "reading" ? false : "problem" in page ? true : page.behind !== 0;
   const pageSyncedTo = page !== "reading" && !("problem" in page) ? page.syncedTo : null;
+
+  // Hydrate immediately when the fast index lands before slower RPC calls finish.
+  useEffect(() => {
+    if (page === "reading" || "problem" in page) return;
+    const c = page.coin;
+    setRecord((prev) =>
+      prev === "reading" ? { factory: c.factory, creator: c.creator, creatorRecipient: c.creator } : prev,
+    );
+    setFacts((prev) => prev ?? (c.name && c.symbol ? { name: c.name, symbol: c.symbol } : null));
+    setValue((prev) => prev ?? seededValueOf(c));
+  }, [page]);
+
   useEffect(() => {
     if (!factoryAddr || !pageBehind) {
       setLiveSwaps(null);
@@ -278,37 +366,38 @@ export function CoinPage({ token, listed = null, onBack }: { token: string; list
 
   useEffect(() => {
     let live = true;
-    setRecord("reading");
-    launchOf(token).then(
+    const seeded = Boolean(initialRecord || seedCoin || listed);
+    if (!seeded && fresh === 0) setRecord("reading");
+    const recordTask = initialRecord && fresh === 0 ? Promise.resolve(initialRecord) : launchOf(token);
+    recordTask.then(
       async (r) => {
-        // the record and its details land together, so a page read again (after a collection) never mixes two reads
-        const details =
-          r === null
-            ? null
-            : await Promise.all([
-                chainToken(token).then((t) => ({ name: t.name, symbol: t.symbol }), () => null),
-                poolValue(r.factory, token).catch(() => null),
-                pendingFees(r.factory, token).catch(() => null),
-                marketsOf([token]).then((all) => deepest(all.filter((m) => m.base?.toLowerCase() === token.toLowerCase())), () => null),
-              ]);
         if (!live) return;
-        setRecord(r);
-        if (details) {
-          setFacts(details[0]);
-          setValue(details[1]);
-          setFees(details[2]);
-          setMarket(details[3]);
+        if (r === null) {
+          setRecord(null);
+          return;
         }
+        setRecord(r);
+        const [f, val, pf, mkt] = await Promise.all([
+          chainToken(token).then((t) => ({ name: t.name, symbol: t.symbol }), () => null),
+          poolValue(r.factory, token).catch(() => null),
+          pendingFees(r.factory, token).catch(() => null),
+          marketsOf([token]).then((all) => deepest(all.filter((m) => m.base?.toLowerCase() === token.toLowerCase())), () => null),
+        ]);
+        if (!live) return;
+        if (f) setFacts(f);
+        if (val) setValue(val);
+        setFees(pf);
+        setMarket(mkt);
       },
-      (e: unknown) => live && setRecord({ problem: messageOf(e) }),
+      (e: unknown) => live && setRecord((prev) => (prev === "reading" ? { problem: messageOf(e) } : prev)),
     );
     return () => {
       live = false;
     };
-  }, [token, fresh]);
+  }, [token, fresh, initialRecord, seedCoin, listed]);
 
   const back = (
-    <div>
+    <div className="coin__topbar-back">
       <button type="button" className="chip" onClick={onBack}>
         ← All coins
       </button>
@@ -352,6 +441,9 @@ export function CoinPage({ token, listed = null, onBack }: { token: string; list
   const nothingWaiting = fees === null || (fees.inQuote === 0n && fees.inToken === 0n);
 
   const launchedAt = typeof page === "object" && !("problem" in page) ? page.coin.launchedAt : listed?.at ? Math.floor(listed.at.getTime() / 1000) : null;
+  const createdLabel = launchedAt === null ? "—" : new Date(launchedAt * 1000).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
+  const feeTag = fee === "reading" ? "…" : "problem" in fee ? "—" : feePercent(fee.fee);
+
   return (
     <div className="stack coin-page">
       <div className="coin__topbar">
@@ -369,13 +461,15 @@ export function CoinPage({ token, listed = null, onBack }: { token: string; list
             </button>
           ) : null}
           {!ready ? (
-            <Gel
-              className="gel--quiet"
-              disabled={busy}
-              onClick={() => (openWindow ? openWindow("wallet") : void connectInjected())}
-            >
-              Connect wallet
-            </Gel>
+            <div className="coin__topbar-wallet">
+              <Gel
+                className="gel--quiet"
+                disabled={busy}
+                onClick={() => (openWindow ? openWindow("wallet") : void connectInjected())}
+              >
+                Connect wallet
+              </Gel>
+            </div>
           ) : null}
         </div>
       </div>
@@ -387,31 +481,112 @@ export function CoinPage({ token, listed = null, onBack }: { token: string; list
       <NewLaunches onOpen={(t) => openWindow?.(tokenWindowId(t))} />
 
       <header className="coin__header">
-        <p className="coin__head">
-          <strong className="coin__hero-name">{facts ? `${facts.name} (${facts.symbol})` : short(token)}</strong>
-          <span className="coin__hero-meta">
-            {" · "}
-            {`vs ${value === null ? "?" : value.quoteSymbol} · ${valueText(value)} · by `}
-            {openWindow ? (
-              <button
-                type="button"
-                className="chip coin__creator-btn"
-                aria-label={`Profile of ${record.creator}`}
-                onClick={() => openWindow("profile", { a: record.creator })}
-              >
-                {short(record.creator)}
-              </button>
-            ) : (
-              short(record.creator)
-            )}
-          </span>
-        </p>
-        <TokenGuarantees factory={record.factory} fee={fee} launchedAt={launchedAt} now={now} />
+        <div className="coin__header-left">
+          <p className="coin__head">
+            <strong className="coin__hero-name">{facts ? `${facts.name} (${facts.symbol})` : short(token)}</strong>
+            <span className="coin__hero-meta">
+              {" · "}
+              {`vs ${value === null ? "?" : value.quoteSymbol} · ${valueText(value)} · by `}
+              {openWindow ? (
+                <button
+                  type="button"
+                  className="chip coin__creator-btn"
+                  aria-label={`Profile of ${record.creator}`}
+                  onClick={() => openWindow("profile", { a: record.creator })}
+                >
+                  {short(record.creator)}
+                </button>
+              ) : (
+                short(record.creator)
+              )}
+            </span>
+          </p>
+          <TokenGuarantees factory={record.factory} fee={fee} launchedAt={launchedAt} now={now} />
+        </div>
       </header>
 
-      <TokenWarning />
+      <TokenStats page={page} value={value} holders={holders} market={market} live={liveSwaps} />
 
       <div className="coin__layout">
+        <div className="coin__main stack">
+          <div className="coin__section">
+            <TokenChart page={page} token={token} symbol={symbol} value={value} quoteUsd={value?.quoteUsd ?? null} live={liveSwaps} />
+          </div>
+          <dl className="coin__info-strip" aria-label="Token summary">
+            <div>
+              <dt>Creator</dt>
+              <dd className="mono">
+                <a href={explorer.address(record.creator)} target="_blank" rel="noreferrer">
+                  {short(record.creator)}
+                </a>
+              </dd>
+            </div>
+            <div>
+              <dt>Created</dt>
+              <dd>{createdLabel}</dd>
+            </div>
+            <div>
+              <dt>Trading fee</dt>
+              <dd className="mono">{feeTag}</dd>
+            </div>
+            <div>
+              <dt>Launchpad</dt>
+              <dd>{versionOf(record.factory)}</dd>
+            </div>
+          </dl>
+          <div className="coin__section">
+            <TokenTabs
+              token={token}
+              page={page}
+              now={now}
+              symbol={symbol}
+              quoteUsd={value?.quoteUsd ?? null}
+              live={liveSwaps}
+              feesTab={
+                <div className="stack">
+                  <CoinRewards token={token} symbol={symbol} record={record} />
+                  <FeeLedger page={page} fee={fee} referrer={referrer} />
+                  <TokenInfo page={page} creator={record.creator} launchedAt={launchedAt} quoteUsd={value?.quoteUsd ?? null} fee={fee} referrer={referrer} />
+                  <CreatorLaunches creator={record.creator} current={token} />
+                </div>
+              }
+              poolTab={
+                <dl className="token__info" aria-label="Pool details">
+                  <dt>DEX / Pool</dt>
+                  <dd>Uniswap v4 ({symbol} / {value?.quoteSymbol ?? "ETH"}) — liquidity locked permanently</dd>
+                  <dt>Factory</dt>
+                  <dd>
+                    <a href={explorer.address(record.factory)} target="_blank" rel="noreferrer" className="mono">
+                      {short(record.factory)}
+                    </a>{" "}
+                    ({versionOf(record.factory)})
+                  </dd>
+                  <dt>Liquidity (USD)</dt>
+                  <dd>{market?.liquidityUsd != null ? usd(market.liquidityUsd) : valueText(value)}</dd>
+                  <dt>24h Volume</dt>
+                  <dd>{market?.volume24h != null ? usd(market.volume24h) : "not read"}</dd>
+                  <dt>Links</dt>
+                  <dd className="row">
+                    <a className="chip" href={explorer.token(token)} target="_blank" rel="noreferrer">Basescan ↗</a>
+                    <a className="chip" href={`https://dexscreener.com/base/${token}`} target="_blank" rel="noreferrer">DexScreener ↗</a>
+                  </dd>
+                </dl>
+              }
+              disclosuresTab={
+                <div className="stack">
+                  <Disclosures factory={record.factory} fee={fee} referrer={referrer} />
+                  <details className="trade__more">
+                    <summary>Everything about {symbol}, with sources</summary>
+                    <ReportView report={coinReport(token, facts, record, value, fees, listed)} />
+                  </details>
+                </div>
+              }
+            />
+          </div>
+          <PairExposure page={page !== "reading" && !("problem" in page) ? page : null} value={value} now={now} livePoints={liveSwaps?.points ?? null} />
+          <CoinMoves token={token} />
+        </div>
+
         <div className="coin__side stack">
           <fieldset className="group coin__panel">
             <legend className="mk__trade-title">Trade {symbol}</legend>
@@ -465,64 +640,8 @@ export function CoinPage({ token, listed = null, onBack }: { token: string; list
               <ReportView report={verdict} />
             )}
           </fieldset>
-        </div>
 
-        <div className="coin__main stack">
-          <TokenStats page={page} value={value} holders={holders} market={market} live={liveSwaps} />
-          <div className="coin__section">
-            <TokenChart page={page} token={token} symbol={symbol} value={value} quoteUsd={value?.quoteUsd ?? null} live={liveSwaps} />
-          </div>
-          <PairExposure page={page !== "reading" && !("problem" in page) ? page : null} value={value} now={now} livePoints={liveSwaps?.points ?? null} />
-          <CoinMoves token={token} />
-          <div className="coin__section">
-            <TokenTabs
-              token={token}
-              page={page}
-              now={now}
-              symbol={symbol}
-              quoteUsd={value?.quoteUsd ?? null}
-              live={liveSwaps}
-              feesTab={
-                <div className="stack">
-                  <CoinRewards token={token} symbol={symbol} record={record} />
-                  <FeeLedger page={page} fee={fee} referrer={referrer} />
-                  <TokenInfo page={page} creator={record.creator} launchedAt={launchedAt} quoteUsd={value?.quoteUsd ?? null} fee={fee} referrer={referrer} />
-                  <CreatorLaunches creator={record.creator} current={token} />
-                </div>
-              }
-              poolTab={
-                <dl className="token__info" aria-label="Pool details">
-                  <dt>DEX / Pool</dt>
-                  <dd>Uniswap v4 ({symbol} / {value?.quoteSymbol ?? "ETH"}) — liquidity locked permanently</dd>
-                  <dt>Factory</dt>
-                  <dd>
-                    <a href={explorer.address(record.factory)} target="_blank" rel="noreferrer" className="mono">
-                      {short(record.factory)}
-                    </a>{" "}
-                    ({versionOf(record.factory)})
-                  </dd>
-                  <dt>Liquidity (USD)</dt>
-                  <dd>{market?.liquidityUsd != null ? usd(market.liquidityUsd) : valueText(value)}</dd>
-                  <dt>24h Volume</dt>
-                  <dd>{market?.volume24h != null ? usd(market.volume24h) : "not read"}</dd>
-                  <dt>Links</dt>
-                  <dd className="row">
-                    <a className="chip" href={explorer.token(token)} target="_blank" rel="noreferrer">Basescan ↗</a>
-                    <a className="chip" href={`https://dexscreener.com/base/${token}`} target="_blank" rel="noreferrer">DexScreener ↗</a>
-                  </dd>
-                </dl>
-              }
-              disclosuresTab={
-                <div className="stack">
-                  <Disclosures factory={record.factory} fee={fee} referrer={referrer} />
-                  <details className="trade__more">
-                    <summary>Everything about {symbol}, with sources</summary>
-                    <ReportView report={coinReport(token, facts, record, value, fees, listed)} />
-                  </details>
-                </div>
-              }
-            />
-          </div>
+          <TokenWarning />
         </div>
       </div>
     </div>
@@ -544,6 +663,7 @@ export function CoinsPanel() {
   const query = params.get("q") ?? "";
   const sortParam = params.get("sort");
   const sort: Sort = SORTS.some((s) => s.id === sortParam) ? (sortParam as Sort) : "trending";
+  const view: "list" | "grid" = params.get("view") === "grid" ? "grid" : "list";
   const [now] = useState(() => Date.now());
 
   const setFilter = (patch: Record<string, string | null>) => {
@@ -555,13 +675,15 @@ export function CoinsPanel() {
     setParams(next, { replace: true });
   };
 
-  // Load the discover list from the fast launchpad index first, with progressive Blockscout refresh in parallel.
+  // Load the discover list from the fast launchpad index first, union-merged with Blockscout refresh in parallel.
   useEffect(() => {
     if (linked) return;
     let alive = true;
     let activeRun = 0;
-    let seededFromIndex = false;
-    let logsResolved = false;
+    let indexedCoins: Listed[] = [];
+    let indexedComplete = false;
+    let logLaunches: Launch[] = [];
+    let logComplete = false;
     const known = new Map<string, Listed>();
     const usdOf = sharedQuoteUsd();
 
@@ -591,9 +713,14 @@ export function CoinsPanel() {
       for (let i = 0; i < coins.length; i += AT_ONCE) {
         const chunk = await Promise.all(
           coins.slice(i, i + AT_ONCE).map(async (c) => {
+            const resolveValue = (): Promise<PoolValue | null> => {
+              if (c.value === undefined) return poolValue(c.factory, c.token, usdOf).catch(() => null);
+              if (c.value === null || c.value.quoteUsd !== null) return Promise.resolve(c.value);
+              return usdOf(c.value.quote).then((quoteUsd) => ({ ...c.value!, quoteUsd }), () => c.value!);
+            };
             const [facts, value, fee] = await Promise.all([
               c.facts !== undefined ? Promise.resolve(c.facts) : chainToken(c.token).then((t) => ({ name: t.name, symbol: t.symbol }), () => null),
-              c.value !== undefined ? Promise.resolve(c.value) : poolValue(c.factory, c.token, usdOf).catch(() => null),
+              resolveValue(),
               "fee" in c ? Promise.resolve(c.fee) : v3FeeOf(c, c.token),
             ]);
             return { token: c.token, facts, value, fee };
@@ -612,11 +739,18 @@ export function CoinsPanel() {
       await marketsDone;
     };
 
+    const refreshMerged = () => {
+      const merged = mergeDiscoverLaunches(indexedCoins, logLaunches);
+      const complete = indexedComplete || logComplete || (indexedCoins.length > 0 && logLaunches.length > 0);
+      void enrich(merged.slice(0, SHOWN_COINS), merged.length, complete, ++activeRun);
+    };
+
     launchpadCoins()
       .then((idx) => {
-        if (!alive || logsResolved || idx.coins.length === 0) return;
-        seededFromIndex = true;
-        void enrich(idx.coins.slice(0, SHOWN_COINS).map(fromIndexedCoin), idx.coins.length, idx.behind === 0, ++activeRun);
+        if (!alive || idx.coins.length === 0) return;
+        indexedCoins = idx.coins.map(fromIndexedCoin);
+        indexedComplete = idx.behind === 0;
+        refreshMerged();
       })
       .catch(() => {
         // Index server absent or unavailable; launchesBy below handles full discovery.
@@ -625,14 +759,14 @@ export function CoinsPanel() {
     launchesBy(null).then(
       ({ launches, complete }) => {
         if (!alive) return;
-        logsResolved = true;
-        if (launches.length === 0 && seededFromIndex) return;
-        void enrich(launches.slice(0, SHOWN_COINS), launches.length, complete, ++activeRun);
+        logLaunches = launches;
+        logComplete = complete;
+        if (launches.length === 0 && indexedCoins.length > 0) return;
+        refreshMerged();
       },
       (e: unknown) => {
         if (!alive) return;
-        logsResolved = true;
-        if (!seededFromIndex) setList({ problem: messageOf(e) });
+        if (indexedCoins.length === 0) setList({ problem: messageOf(e) });
       },
     );
 
@@ -715,9 +849,9 @@ export function CoinsPanel() {
             ariaLabel="Paired with"
             value={asset ?? ""}
             onChange={(v) => setFilter({ pair: v || null })}
-            options={[
-              { value: "", label: "All assets" },
-              ...(ready ? assetsOf(filterCoins(ready.coins, tab, null)) : []).map((a) => ({ value: a, label: a })),
+            groups={[
+              { label: "All", options: [{ value: "", label: "Any pair" }] },
+              ...(ready ? assetGroupsOf(filterCoins(ready.coins, tab, null)) : []),
             ]}
           />
         </div>
@@ -737,6 +871,24 @@ export function CoinsPanel() {
           value={query}
           onChange={(e) => setFilter({ q: e.target.value || null })}
         />
+        <div className="coins__seg" role="group" aria-label="View mode">
+          {(
+            [
+              ["list", "List"],
+              ["grid", "Grid"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className="coins__seg-btn"
+              aria-pressed={view === id}
+              onClick={() => setFilter({ view: id === "list" ? null : id })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {list === "reading" ? (
@@ -747,67 +899,133 @@ export function CoinsPanel() {
         <p className="dim">No coin has been launched here yet.</p>
       ) : shown.length === 0 ? (
         <p className="dim">No coin matches — try All.</p>
+      ) : view === "grid" ? (
+        <ul className="coins__grid" aria-label="Coins">
+          {shown.map((c) => {
+            const chg = c.market?.change.h24 ?? null;
+            const isOfficial = Boolean(quadraToken && c.token.toLowerCase() === quadraToken.toLowerCase());
+            return (
+              <li key={`${c.token}:${c.tx}`} className={`coins__card${isOfficial ? " coins__card--official" : ""}`}>
+                <div className="coins__card-top">
+                  <button type="button" className="coins__name-btn" aria-label={`Open ${c.token}`} onClick={() => open(c.token, c.facts?.symbol)}>
+                    {c.facts ? `${c.facts.name} (${c.facts.symbol})` : short(c.token)}
+                  </button>
+                  <span className="coins__card-pair">
+                    {c.value === undefined ? "…" : c.value === null ? "?" : c.value.quoteSymbol}
+                  </span>
+                </div>
+                <div className="coins__card-nums">
+                  <div>
+                    <span className="dim">Market cap</span>
+                    <strong className="mono">{c.value === undefined ? "reading…" : valueText(c.value).replace(/^market cap ≈ /, "")}</strong>
+                  </div>
+                  {chg === null ? null : (
+                    <span className={`mono ${chg >= 0 ? "up" : "down"}`}>
+                      {chg >= 0 ? `+${chg.toFixed(2)}%` : `${chg.toFixed(2)}%`}
+                    </span>
+                  )}
+                </div>
+                <div className="coins__card-meta dim">
+                  {c.market ? (
+                    <span className="mono">vol {usd(c.market.volume24h ?? 0)} · {trades(c)} {trades(c) === 1 ? "trade" : "trades"}</span>
+                  ) : (
+                    <span>{ago(c.at, now)} · by {short(c.creator)}</span>
+                  )}
+                </div>
+                <div className="coins__card-foot">
+                  <div className="coins__sub-actions">
+                    <CopyCa address={c.token} />
+                    <VerdictBadge token={c.token} />
+                  </div>
+                  <span className="mono dim">{ago(c.at, now)}</span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <div className="mk__table-wrap coins__table-wrap">
           <div className="coins__thead" aria-hidden="true">
             <span>Coin</span>
-            <span>Pair</span>
             <span className="num">Market cap</span>
+            <span className="num">Age</span>
+            <span className="num">Vol 24h</span>
+            <span className="num">Trades</span>
             <span className="num">24h %</span>
-            <span className="num">24h activity</span>
-            <span className="num">Launched</span>
+            <span className="num">Trade</span>
           </div>
           <ul className="coins__results" aria-label="Coins">
             {shown.map((c) => {
-              const feeLine = listFee(c);
               const chg = c.market?.change.h24 ?? null;
+              const tradeCount = trades(c);
               const isOfficial = Boolean(quadraToken && c.token.toLowerCase() === quadraToken.toLowerCase());
+              const mcapUsd = c.value && c.value.quoteUsd !== null ? usd(c.value.supplyInQuote * c.value.quoteUsd) : null;
+              const mcapQuote = c.value
+                ? c.value.supplyInQuote >= 10_000
+                  ? `${compact(c.value.supplyInQuote)} ${c.value.quoteSymbol}`
+                  : quoteAmountText(c.value.supplyInQuote, c.value.quoteSymbol)
+                : null;
+              const v3FeeBadge = isV3(c.factory) && c.fee ? feePercent(c.fee.fee) : null;
               return (
                 <li key={`${c.token}:${c.tx}`} className={`coins__item${isOfficial ? " coins__item--official" : ""}`}>
                   <div className="coins__cell-main">
-                    <button type="button" className="coins__name-btn" aria-label={`Open ${c.token}`} onClick={() => open(c.token, c.facts?.symbol)}>
-                      {c.facts ? `${c.facts.name} (${c.facts.symbol})` : short(c.token)}
-                    </button>
+                    <div className="coins__name-row">
+                      <button type="button" className="coins__name-btn" aria-label={`Open ${c.token}`} onClick={() => open(c.token, c.facts?.symbol)}>
+                        {c.facts ? `${c.facts.name} (${c.facts.symbol})` : short(c.token)}
+                      </button>
+                      <span className="coins__pair-pill">
+                        {c.value === undefined ? "…" : c.value === null ? "?" : c.value.quoteSymbol}
+                      </span>
+                      {v3FeeBadge ? <span className="coins__fee-pill" title="Trading fee with anti-sniper opening">{v3FeeBadge}</span> : null}
+                    </div>
                     <div className="coins__sub-actions">
                       <CopyCa address={c.token} />
                       <VerdictBadge token={c.token} />
                     </div>
                   </div>
-                  <div className="coins__cell-pair">
-                    <span className="coins__pair-text">{c.value === undefined ? "…" : c.value === null ? "pair not read" : `vs ${c.value.quoteSymbol}`}</span>
-                  </div>
                   <div className="coins__cell-num">
-                    <span className="mono">{c.value === undefined ? "reading…" : valueText(c.value)}</span>
-                    {/* empty for a v1/v2 coin, hidden by :empty (workspace.css) */}
-                    <span className="bk__now dim coins__fee">{feeLine}</span>
+                    <span className="mono coins__mcap-main">
+                      {c.value === undefined ? "reading…" : c.value === null ? "—" : mcapUsd ?? mcapQuote}
+                    </span>
+                    {mcapUsd && mcapQuote ? <span className="bk__now dim mono">{mcapQuote}</span> : null}
                     <span className="sr-only"> · </span>
-                  </div>
-                  <div className="coins__cell-num">
-                    {chg === null ? null : (
-                      <span className={`mono ${chg >= 0 ? "up" : "down"}`}>
-                        {chg >= 0 ? `+${chg.toFixed(2)}%` : `${chg.toFixed(2)}%`}
-                      </span>
-                    )}
-                  </div>
-                  <div className="coins__cell-num">
-                    {c.market === undefined ? null : c.market === null ? (
-                      <>
-                        <span className="dim">market data unavailable</span>
-                        <span className="sr-only"> · </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="mono">vol {usd(c.market.volume24h ?? 0)}</span>
-                        <span className="sr-only"> · </span>
-                        <span className="bk__now dim">{trades(c)} {trades(c) === 1 ? "trade" : "trades"}</span>
-                        <span className="sr-only"> · </span>
-                      </>
-                    )}
                   </div>
                   <div className="coins__cell-num">
                     <span className="mono">{ago(c.at, now)}</span>
                     <span className="sr-only"> · </span>
                     <span className="bk__now dim">by {short(c.creator)}</span>
+                  </div>
+                  <div className="coins__cell-num">
+                    {c.market ? (
+                      <span className="mono">{usd(c.market.volume24h ?? 0)}</span>
+                    ) : (
+                      <span className="dim mono">—</span>
+                    )}
+                  </div>
+                  <div className="coins__cell-num">
+                    {tradeCount !== null ? (
+                      <span className="mono">{tradeCount.toLocaleString("en-US")}</span>
+                    ) : (
+                      <span className="dim mono">—</span>
+                    )}
+                  </div>
+                  <div className="coins__cell-num">
+                    {chg === null ? (
+                      <span className="dim mono">—</span>
+                    ) : (
+                      <span className={`mono ${chg >= 0 ? "up" : "down"}`}>
+                        {chg >= 0 ? `+${chg.toFixed(2)}%` : `${chg.toFixed(2)}%`}
+                      </span>
+                    )}
+                  </div>
+                  <div className="coins__cell-act">
+                    <button
+                      type="button"
+                      className="coins__trade-btn"
+                      onClick={() => open(c.token, c.facts?.symbol)}
+                    >
+                      Trade
+                    </button>
                   </div>
                 </li>
               );

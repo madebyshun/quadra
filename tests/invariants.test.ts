@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkAddress, toChecksumAddress } from "@/lib/address";
 import { split, topUp, weightsNow } from "@/lib/basket";
-import { filterCoins, sortCoins, type Listed, type Sort } from "@/features/panels/CoinsPanel";
+import { assetGroupsOf, filterCoins, mergeDiscoverLaunches, sortCoins, type Listed, type Sort } from "@/features/panels/CoinsPanel";
 import { autoFrame, bucket, mergeLiveCandles } from "@/features/panels/TokenPage";
 import { BUYBACK, gauge } from "@/pages/About";
 import type { Market } from "@/skills/dexscreener";
@@ -199,5 +199,53 @@ describe("property & invariant tests for core Quadra engines", () => {
     expect(gauge(0n)).toBe(0);
     expect(gauge(BUYBACK.minWei)).toBe(100);
     expect(gauge(BUYBACK.minWei * 5n)).toBe(100);
+  });
+
+  it("mergeDiscoverLaunches() never shrinks coin count below either source, deduplicates case-insensitively, and sorts newest first", () => {
+    const next = rng(0x21a29);
+    for (let trial = 0; trial < 40; trial++) {
+      const indexedCount = 15 + Math.floor(next() * 20);
+      const logsCount = 5 + Math.floor(next() * 18);
+      const mk = (id: number, upper: boolean, withFacts: boolean): Listed => ({
+        factory: "0x006Da367654a487bb277fe25ff54f0fE0f741377",
+        token: `0x${(upper ? id.toString(16).toUpperCase() : id.toString(16)).padStart(40, "0")}`,
+        creator: "0xD5C1dFc036F9911348EA8065F73c8123f4013FAB",
+        block: 60_000_000 + id * 10,
+        at: new Date(1_760_000_000_000 + id * 60_000),
+        tx: `0x${id.toString(16).padStart(64, "0")}`,
+        ...(withFacts ? { facts: { name: `Coin ${id}`, symbol: `C${id}` } } : {}),
+      });
+      const indexed = Array.from({ length: indexedCount }, (_, i) => mk(i + 1, false, true));
+      const logs = Array.from({ length: logsCount }, (_, i) => mk(indexedCount - 5 + i, true, false));
+      const merged = mergeDiscoverLaunches(indexed, logs);
+      expect(merged.length).toBeGreaterThanOrEqual(indexed.length);
+      expect(merged.length).toBeGreaterThanOrEqual(logs.length);
+      const keys = new Set(merged.map((c) => c.token.toLowerCase()));
+      expect(keys.size).toBe(merged.length);
+      for (let i = 1; i < merged.length; i++) {
+        expect(merged[i - 1]!.block).toBeGreaterThanOrEqual(merged[i]!.block);
+      }
+      for (const c of indexed) {
+        const hit = merged.find((m) => m.token.toLowerCase() === c.token.toLowerCase());
+        expect(hit?.facts).toEqual(c.facts);
+      }
+    }
+  });
+
+  it("assetGroupsOf() partitions discovered quote pairs disjointly into Native, Crypto, and Stocks", () => {
+    const mk = (quoteSymbol: string): Listed => ({
+      factory: "0x006Da367654a487bb277fe25ff54f0fE0f741377",
+      token: "0xB200000000000000000000bdb78b7B145fB15d7F",
+      creator: "0xD5C1dFc036F9911348EA8065F73c8123f4013FAB",
+      block: 60_000_000,
+      at: new Date(1_760_000_000_000),
+      tx: `0x${"1".repeat(64)}`,
+      value: { quote: "0x0000000000000000000000000000000000000000", quoteSymbol, quoteDecimals: 18, supplyInQuote: 1, quoteUsd: 1 },
+    });
+    const groups = assetGroupsOf([mk("AAPLc"), mk("ETH"), mk("USDC"), mk("NVDAc"), mk("ETH")]);
+    expect(groups.map((g) => g.label)).toEqual(["Native", "Crypto", "Stocks"]);
+    const flat = groups.flatMap((g) => g.options.map((o) => o.value));
+    expect(new Set(flat).size).toBe(flat.length);
+    expect(flat).toEqual(["ETH", "USDC", "AAPLc", "NVDAc"]);
   });
 });

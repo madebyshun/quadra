@@ -15,6 +15,8 @@ import { About } from "@/pages/About";
 import { ApiPage, Developers } from "@/pages/ApiPage";
 import { Verify } from "@/pages/Verify";
 import { NotFound } from "@/pages/NotFound";
+import { LaunchpadApp } from "@/pages/Launchpad";
+import { isLaunchSurface } from "@/lib/surface";
 import { AdaptersProvider } from "@/adapters/AdaptersProvider";
 import { WalletProvider } from "@/ui/WalletProvider";
 import { MarketsProvider } from "@/features/markets/MarketsProvider";
@@ -362,6 +364,7 @@ export function App() {
   }, [pathname, search]);
   // the Control Panel's wallpaper, applied to the whole page the moment it is picked
   const paper = useSetting(wallpaper);
+  const launchSurface = isLaunchSurface({ hostname: window.location.hostname, search });
   return (
     <AdaptersProvider>
       {/*
@@ -370,21 +373,29 @@ export function App() {
         either shows in both. See `ui/WalletProvider.tsx`.
       */}
       <WalletProvider>
-        <div
-          className={`desktop wallpaper--${paper}`}
-          style={paper === "bliss" ? { backgroundImage: `url(${blissWallpaper})` } : undefined}
-        >
-          {paper === "motion" && <DesktopWallpaper />}
+        {launchSurface ? (
+          <LaunchpadApp basePath="" />
+        ) : pathname.startsWith("/launchpad") ? (
           <Routes>
-            <Route path="/" element={<Home introPlayed={introPlayed} onIntroDone={markIntroPlayed} />} />
-            <Route path="/about" element={<About />} />
-            <Route path="/docs" element={<Docs />} />
-            <Route path="/developers" element={<Developers />} />
-            <Route path="/api" element={<ApiPage />} />
-            <Route path="/verify" element={<Verify />} />
-            <Route path="*" element={<NotFound />} />
+            <Route path="/launchpad/*" element={<LaunchpadApp basePath="/launchpad" />} />
           </Routes>
-        </div>
+        ) : (
+          <div
+            className={`desktop wallpaper--${paper}`}
+            style={paper === "bliss" ? { backgroundImage: `url(${blissWallpaper})` } : undefined}
+          >
+            {paper === "motion" && <DesktopWallpaper />}
+            <Routes>
+              <Route path="/" element={<Home introPlayed={introPlayed} onIntroDone={markIntroPlayed} />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/docs" element={<Docs />} />
+              <Route path="/developers" element={<Developers />} />
+              <Route path="/api" element={<ApiPage />} />
+              <Route path="/verify" element={<Verify />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+        )}
       </WalletProvider>
     </AdaptersProvider>
   );

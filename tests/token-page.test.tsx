@@ -199,8 +199,8 @@ describe("the page's cards and facts", () => {
       },
     });
     const a = render(<TokenChart page={{ problem: "not indexed yet" }} token={COINS.eth} symbol="TEST" value={value()} quoteUsd={2000} />);
-    await waitFor(() => expect(screen.getByText("GeckoTerminal · USD")).toBeInTheDocument());
-    expect(screen.getByLabelText(/TEST price in USD, from GeckoTerminal/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/TEST price in USD, from GeckoTerminal/)).toBeInTheDocument());
+    expect(screen.queryByText("GeckoTerminal · USD")).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Market cap" }));
     expect(screen.getByLabelText(/TEST market cap in USD, from GeckoTerminal/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "1D" }));
@@ -871,7 +871,7 @@ describe("TokenWindow", () => {
       },
     });
     const c1 = render(<TokenChart page={{ problem: "down" }} token={COINS.eth} symbol="TEST" value={null} />);
-    await waitFor(() => expect(screen.getByText("GeckoTerminal · USD")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/price in USD, from GeckoTerminal/)).toBeInTheDocument());
     await userEvent.click(screen.getByRole("button", { name: "Line" }));
     c1.unmount();
 
@@ -1176,7 +1176,7 @@ describe("TokenWindow", () => {
       },
     });
     const ch1 = render(<TokenChart page={behindPage} token={COINS.eth} symbol="TEST" value={val} quoteUsd={2000} live={liveGap} />);
-    await waitFor(() => expect(screen.getByText("GeckoTerminal · USD")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByLabelText(/price in USD, from GeckoTerminal/)).toBeInTheDocument());
     ch1.unmount();
 
     // 7) TokenTabs when behind: merges live RPC + GeckoTerminal + indexed trades, deduplicates by tx, enriches trader & usd

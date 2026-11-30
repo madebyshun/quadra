@@ -106,21 +106,38 @@ function devApi(creds: CdpCredentials | null): Plugin {
 }
 
 /**
- * The launchpad index (`src/server/indexer.ts`): loaded through the SSR loader like the API (it
- * imports the skills), and ONE handler kept per loaded module, because its state is the index.
+ * The launchpad index (`src/server/indexer.ts`): in `npm run dev`, forwards to the live production
+ * snapshot on `quadracomputer.xyz` so local testing loads all live coins in ~150ms instead of
+ * backfilling 59+ days of logs from scratch; falls back to the local in-memory indexer if offline
+ * or when `LOCAL_INDEXER=1` is set.
  */
-function devIndexer(): Plugin {
+function devIndexer(env: Record<string, string>): Plugin {
   return {
     name: "dev-indexer",
     configureServer(server) {
       let held: { mod: unknown; handle: ReturnType<typeof indexerHandler> } | null = null;
-      server.middlewares.use(INDEXER_PATH, (req, res, next) => {
+      const runLocal = (req: Connect.IncomingMessage, res: import("node:http").ServerResponse, next: Connect.NextFunction) => {
         server.ssrLoadModule("/src/server/indexer.ts").then((mod) => {
-          // the module's FUNCTION identifies a reload — the namespace object is a new one per call (MEASURED)
           const make = (mod as { indexerHandler: typeof indexerHandler }).indexerHandler;
           if (held?.mod !== make) held = { mod: make, handle: make() };
           asMiddleware(INDEXER_PATH, held.handle)(req, res, next);
         }, next);
+      };
+      server.middlewares.use(INDEXER_PATH, (req, res, next) => {
+        if (env.LOCAL_INDEXER === "1") {
+          runLocal(req, res, next);
+          return;
+        }
+        const upstream = `https://quadracomputer.xyz${INDEXER_PATH}${req.url ?? ""}`;
+        fetch(upstream, { headers: { "x-quadra": "1", accept: "application/json" } })
+          .then(async (up) => {
+            if (!up.ok) throw new Error(`upstream ${up.status}`);
+            const buf = Buffer.from(await up.arrayBuffer());
+            res.statusCode = up.status;
+            res.setHeader("content-type", up.headers.get("content-type") ?? "application/json");
+            res.end(buf);
+          })
+          .catch(() => runLocal(req, res, next));
       });
     },
   };
@@ -158,7 +175,7 @@ const UPSTREAM = "https://blueagent.dev";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(), devExplain(env)],
+  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env)],
   /**
    * Tests read NO .env file. MEASURED 2026-09-30: once the owner put a WalletConnect id in
    * `.env.local`, Vitest loaded it and the suite's behaviour (and coverage) depended on whose

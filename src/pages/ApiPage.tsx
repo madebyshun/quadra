@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BRAND } from "@/brand";
 import { API_PATH } from "@/server/apiPath";
 import { Page } from "@/pages/Page";
-import { Link } from "react-router-dom";
+import { SiteFooter, SiteHeader } from "@/pages/SiteChrome";
 import { INDEXER_PATH } from "@/server/indexerPath";
 import "./About.css";
 import "./Docs.css";
@@ -141,13 +141,7 @@ export function Developers() {
   const origin = location.origin;
   return (
     <div className="about docs">
-      <header className="about__bar">
-        <Link className="about__brand" to="/about">{BRAND.name}</Link>
-        <nav aria-label="Developer navigation">
-          <Link to="/docs">Docs</Link>
-          <Link to="/" state={{ fromPage: true }} className="about__button about__button--small">Open {BRAND.name}</Link>
-        </nav>
-      </header>
+      <SiteHeader current="developers" id="developers-top" navLabel="Developer navigation" brandTo="/about" />
       <main className="docs__main">
         <header className="docs__intro">
           <h1>Build with <em>{BRAND.name}.</em></h1>
@@ -191,12 +185,7 @@ export function Developers() {
           </article>
         </div>
       </main>
-      <footer className="about__foot">
-        <div className="about__foot-inner docs__footer">
-          <span>{BRAND.name} · built on Base</span>
-          <nav aria-label="Developer footer"><Link to="/docs">Product docs</Link><Link to="/about">About {BRAND.name}</Link></nav>
-        </div>
-      </footer>
+      <SiteFooter navLabel="Developer footer" topId="developers-top" />
     </div>
   );
 }

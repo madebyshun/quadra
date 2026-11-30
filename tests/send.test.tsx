@@ -3,6 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { decodeFunctionData, erc20Abi } from "viem";
 import { BASE, USDC } from "@/config/chain";
+import { BUILDER_DATA_SUFFIX } from "@/lib/transact";
 import { SendPanel } from "@/features/panels/SendPanel";
 import { TxStepList, useTxSteps, type StepState } from "@/features/panels/TxSteps";
 import { WalletProvider } from "@/ui/WalletProvider";
@@ -125,7 +126,7 @@ describe("SendPanel: sending", () => {
     expect(within(review).getByText("1 ETH")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send in wallet" }));
     await waitFor(() => expect(screen.getByLabelText("Send progress")).toHaveTextContent("confirmed in block 42"));
-    expect(sent).toEqual([{ from: ME, to: THEM, value: "0x2386f26fc10000" }]);
+    expect(sent).toEqual([{ from: ME, to: THEM, value: "0x2386f26fc10000", data: BUILDER_DATA_SUFFIX }]);
     expect(screen.getByRole("link", { name: `${HASH.slice(0, 10)}…` })).toHaveAttribute("href", `${BASE.explorer}/tx/${HASH}`);
     expect(cta()).toHaveTextContent("Sent — edit a field to send again");
     expect(cta()).toBeDisabled();

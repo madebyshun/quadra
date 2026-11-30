@@ -34,6 +34,19 @@ import { quantity, rpc, RpcRefusal } from "@/skills/http";
  * send the money twice.
  */
 
+/** Base Builder Code (ERC-8021 Schema 0) appended to transaction calldata for on-chain attribution. */
+export const BUILDER_CODE = "bc_fb5m5f57";
+/** Pre-encoded ERC-8021 Schema 0 suffix for `bc_fb5m5f57`: ascii(code) + len(0x0b) + schema(0x00) + 16-byte 0x8021 marker. */
+export const BUILDER_DATA_SUFFIX = "0x62635f6662356d356635370b0080218021802180218021802180218021" as const;
+
+/** Append the ERC-8021 builder code suffix idempotently to calldata (or use it as calldata when none is set). */
+export function withBuilderCode(data?: `0x${string}`): `0x${string}` {
+  const suffix = BUILDER_DATA_SUFFIX.slice(2);
+  if (!data || data === "0x") return BUILDER_DATA_SUFFIX;
+  if (data.toLowerCase().endsWith(suffix)) return data;
+  return `${data}${suffix}` as `0x${string}`;
+}
+
 export type TxRequest = {
   readonly to: string;
   readonly data?: `0x${string}`;
@@ -85,7 +98,9 @@ export async function sendTransaction(provider: Eip1193Provider, from: string, t
       `Your wallet is now on account ${now.account}, not ${from}, which this was reviewed for. Nothing was sent — review it again.`,
     );
   }
-  const refused = await simulate(now.account, tx, options);
+  const data = withBuilderCode(tx.data);
+  const attributed: TxRequest = { ...tx, data };
+  const refused = await simulate(now.account, attributed, options);
   if (refused !== null) {
     throw new Error(`Base would refuse this right now — tried without sending, the chain answered "${refused}". Nothing was sent.`);
   }
@@ -98,7 +113,7 @@ export async function sendTransaction(provider: Eip1193Provider, from: string, t
           from: now.account,
           to: tx.to,
           value: `0x${(tx.value ?? 0n).toString(16)}`,
-          ...(tx.data ? { data: tx.data } : {}),
+          data,
         },
       ],
     });
