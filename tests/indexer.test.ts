@@ -25,6 +25,8 @@ import {
   readHead,
   snapshot,
   STORE_BUDGET_MS,
+  READ_STEP_LAG,
+  READ_STEP_BUDGET_MS,
   SWAP_TOPIC,
   syncOnce,
   TRADES_SHOWN,
@@ -869,6 +871,24 @@ describe("the index kept between function runs (T3, 2026-11-04)", () => {
     expect(snap).toMatchObject({ status: 502, detail: expect.stringContaining("node refused") });
   });
 
+  it("steps a snapshot that fell more than a minute behind on a user's read, and saves it (MEASURED 2026-12-02: ~8 h behind)", async () => {
+    let logCalls = 0;
+    const { store } = memory(encodeState({ ...emptyState(), syncedTo: 52_066_747 }));
+    const rpc: Rpc = async (m) => {
+      if (m === "eth_getBlockByNumber") return atHead(52_071_446);
+      logCalls++;
+      return [];
+    };
+    const handle = indexerHandler({ rpc, now: () => 0, store, preferSnapshot: true });
+    const read = await handle(get("/coins"));
+    expect(read.headers.get("cache-control")).not.toBe("no-store");
+    expect(await read.json()).toMatchObject({ syncedTo: 52_071_446, behind: 0, error: null });
+    expect(logCalls).toBeGreaterThan(0);
+    expect(decodeState(await store.load())!.syncedTo).toBe(52_071_446);
+    expect(READ_STEP_LAG).toBe(300);
+    expect(READ_STEP_BUDGET_MS).toBeLessThan(STORE_BUDGET_MS);
+  });
+
   it("advances empty parallel waves cleanly and serves stored snapshots immediately when preferSnapshot is set", async () => {
     // Empty parallel wave (no coins yet): advances syncedTo and chunks across ranges
     const emptyState0 = { ...emptyState(), syncedTo: 52_060_000 };
@@ -881,7 +901,8 @@ describe("the index kept between function runs (T3, 2026-11-04)", () => {
     let t = 0;
     let headOk = true;
     let logCalls = 0;
-    const saved = { ...emptyState(), syncedTo: 52_066_747 };
+    // within READ_STEP_LAG of the head: a read serves the snapshot as it is
+    const saved = { ...emptyState(), syncedTo: 52_071_446 - 146 };
     const { store } = memory(encodeState(saved));
     const rpc: Rpc = async (m) => {
       if (m === "eth_getBlockByNumber") {
@@ -895,7 +916,7 @@ describe("the index kept between function runs (T3, 2026-11-04)", () => {
     const first = await handle(get("/coins"));
     expect(first.status).toBe(200);
     expect(logCalls).toBe(0);
-    expect(await first.json()).toMatchObject({ syncedTo: 52_066_747, head: 52_071_446, behind: 4699, error: null });
+    expect(await first.json()).toMatchObject({ syncedTo: 52_071_300, head: 52_071_446, behind: 146, error: null });
 
     // Within FRESH_MS: reuses cached head without calling RPC
     t = 1_000;
@@ -906,7 +927,7 @@ describe("the index kept between function runs (T3, 2026-11-04)", () => {
     // After FRESH_MS: readHead fails, still serves stored snapshot with error noted
     t = FRESH_MS + 10_000;
     const degraded = await (await handle(get("/coins"))).json();
-    expect(degraded).toMatchObject({ syncedTo: 52_066_747, head: 52_071_446, error: "rpc hiccup" });
+    expect(degraded).toMatchObject({ syncedTo: 52_071_300, head: 52_071_446, error: "rpc hiccup" });
 
     // ?step=1 bypasses snapshot fast-path and marks response no-store
     headOk = true;

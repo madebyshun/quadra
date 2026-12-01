@@ -651,6 +651,16 @@ export type IndexerDeps = {
 /** How long one stored step may spend reading the chain before it answers. */
 export const STORE_BUDGET_MS = 20_000;
 
+/**
+ * A user's read steps the index itself once the snapshot is this many blocks behind the head (one minute of
+ * 0.2 s blocks), for at most READ_STEP_BUDGET_MS, then answers. MEASURED 2026-12-02: reads only ever served
+ * the stored snapshot and the GitHub schedule that was meant to step it every 10 minutes ran a few times a
+ * day, so the index sat ~142,000 blocks (~8 h) behind and a coin launched through the bot was missing from
+ * Coins and `fees`. Two manual steps caught it up, so the stepping itself was never the problem.
+ */
+export const READ_STEP_LAG = 300;
+export const READ_STEP_BUDGET_MS = 4_000;
+
 /** Take over a newer stored index in place: the handler keeps one state object for its life. */
 function adopt(state: IndexState, from: IndexState): void {
   state.syncedTo = from.syncedTo;
@@ -678,7 +688,7 @@ export function indexerHandler(deps: IndexerDeps = {}) {
 
   const budgetMs = deps.budgetMs ?? STORE_BUDGET_MS;
 
-  const step = async (skipLoad = false): Promise<void> => {
+  const step = async (skipLoad = false, budget = budgetMs): Promise<void> => {
     // another run may have stepped further and saved; an unreadable store is "start from memory"
     if (store && !skipLoad) {
       const saved = decodeState(await store.load().catch(() => null));
@@ -711,11 +721,11 @@ export function indexerHandler(deps: IndexerDeps = {}) {
       }
       if (result.error !== null || state.syncedTo >= head.number) return;
       if (!store) { later(() => void sync(), CATCH_UP_MS); return; }
-    } while (now() - started < budgetMs);
+    } while (now() - started < budget);
 
   };
-  const sync = (skipLoad = false): Promise<void> => {
-    inFlight ??= step(skipLoad).finally(() => (inFlight = null));
+  const sync = (skipLoad = false, budget = budgetMs): Promise<void> => {
+    inFlight ??= step(skipLoad, budget).finally(() => (inFlight = null));
     return inFlight;
   };
 
@@ -748,6 +758,7 @@ export function indexerHandler(deps: IndexerDeps = {}) {
             last = { at: now(), head: last?.head ?? null, error: messageOf(e) };
           }
         }
+        if (last.head !== null && last.head - state.syncedTo > READ_STEP_LAG) await sync(true, READ_STEP_BUDGET_MS);
       } else {
         await sync(true);
       }

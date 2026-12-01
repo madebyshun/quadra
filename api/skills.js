@@ -10239,6 +10239,8 @@ function problem7(status, detail) {
   });
 }
 var STORE_BUDGET_MS = 2e4;
+var READ_STEP_LAG = 300;
+var READ_STEP_BUDGET_MS = 4e3;
 function adopt(state, from) {
   state.syncedTo = from.syncedTo;
   for (const key of ["coins", "swaps", "traders", "quotes", "referrers"]) {
@@ -10258,7 +10260,7 @@ function indexerHandler(deps = {}) {
   let last = null;
   let inFlight = null;
   const budgetMs = deps.budgetMs ?? STORE_BUDGET_MS;
-  const step = async (skipLoad = false) => {
+  const step = async (skipLoad = false, budget = budgetMs) => {
     if (store && !skipLoad) {
       const saved = decodeState(await store.load().catch(() => null));
       if (saved && saved.syncedTo > state.syncedTo) adopt(state, saved);
@@ -10292,10 +10294,10 @@ function indexerHandler(deps = {}) {
         later(() => void sync(), CATCH_UP_MS);
         return;
       }
-    } while (now() - started < budgetMs);
+    } while (now() - started < budget);
   };
-  const sync = (skipLoad = false) => {
-    inFlight ??= step(skipLoad).finally(() => inFlight = null);
+  const sync = (skipLoad = false, budget = budgetMs) => {
+    inFlight ??= step(skipLoad, budget).finally(() => inFlight = null);
     return inFlight;
   };
   return async (request) => {
@@ -10327,6 +10329,7 @@ function indexerHandler(deps = {}) {
             last = { at: now(), head: last?.head ?? null, error: messageOf(e) };
           }
         }
+        if (last.head !== null && last.head - state.syncedTo > READ_STEP_LAG) await sync(true, READ_STEP_BUDGET_MS);
       } else {
         await sync(true);
       }
