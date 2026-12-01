@@ -1057,7 +1057,7 @@ var init_base = __esm({
 });
 
 // node_modules/viem/_esm/errors/abi.js
-var AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiItemAmbiguityError, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError;
+var AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiFunctionSignatureNotFoundError, AbiItemAmbiguityError, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError;
 var init_abi = __esm({
   "node_modules/viem/_esm/errors/abi.js"() {
     "use strict";
@@ -1147,6 +1147,18 @@ var init_abi = __esm({
         ].join("\n"), {
           docsPath: docsPath3,
           name: "AbiFunctionOutputsNotFoundError"
+        });
+      }
+    };
+    AbiFunctionSignatureNotFoundError = class extends BaseError2 {
+      constructor(signature, { docsPath: docsPath3 }) {
+        super([
+          `Encoded function signature "${signature}" not found on ABI.`,
+          "Make sure you are using the correct ABI and that the function exists on it.",
+          `You can look up the signature here: https://4byte.sourcify.dev/?q=${signature}.`
+        ].join("\n"), {
+          docsPath: docsPath3,
+          name: "AbiFunctionSignatureNotFoundError"
         });
       }
     };
@@ -3381,6 +3393,31 @@ var init_abis = __esm({
   }
 });
 
+// node_modules/viem/_esm/utils/abi/decodeFunctionData.js
+function decodeFunctionData(parameters) {
+  const { abi, data } = parameters;
+  const signature = slice(data, 0, 4);
+  const description = abi.find((x) => x.type === "function" && signature === toFunctionSelector(formatAbiItem2(x)));
+  if (!description)
+    throw new AbiFunctionSignatureNotFoundError(signature, {
+      docsPath: "/docs/contract/decodeFunctionData"
+    });
+  return {
+    functionName: description.name,
+    args: "inputs" in description && description.inputs && description.inputs.length > 0 ? decodeAbiParameters(description.inputs, slice(data, 4)) : void 0
+  };
+}
+var init_decodeFunctionData = __esm({
+  "node_modules/viem/_esm/utils/abi/decodeFunctionData.js"() {
+    "use strict";
+    init_abi();
+    init_slice();
+    init_toFunctionSelector();
+    init_decodeAbiParameters();
+    init_formatAbiItem2();
+  }
+});
+
 // api/region.js
 import { get, head, put } from "@vercel/blob";
 
@@ -3692,6 +3729,11 @@ function utf8(text) {
 function toHex(bytes) {
   return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
 }
+function keccak256Uint(message) {
+  let value2 = 0n;
+  for (const byte of keccak256(message)) value2 = value2 << 8n | BigInt(byte);
+  return value2;
+}
 
 // src/lib/address.ts
 var ADDRESS_HEX_CHARS = 40;
@@ -3752,6 +3794,9 @@ function assertChecksummedAddress(value2, label) {
   }
 }
 var ZERO_ADDRESS = `0x${"0".repeat(ADDRESS_HEX_CHARS)}`;
+function sameAddress(a, b) {
+  return assertChecksummedAddress(a, "first address") === assertChecksummedAddress(b, "second address");
+}
 
 // tools/quadra-mcp/tools.json
 var tools_default = {
@@ -4198,6 +4243,7 @@ function namehash(name) {
 // node_modules/viem/_esm/index.js
 init_abis();
 init_decodeAbiParameters();
+init_decodeFunctionData();
 init_decodeFunctionResult();
 init_encodeAbiParameters();
 init_encodeFunctionData();
@@ -4585,6 +4631,15 @@ async function launchesBy(creator) {
   const launches = ok2.flatMap((e) => e.launches).sort((a, b) => b.block - a.block);
   if (failed2 && launches.length === 0) throw failed2.reason;
   return { launches, complete: failed2 === void 0 && ok2.every((e) => e.complete) };
+}
+async function pendingFees(factory, token) {
+  const launches = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
+  const collect = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "collect", args: [token] });
+  const [record, fees] = await Promise.all([ethCall(factory, launches), ethCall(factory, collect)]);
+  const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: record });
+  const [amount0, amount1] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "collect", data: fees });
+  const tokenIs1 = key.currency1.toLowerCase() === token.toLowerCase();
+  return { quote: tokenIs1 ? key.currency0 : key.currency1, inQuote: tokenIs1 ? amount0 : amount1, inToken: tokenIs1 ? amount1 : amount0 };
 }
 async function launchpadOrigin(record) {
   const [launcher, made] = await Promise.all([launcherProfile(record.creator, null), launchesBy(record.creator)]);
@@ -5179,6 +5234,13 @@ var RELAY = {
   approvalProxy: "0xCcC88a9d1B4ED6b0EABA998850414b24f1c315bE",
   router: "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f"
 };
+var RELAY_V32 = {
+  approvalProxy: "0x5567954cD026CEbFE486062cb75848e0f1c12E58",
+  router: "0x0729E2a4716d9f7dD17858d5d504426D228697f7"
+};
+var RELAY_PAIRS = [RELAY, RELAY_V32];
+var NATIVE2 = "0x0000000000000000000000000000000000000000";
+var FEE_BPS = 10;
 
 // src/config/uniswap.ts
 var UNISWAP_V4 = {
@@ -5194,10 +5256,36 @@ var UNISWAP_V4 = {
 // src/lib/erc20.ts
 var ETH = { kind: "native", symbol: "ETH", decimals: 18 };
 var ETH_GAS_RESERVE = 5n * 10n ** 13n;
+async function readToken(address2) {
+  const call3 = (functionName) => ethCall(address2, encodeFunctionData({ abi: erc20Abi, functionName }));
+  let decimals;
+  try {
+    decimals = decodeFunctionResult({ abi: erc20Abi, functionName: "decimals", data: await call3("decimals") });
+  } catch {
+    throw new Error(`${address2} does not answer decimals() like a token on Base. Check the address.`);
+  }
+  let symbol;
+  try {
+    symbol = decodeFunctionResult({ abi: erc20Abi, functionName: "symbol", data: await call3("symbol") });
+  } catch {
+    symbol = `${address2.slice(0, 6)}\u2026`;
+  }
+  return { kind: "erc20", address: address2, symbol, decimals };
+}
 async function balanceOf(asset, owner) {
   if (asset.kind === "native") return quantity(await rpc("eth_getBalance", [owner, "latest"]), "the ETH balance");
   const data = await ethCall(asset.address, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [owner] }));
   return decodeFunctionResult({ abi: erc20Abi, functionName: "balanceOf", data });
+}
+async function allowance(token, owner, spender) {
+  const data = await ethCall(
+    token,
+    encodeFunctionData({ abi: erc20Abi, functionName: "allowance", args: [owner, spender] })
+  );
+  return decodeFunctionResult({ abi: erc20Abi, functionName: "allowance", data });
+}
+function transferData(to, amount) {
+  return encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] });
 }
 function approveData(spender, amount) {
   return encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
@@ -5213,7 +5301,7 @@ async function accountKind(address2) {
 }
 
 // src/lib/v4swap.ts
-var NATIVE2 = "0x0000000000000000000000000000000000000000";
+var NATIVE3 = "0x0000000000000000000000000000000000000000";
 var V4_SWAP = 16;
 var ACTIONS = { SWAP_EXACT_IN_SINGLE: 6, SETTLE_ALL: 12, TAKE_ALL: 15 };
 var MAX_UINT128 = (1n << 128n) - 1n;
@@ -5225,7 +5313,7 @@ async function poolKeyOf(token) {
   const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(record.factory, data) });
   const t = token.toLowerCase();
   const tokenIs0 = key.currency0.toLowerCase() === t;
-  const hook = key.fee === DYNAMIC_FEE_FLAG ? await factoryHook(record.factory) : NATIVE2;
+  const hook = key.fee === DYNAMIC_FEE_FLAG ? await factoryHook(record.factory) : NATIVE3;
   const feeOk = key.fee === LAUNCHPAD_EXPECTS.lpFee || key.fee === DYNAMIC_FEE_FLAG;
   if (!feeOk || key.tickSpacing !== LAUNCHPAD_SPACING || key.hooks.toLowerCase() !== hook.toLowerCase() || !tokenIs0 && key.currency1.toLowerCase() !== t) {
     throw new Error(
@@ -5322,7 +5410,7 @@ function buildSwap(p) {
   return {
     to: UNISWAP_V4.universalRouter,
     data: encodeFunctionData({ abi: ROUTER_ABI, functionName: "execute", args: [commands, [input], BigInt(deadline)] }),
-    value: currencyIn.toLowerCase() === NATIVE2 ? amountIn : 0n
+    value: currencyIn.toLowerCase() === NATIVE3 ? amountIn : 0n
   };
 }
 function permit2ApproveData(token, spender, amount, expiration) {
@@ -5333,7 +5421,7 @@ function permit2ApproveData(token, spender, amount, expiration) {
 var SIM_ACCOUNT = "0x5157000000000000000000000000000000005157";
 var PROBE_ACCOUNT = "0x5157000000000000000000000000000000000002";
 var SIM_ETH_IN = 10n ** 16n;
-var NATIVE3 = "0x0000000000000000000000000000000000000000";
+var NATIVE4 = "0x0000000000000000000000000000000000000000";
 var ETH_PSEUDO = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 var TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 function stepsOf(body) {
@@ -5352,7 +5440,7 @@ function poolRouter(pool, now = Date.now) {
   return async (sell, _buy, amount) => {
     const zeroForOne = sell.toLowerCase() === pool.key.currency0.toLowerCase();
     const deadline = Math.floor(now() / 1e3) + SIM_DEADLINE_S;
-    if (sell.toLowerCase() === NATIVE3) {
+    if (sell.toLowerCase() === NATIVE4) {
       const out = (await quoteV4(pool.key, zeroForOne, amount)).amountOut;
       return { steps: [buildSwap({ key: pool.key, zeroForOne, amountIn: amount, minOut: minOutFor(out, SIM_SLIPPAGE_BPS), deadline })], out };
     }
@@ -5431,14 +5519,14 @@ function arrived(calls, asset, to) {
   }
   return sum;
 }
-function transferData(to, amount) {
+function transferData2(to, amount) {
   return `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, "0")}${amount.toString(16).padStart(64, "0")}`;
 }
 var failed = (calls) => calls.find((c) => !c.ok) ?? null;
 async function roundTrip(token, route = relayQuote) {
   let buy;
   try {
-    buy = await route(NATIVE3, token, SIM_ETH_IN);
+    buy = await route(NATIVE4, token, SIM_ETH_IN);
   } catch (e) {
     return { kind: "no-route", side: "buy", why: e.message };
   }
@@ -5451,13 +5539,13 @@ async function roundTrip(token, route = relayQuote) {
   const half = received / 2n;
   let transfer = { kind: "not-run" };
   if (half > 0n) {
-    const moved = await simulate([...buy.steps, { to: token, data: transferData(PROBE_ACCOUNT, half), value: 0n }], pin);
+    const moved = await simulate([...buy.steps, { to: token, data: transferData2(PROBE_ACCOUNT, half), value: 0n }], pin);
     const last = moved[moved.length - 1];
     transfer = last.ok ? { kind: "ok", arrived: Number(arrived([last], token, PROBE_ACCOUNT)) / Number(half) } : { kind: "reverted", reason: last.reason };
   }
   let sell;
   try {
-    sell = await route(token, NATIVE3, received);
+    sell = await route(token, NATIVE4, received);
   } catch (e) {
     return { kind: "no-route", side: "sell", why: e.message };
   }
@@ -5467,7 +5555,7 @@ async function roundTrip(token, route = relayQuote) {
   if (sellFail) {
     let halfSold = null;
     try {
-      const part = await route(token, NATIVE3, received / 2n);
+      const part = await route(token, NATIVE4, received / 2n);
       halfSold = failed((await simulate([...buy.steps, ...part.steps], pin)).slice(buy.steps.length)) === null;
     } catch {
       halfSold = null;
@@ -5744,7 +5832,7 @@ function verdictRow(rows) {
   return row("Verdict", `No red flags found \u2014 ${s}`, { tone: "ok" });
 }
 var settled = (p) => p.catch(() => void 0);
-var ownPool = (pool) => pool && pool.quote.toLowerCase() === NATIVE2 ? [poolRouter(pool)] : [];
+var ownPool = (pool) => pool && pool.quote.toLowerCase() === NATIVE3 ? [poolRouter(pool)] : [];
 async function tokenVerdict(input, now) {
   const address2 = toChecksumAddress(assertChecksummedAddress(input, "Token"));
   let simFailure = null;
@@ -7232,6 +7320,33 @@ function stocksHandler(fetchImpl = fetch) {
 
 // src/adapters/http/markets.ts
 var SERVER_HEADER = "x-quadra";
+var DEXSCREENER = "https://api.dexscreener.com/tokens/v1";
+function parseSpots(body) {
+  const out = /* @__PURE__ */ new Map();
+  for (const p of listOf(body)) {
+    if (!isObj(p)) continue;
+    const base = objAt(p, "baseToken");
+    const token = strOf(base.address)?.toLowerCase();
+    const pool = strOf(p.pairAddress);
+    if (!token || !pool || !POOL_ID.test(pool)) continue;
+    const vol = numOf(objAt(p, "volume").h24);
+    const dexId = strOf(p.dexId);
+    const spot = {
+      price: numOf(p.priceUsd),
+      change: numOf(objAt(p, "priceChange").h24),
+      depth: numOf(objAt(p, "liquidity").usd),
+      ...vol !== null ? { volume24h: vol } : {},
+      ...dexId !== null ? { dexId } : {},
+      pool,
+      symbol: strOf(base.symbol),
+      name: strOf(base.name)
+    };
+    const held = out.get(token);
+    if (!held || (spot.depth ?? -1) > (held.depth ?? -1)) out.set(token, spot);
+  }
+  return out;
+}
+var POOL_ID = /^0x[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$/;
 function parseBaseStocks(body) {
   const out = /* @__PURE__ */ new Map();
   for (const t of listOf(isObj(body) ? body.tokens : null)) {
@@ -7341,11 +7456,11 @@ function metadataProblem(m) {
   return null;
 }
 function contractUri(m) {
-  const json = { name: m.name.trim(), symbol: m.symbol.trim() };
-  if (m.description.trim()) json.description = m.description.trim();
-  if (m.image.trim()) json.image = m.image.trim();
-  if (m.website.trim()) json.external_link = m.website.trim();
-  const utf82 = new TextEncoder().encode(JSON.stringify(json));
+  const json2 = { name: m.name.trim(), symbol: m.symbol.trim() };
+  if (m.description.trim()) json2.description = m.description.trim();
+  if (m.image.trim()) json2.image = m.image.trim();
+  if (m.website.trim()) json2.external_link = m.website.trim();
+  const utf82 = new TextEncoder().encode(JSON.stringify(json2));
   return `data:application/json;base64,${btoa(String.fromCharCode(...utf82))}`;
 }
 function newSalt() {
@@ -7463,6 +7578,9 @@ async function launchPairs(factory) {
   }
   const problem9 = unchecked > 0 ? `${unchecked} pair${unchecked === 1 ? "" : "s"} not checked \u2014 Base RPC did not answer.` : null;
   return { pairs, problem: problem9 };
+}
+function collectTx(factory, token) {
+  return { to: factory, data: encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "collect", args: [token] }) };
 }
 var GETTERS2 = LAUNCHPAD_ABI.filter(
   (item) => item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0
@@ -8305,6 +8423,780 @@ function apiHandler(options) {
       return paymentRequired(resource, skill.title, sale, `Settlement failed: ${settled3.errorMessage ?? settled3.errorReason ?? "no reason given"}. Nothing was delivered.`);
     }
     return answer(200, { skill: skill.id, report, text: reportText(report) }, { [PAYMENT_RESPONSE]: toBase64Utf8(JSON.stringify(settled3)) });
+  };
+}
+
+// src/adapters/http/relay.ts
+var tokenOf = (a) => a.kind === "native" ? NATIVE2 : a.address;
+function refuse(why) {
+  throw new Error(`This build will not sign Relay's quote: ${why} Nothing was sent.`);
+}
+function checkStep(step, req, pair) {
+  const d = step.data;
+  if (d.chainId !== BASE.id) refuse(`a step is for chain ${String(d.chainId)}.`);
+  if (typeof d.from !== "string" || !sameAddress(d.from, req.user)) refuse("a step is sent from a different wallet.");
+  const to = typeof d.to === "string" ? d.to : refuse("a step has no destination.");
+  const data = typeof d.data === "string" && /^0x([0-9a-fA-F]{2})*$/.test(d.data) ? d.data : refuse("a step's calldata is not hex.");
+  const value2 = rawAmount(d.value) ?? refuse("a step's value is not a whole number.");
+  if (step.id === "approve") {
+    if (req.sell.kind === "native" || !sameAddress(to, req.sell.address)) refuse("the approval is not on the token being sold.");
+    let spender;
+    let amount;
+    try {
+      const call3 = decodeFunctionData({ abi: erc20Abi, data });
+      if (call3.functionName !== "approve") throw new Error("not approve");
+      [spender, amount] = call3.args;
+    } catch {
+      return refuse("the approval step is not an ERC-20 approve.");
+    }
+    const p2 = RELAY_PAIRS.find((x) => sameAddress(spender, x.approvalProxy));
+    if (!p2) refuse(`the approval is for ${spender}, not Relay's verified approval proxy.`);
+    pair.current = p2;
+    if (amount !== req.amount) refuse(`the approval is for ${amount}, not exactly the ${req.amount} being sold.`);
+    if (value2 !== 0n) refuse("the approval step sends ETH.");
+    return { label: `Approve Relay to move exactly this much ${req.sell.symbol}`, tx: { to, data } };
+  }
+  const kind = req.sell.kind === "native" ? "router" : "approvalProxy";
+  const allowed = pair.current ? [pair.current] : RELAY_PAIRS;
+  const p = allowed.find((x) => sameAddress(to, x[kind]));
+  if (!p) refuse(`the swap goes to ${to}, not Relay's verified contract ${allowed.map((x) => x[kind]).join(" or ")}.`);
+  const expected = req.sell.kind === "native" ? req.amount : 0n;
+  if (value2 !== expected) refuse(`the swap sends ${value2} wei of ETH, not ${expected}.`);
+  return { label: `Swap ${req.sell.symbol} for ${req.buy.symbol}`, tx: { to, data, value: value2 } };
+}
+function checkSwap(body, req) {
+  const items = listOf(objAt({ body }, "body").steps).flatMap((s) => {
+    const step = isObj(s) ? s : refuse("a step is not an object.");
+    const id = strOf(step.id);
+    if (id !== "approve" && id !== "swap") refuse(`it has a step called "${String(id)}", which a same-chain swap does not need.`);
+    return listOf(step.items).map((i) => ({ id, data: objAt(i, "data") }));
+  });
+  if (!items.some((i) => i.id === "swap")) refuse("it has no swap step.");
+  const pair = { current: null };
+  const steps = items.map((i) => checkStep(i, req, pair));
+  const details = objAt(body, "details");
+  const into = objAt(details, "currencyIn");
+  const outOf = objAt(details, "currencyOut");
+  const bought = strOf(objAt(outOf, "currency").address);
+  if (bought === null || !sameAddress(bought, tokenOf(req.buy))) refuse(`it is for ${String(bought)}, not the token asked for.`);
+  if (rawAmount(into.amount) !== req.amount) refuse("it quotes a different amount in than was asked.");
+  const out = rawAmount(outOf.amount) ?? refuse("it has no amount out.");
+  const min = rawAmount(outOf.minimumAmount) ?? refuse("it has no minimum out.");
+  if (min > out) refuse("its minimum is larger than its estimate.");
+  return { steps, out, min, impact: strOf(objAt(details, "totalImpact").percent), feeOn: false };
+}
+async function quoteSwap(req, treasury = CONTRACTS.treasury) {
+  if (sameAddress(tokenOf(req.sell), tokenOf(req.buy))) throw new Error("Pick two different tokens.");
+  const body = await askQuote("Relay", `${RELAY.api}/quote`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      user: req.user,
+      recipient: req.recipient ?? req.user,
+      originChainId: BASE.id,
+      destinationChainId: BASE.id,
+      originCurrency: tokenOf(req.sell),
+      destinationCurrency: tokenOf(req.buy),
+      amount: req.amount.toString(),
+      tradeType: "EXACT_INPUT",
+      slippageTolerance: String(req.slippageBps),
+      ...treasury ? { appFees: [{ recipient: treasury, fee: String(FEE_BPS) }] } : {}
+    })
+  });
+  return { ...checkSwap(body, req), feeOn: treasury !== null };
+}
+
+// src/lib/basket.ts
+var PRESETS = [
+  {
+    id: "mag7",
+    name: "MAG7, equal weight",
+    picks: [
+      ["AAPL", 15],
+      ["AMZN", 15],
+      ["GOOGL", 14],
+      ["META", 14],
+      ["MSFT", 14],
+      ["NVDA", 14],
+      ["TSLA", 14]
+    ]
+  },
+  {
+    id: "mag7-btc",
+    name: "MAG7 + Bitcoin (70/30)",
+    picks: [
+      ["AAPL", 10],
+      ["AMZN", 10],
+      ["GOOGL", 10],
+      ["META", 10],
+      ["MSFT", 10],
+      ["NVDA", 10],
+      ["TSLA", 10],
+      ["cbBTC", 30]
+    ]
+  },
+  {
+    id: "ai",
+    name: "AI compute",
+    picks: [
+      ["NVDA", 40],
+      ["MSFT", 20],
+      ["GOOGL", 20],
+      ["META", 20]
+    ]
+  },
+  {
+    id: "ai-on-base",
+    name: "AI on Base",
+    picks: [
+      ["VVV", 25],
+      ["VIRTUAL", 25],
+      ["CLANKER", 25],
+      ["BNKR", 25]
+    ]
+  }
+];
+var MAX_LEGS = 10;
+
+// src/lib/abi.ts
+var WORD_MODULUS = 1n << 256n;
+
+// src/lib/eip712.ts
+var DOMAIN_TYPE = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)";
+var AUTHORIZATION_TYPE = "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)";
+function typeHash(type) {
+  return keccak256Uint(utf8(type));
+}
+var DOMAIN_TYPEHASH = typeHash(DOMAIN_TYPE);
+var AUTHORIZATION_TYPEHASH = typeHash(AUTHORIZATION_TYPE);
+var EIP191_PREFIX = Uint8Array.from([25, 1]);
+var USDC_DOMAIN = {
+  name: USDC.eip712.name,
+  version: USDC.eip712.version,
+  chainId: BASE.id,
+  verifyingContract: USDC.address
+};
+
+// src/lib/basketRouter.ts
+var ROUTER_ABI2 = parseAbi([
+  "struct Leg { address target; uint256 amountIn; address tokenOut; uint256 minOut; bytes data; }",
+  "function buy(Leg[] legs, uint256 deadline) returns (uint256)",
+  "function buyWithPermit(Leg[] legs, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256)"
+]);
+var NONCES_ABI = parseAbi(["function nonces(address owner) view returns (uint256)"]);
+var ROUTER_DEADLINE_SECONDS = 300;
+var USDC_ASSET = { kind: "erc20", address: USDC.address, symbol: USDC.symbol, decimals: USDC.decimals };
+async function routerLeg(router, buyer, buy, amount, slippageBps) {
+  if (buy.kind !== "erc20") throw new Error("A basket leg buys a token, not ETH.");
+  const quote2 = await quoteSwap({ user: router, recipient: buyer, sell: USDC_ASSET, buy, amount, slippageBps });
+  const swap = quote2.steps[quote2.steps.length - 1];
+  return { leg: { target: swap.tx.to, amountIn: amount, tokenOut: buy.address, minOut: quote2.min, data: swap.tx.data }, quote: quote2 };
+}
+var totalOf = (legs) => legs.reduce((s, l) => s + l.amountIn, 0n);
+function deadlineFrom(nowMs) {
+  return BigInt(Math.floor(nowMs / 1e3) + ROUTER_DEADLINE_SECONDS);
+}
+function buyData(legs, deadline) {
+  return encodeFunctionData({ abi: ROUTER_ABI2, functionName: "buy", args: [legs, deadline] });
+}
+
+// src/lib/chatLaunchParser.ts
+var ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
+var ETH_FALLBACK_PAIR = {
+  address: ETH_QUOTE_ADDRESS,
+  symbol: "ETH",
+  name: "Ether",
+  decimals: 18,
+  startTick: LAUNCHPAD_EXPECTS.startTick
+};
+var USDC_ASSET2 = { kind: "erc20", address: USDC.address, symbol: "USDC", decimals: USDC.decimals };
+var QUADRA_ASSET = CONTRACTS.token ? { kind: "erc20", address: CONTRACTS.token, symbol: "QUADRA", decimals: 18 } : null;
+var AMT = "(all|max|half|\\d+(?:\\.\\d+)?%?)";
+var TOK = "(\\$?[A-Za-z0-9_.-]+|0x[a-fA-F0-9]{40})";
+var cleanTok = (s) => s.trim().replace(/^\$/, "");
+function resolveAmountFromBalance(amountText, asset, balance) {
+  const clean2 = amountText.trim().toLowerCase();
+  const spendable = asset.kind === "native" ? balance > ETH_GAS_RESERVE ? balance - ETH_GAS_RESERVE : 0n : balance;
+  if (clean2 === "all" || clean2 === "max" || clean2 === "100%") return spendable;
+  if (clean2 === "half") return spendable / 2n;
+  if (clean2.endsWith("%")) {
+    const pct6 = Number(clean2.slice(0, -1));
+    if (!Number.isFinite(pct6) || pct6 <= 0 || pct6 > 100) throw new Error(`Invalid percentage "${amountText}".`);
+    return spendable * BigInt(Math.round(pct6 * 100)) / 10000n;
+  }
+  return parseAmount(clean2, asset.decimals);
+}
+function splitBasketAmounts(total, weights) {
+  if (weights.length === 0 || weights.reduce((a, b) => a + b, 0) !== 100 || weights.some((w) => !Number.isInteger(w) || w <= 0)) {
+    throw new Error("Basket weights must be positive integers summing to 100.");
+  }
+  if (total < BigInt(weights.length)) {
+    throw new Error(`Amount too small to split across ${weights.length} legs.`);
+  }
+  const parts = weights.map((w) => total * BigInt(w) / 100n);
+  let rem = total - parts.reduce((a, b) => a + b, 0n);
+  for (let i = 0; i < parts.length && rem > 0n; i++) {
+    if (parts[i] === 0n) {
+      parts[i] = 1n;
+      rem -= 1n;
+    }
+  }
+  let maxIdx = 0;
+  for (let i = 1; i < weights.length; i++) if (weights[i] > weights[maxIdx]) maxIdx = i;
+  parts[maxIdx] = parts[maxIdx] + rem;
+  return parts;
+}
+function formatPendingFeeText(fees, pairs) {
+  const qPair = fees ? fees.quote === ETH_QUOTE_ADDRESS ? ETH_FALLBACK_PAIR : pairs.find((p) => p.address.toLowerCase() === fees.quote.toLowerCase()) : null;
+  const qSym = qPair?.symbol ?? "ETH";
+  const qDec = qPair?.decimals ?? 18;
+  const quoteText = fees ? `${tokenAmount(fees.inQuote, qDec, 6)} ${qSym}` : `0 ${qSym}`;
+  const tokenText = fees ? `${tokenAmount(fees.inToken, 18, 2)} tokens` : "0 tokens";
+  return { quoteText, tokenText, combined: `${quoteText} + ${tokenText}` };
+}
+function matchPair(query, pairs) {
+  const clean2 = query.trim();
+  if (!clean2) return pairs[0] ?? ETH_FALLBACK_PAIR;
+  const lower = clean2.toLowerCase();
+  if (lower === "eth" || lower === "ether" || lower === ETH_QUOTE_ADDRESS) {
+    return pairs.find((p) => p.address === ETH_QUOTE_ADDRESS) ?? ETH_FALLBACK_PAIR;
+  }
+  return pairs.find((p) => p.symbol.toLowerCase() === lower || p.address.toLowerCase() === lower) ?? pairs.find((p) => p.symbol.toLowerCase() === `${lower}c`) ?? null;
+}
+async function resolveChatAsset(query, pairs) {
+  const clean2 = cleanTok(query);
+  const lower = clean2.toLowerCase();
+  if (!clean2) throw new Error("Enter a token symbol or address.");
+  if (lower === "eth" || lower === "ether") return ETH;
+  if (lower === "usdc") return USDC_ASSET2;
+  if (lower === "quadra" && QUADRA_ASSET) return QUADRA_ASSET;
+  if (lower === "cbbtc" || lower === "btc") return { kind: "erc20", address: CBBTC.address, symbol: CBBTC.symbol, decimals: CBBTC.decimals };
+  const pair = matchPair(clean2, pairs);
+  if (pair) return pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: pair.address, symbol: pair.symbol, decimals: pair.decimals };
+  const crypto2 = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
+  if (crypto2) return { kind: "erc20", address: crypto2.address, symbol: crypto2.symbol, decimals: crypto2.decimals };
+  if (/^0x[a-fA-F0-9]{40}$/.test(clean2)) return readToken(toChecksumAddress(clean2));
+  throw new Error(`Unknown token "${clean2}". Use ETH, USDC, QUADRA, a stock ticker (NVDAc), or a 0x address.`);
+}
+function extractSlippage(text, fallbackBps) {
+  const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
+  if (!m) return { text, slippageBps: fallbackBps };
+  const pct6 = Number(m[1]);
+  const slippageBps = Number.isFinite(pct6) && pct6 > 0 && pct6 <= 20 ? Math.round(pct6 * 100) : fallbackBps;
+  return { text: text.replace(m[0], " ").trim(), slippageBps };
+}
+function normalizeNaturalInput(raw) {
+  return raw.trim().replace(/^\//, "").replace(/^(?:hey\s+|hi\s+|ơi\s+)?(?:quadra(?:\.bot)?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|giúp\s+(?:mình|tôi)\s+)?/i, "").replace(/^(?:mua\s+rổ|mua\s+ro)(?=\s|$)/i, "buy basket").replace(/^mua(?=\s|$)/i, "buy").replace(/^(?:bán|ban)(?=\s|$)/i, "sell").replace(/^(?:đổi|doi)(?=\s|$)/i, "swap").replace(/^(?:gửi|gui|chuyển|chuyen)(?=\s|$)/i, "send").replace(/^(?:số\s*dư|so\s*du|ví|vi)(?=\s|$)/i, "balance").replace(/^(?:kiểm\s*tra|kiem\s*tra)(?=\s|$)/i, "check").replace(/^(?:giá|gia)(?=\s|$)/i, "price").replace(/^(?:phí|phi)(?=\s|$)/i, "fees").replace(/^(buy|swap|sell|launch|create|deploy|check|price)\s+(?:me|giúp|cho\s+(?:mình|tôi))\s+/i, "$1 ").replace(/(?:^|\s)(?:hết|het|tất\s*cả|tat\s*ca|toàn\s*bộ|toan\s*bo)(?=\s|$)/gi, " all").replace(/(?:^|\s)(?:sang|ra|cho|đến|den|về|ve)(?=\s|$)/gi, " to").replace(/(?:^|\s)(?:bằng|bang|với|voi)(?=\s|$)/gi, " with").trim();
+}
+function parseChatLaunchCommand(input, pairs) {
+  const raw = input.trim();
+  let work = raw;
+  const pull = (re) => {
+    const m = work.match(re);
+    if (m) work = work.replace(m[0], " ");
+    return m;
+  };
+  const website = pull(/https:\/\/[^\s]+/i)?.[0] ?? "";
+  const refM = pull(/\b(?:ref|referrer)\s+(0x[a-fA-F0-9]{40})\b/i);
+  let referrer = ETH_QUOTE_ADDRESS;
+  if (refM) try {
+    referrer = toChecksumAddress(refM[1]);
+  } catch {
+    referrer = ETH_QUOTE_ADDRESS;
+  }
+  const description = pull(/(?:\bdesc\s+)?"([^"]{1,280})"/i)?.[1]?.trim() ?? "";
+  const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
+  const fee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
+  let symbol = pull(/\$([A-Za-z0-9_.-]{1,11})\b/)?.[1]?.toUpperCase() ?? "";
+  let quoteQuery = pull(/\b(?:paired\s+with|pair(?:ed)?|with|on)\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i)?.[1] ?? "";
+  const buyM = pull(/\b(?:buy|first\s*buy|dev\s*buy|in)\s+(\d+(?:\.\d+)?)\b/i);
+  let firstBuyText = buyM?.[1] ?? "";
+  if (!firstBuyText) {
+    const numTrailing = work.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s*$)/);
+    if (numTrailing) {
+      firstBuyText = numTrailing[1];
+      work = work.slice(0, work.length - numTrailing[0].length);
+    }
+  }
+  const tokens = work.replace(/^\s*(?:\/)?(?:launch|create|deploy|new|mint)\b\s*/i, "").trim().split(/\s+/).filter(Boolean);
+  if (!quoteQuery && tokens.length >= 2 && matchPair(tokens.at(-1), pairs) !== null) quoteQuery = tokens.pop();
+  if (!symbol && tokens.length >= 2 && /^[A-Z0-9]{2,11}$/.test(tokens.at(-1))) symbol = tokens.pop();
+  const name = tokens.join(" ").trim();
+  if (!symbol && name) symbol = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
+  const pair = quoteQuery ? matchPair(quoteQuery, pairs) : pairs[0] ?? ETH_FALLBACK_PAIR;
+  const meta = { name, symbol, description, image: "", website };
+  const pairErr = quoteQuery && pair === null ? `Quote "${quoteQuery}" is not enabled on LaunchFactoryV3. Try ETH, NVDAc, TSLAc, AAPLc, or COINc.` : null;
+  return {
+    kind: "launch",
+    raw,
+    name,
+    symbol,
+    quoteQuery: quoteQuery || (pair?.symbol ?? "ETH"),
+    pair,
+    fee,
+    firstBuyText,
+    referrer,
+    website,
+    description,
+    problem: raw === "" ? "Type a command: launch, swap, buy, sell, send, balance, price, fees, collect, or check." : metadataProblem(meta) ?? pairErr
+  };
+}
+function parseBasket(raw, stripped) {
+  const { text: work, slippageBps } = extractSlippage(stripped.replace(/^(?:buy\s+)?(?:basket\b\s*)?/i, "").trim(), 150);
+  const m = work.match(new RegExp(`^\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i"));
+  if (!m) {
+    return { kind: "basket", raw, amountText: "", presetId: null, symbols: [], slippageBps, problem: "Usage: buy $20 NVDAc + TSLAc + AAPLc  |  buy $20 MAG7" };
+  }
+  const amountText = m[1].toLowerCase();
+  const rest = m[2].trim();
+  const norm = rest.toLowerCase().replace(/\s+/g, "-");
+  const preset = PRESETS.find((p) => p.id === norm || p.id === rest.toLowerCase());
+  if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
+  const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
+  const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
+  const problem9 = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
+  return { kind: "basket", raw, amountText, presetId: null, symbols, slippageBps, problem: problem9 };
+}
+function parseTrade(raw, stripped, verb) {
+  const { text: work, slippageBps } = extractSlippage(stripped, 100);
+  const ok2 = (amountText, sellToken, buyToken) => ({
+    kind: "swap",
+    raw,
+    verb,
+    amountText: amountText.toLowerCase(),
+    sellToken: cleanTok(sellToken),
+    buyToken: cleanTok(buyToken),
+    slippageBps,
+    problem: null
+  });
+  const fail = (problem9) => ({ kind: "swap", raw, verb, amountText: "", sellToken: "", buyToken: "", slippageBps, problem: problem9 });
+  if (verb === "buy") {
+    let m2 = work.match(new RegExp(`^buy\\s+\\$(\\d+(?:\\.\\d+)?)\\s+(?:of\\s+|worth\\s+of\\s+)?${TOK}$`, "i"));
+    if (m2) return ok2(m2[1], "USDC", m2[2]);
+    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+\\$(\\d+(?:\\.\\d+)?)$`, "i"));
+    if (m2) return ok2(m2[2], "USDC", m2[1]);
+    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+${AMT}\\s+${TOK}$`, "i"));
+    if (m2) return ok2(m2[2], m2[3], m2[1]);
+    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:of|for|to|into)\\s+${TOK}$`, "i"));
+    if (m2) return ok2(m2[1], m2[2], m2[3]);
+    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?${TOK}(?:\\s+with\\s+${TOK})?$`, "i"));
+    if (m2) return ok2(m2[1], m2[3] ?? "ETH", m2[2]);
+    return fail("Usage: buy $10 NVDAc  |  buy 0.01 QUADRA  |  buy QUADRA with 0.01 ETH");
+  }
+  if (verb === "sell") {
+    let m2 = work.match(new RegExp(`^sell\\s+my\\s+${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
+    if (m2) return ok2("all", m2[1], m2[2] ?? "ETH");
+    m2 = work.match(new RegExp(`^sell\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
+    if (m2) return ok2(m2[1], m2[2], m2[3] ?? "ETH");
+    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 QUADRA for USDC");
+  }
+  const m = work.match(new RegExp(`^(?:swap|trade)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to|for|into|->)?\\s*${TOK}$`, "i"));
+  return m ? ok2(m[1], m[2], m[3]) : fail("Usage: swap 0.01 ETH to QUADRA  |  swap all NVDAc to ETH");
+}
+function parseChatCommand(input, pairs) {
+  const raw = input.trim();
+  const stripped = normalizeNaturalInput(raw);
+  const first = stripped.split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (first === "fees" || /^(?:my\s+(?:coins?|launches|fees|tokens?)|pending\s+fees)\b/i.test(stripped)) {
+    return { kind: "fees", raw, problem: null };
+  }
+  if (first === "price" || first === "p" || first === "chart") {
+    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0] ?? "");
+    return { kind: "price", raw, token, problem: token ? null : "Usage: price QUADRA  |  price NVDAc" };
+  }
+  if (first === "balance" || first === "bal" || first === "wallet") {
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
+    return { kind: "balance", raw, token: tok ? cleanTok(tok) : null, problem: null };
+  }
+  if (first === "collect" || first === "claim") {
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0] ?? "";
+    const resolved = tok.toLowerCase() === "quadra" && CONTRACTS.token ? CONTRACTS.token : tok;
+    const valid = /^0x[a-fA-F0-9]{40}$/.test(resolved);
+    return { kind: "collect", raw, token: resolved, problem: !tok ? "Usage: collect 0x<tokenAddress>" : valid ? null : "Enter a valid 0x token address." };
+  }
+  if (first === "check" || first === "verdict" || first === "audit") {
+    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0] ?? "");
+    return { kind: "check", raw, token, problem: token ? null : "Usage: check QUADRA  |  check 0x..." };
+  }
+  if (first === "send" || first === "transfer") {
+    const m = stripped.match(new RegExp(`^(?:send|transfer)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to\\s+)?(\\S+)$`, "i"));
+    if (!m) return { kind: "send", raw, amountText: "", token: "", to: "", problem: "Usage: send <amount|all> <ETH|USDC|token> to <0x... or name.base.eth>" };
+    const [amt, tok, target] = [m[1].toLowerCase(), cleanTok(m[2]), cleanTok(m[3])];
+    const isWallet = /^0x[a-fA-F0-9]{40}$/.test(target) || target.includes(".");
+    const isToken = ["eth", "usdc", "quadra"].includes(target.toLowerCase()) || matchPair(target, pairs) !== null;
+    if (!isWallet && isToken) return { kind: "swap", raw, verb: "sell", amountText: amt, sellToken: tok, buyToken: target, slippageBps: 100, problem: null };
+    return { kind: "send", raw, amountText: amt, token: tok, to: target, problem: null };
+  }
+  const natBasket = first === "buy" ? stripped.match(new RegExp(`^buy\\s+\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i")) : null;
+  const natRest = natBasket?.[2]?.trim() ?? "";
+  const isBasket = first === "basket" || /^buy\s+basket\b/i.test(stripped) || natBasket !== null && (PRESETS.some((p) => p.id === natRest.toLowerCase().replace(/\s+/g, "-")) || /[+,]/.test(natRest) && !/\bwith\b/i.test(natRest));
+  if (isBasket) return parseBasket(raw, stripped);
+  if (first === "swap" || first === "trade" || first === "buy" || first === "sell") {
+    return parseTrade(raw, stripped, first === "trade" ? "swap" : first);
+  }
+  const isExplicitLaunch = /^(?:launch|create|deploy|new|mint)$/.test(first) || /(?:^|\s)\$[A-Za-z][A-Za-z0-9_.-]{0,10}(?=\s|$)/.test(stripped);
+  if (isExplicitLaunch || !stripped) return parseChatLaunchCommand(stripped, pairs);
+  return {
+    kind: "launch",
+    raw,
+    name: "",
+    symbol: "",
+    quoteQuery: "",
+    pair: null,
+    fee: LAUNCH_FEES[0],
+    firstBuyText: "",
+    referrer: ETH_QUOTE_ADDRESS,
+    website: "",
+    description: "",
+    problem: `Unknown command "${first}". Try: launch, swap, buy, sell, send, price, balance, fees, collect, check, or help.`
+  };
+}
+
+// src/lib/botEngine.ts
+var COMPLIANCE = "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
+var BOT_SCHEMA = {
+  name: "quadra.bot",
+  version: "1.0.0",
+  chain: { id: BASE.id, name: BASE.name },
+  custody: "non-custodial (returns unsigned EVM calldata; agent signs with its own wallet)",
+  endpoint: "/api/bot",
+  method: "POST",
+  requestSchema: {
+    type: "object",
+    required: ["command"],
+    properties: {
+      command: { type: "string", description: "One-line command in English or Vietnamese." },
+      account: { type: "string", description: "0x Base wallet address (required for balance, fees, launch, swap, basket, and %-based send)." },
+      referrer: { type: "string", description: "Optional approved partner 0x address for the 5% LaunchFactoryV3 partner fee split." }
+    }
+  },
+  commands: [
+    { example: "price QUADRA", requiresAccount: false, description: "Live Base price, 24h change, liquidity, and volume via DexScreener." },
+    { example: "check QUADRA", requiresAccount: false, description: "Live Token Verdict on Base 8453 (simulation, tax, holders, contract checks)." },
+    { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, QUADRA, plus optional token." },
+    { example: "my coins", requiresAccount: true, description: "Your Quadra launches and waiting LP fees (80% creator share)." },
+    { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a Quadra launch." },
+    { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
+    { example: "swap 0.01 ETH to QUADRA", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
+    { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
+  ],
+  docs: {
+    chatUi: "https://quadracomputer.xyz/?do=chat",
+    llmsTxt: "https://quadracomputer.xyz/llms.txt",
+    skillsApi: "https://quadracomputer.xyz/api/skills"
+  },
+  compliance: COMPLIANCE
+};
+var cachedPairs = null;
+var PAIRS_TTL_MS = 6e4;
+async function loadPairs() {
+  if (cachedPairs && Date.now() - cachedPairs.at < PAIRS_TTL_MS) return cachedPairs.list;
+  const pinned = launchFactory();
+  if ("waiting" in pinned) return [ETH_FALLBACK_PAIR];
+  try {
+    const res = await launchPairs(pinned.address);
+    const list2 = res.pairs.length > 0 ? res.pairs : [ETH_FALLBACK_PAIR];
+    cachedPairs = { at: Date.now(), list: list2 };
+    return list2;
+  } catch {
+    return cachedPairs?.list ?? [ETH_FALLBACK_PAIR];
+  }
+}
+function requireAccount(raw) {
+  const clean2 = raw?.trim() ?? "";
+  if (!/^0x[a-fA-F0-9]{40}$/.test(clean2)) {
+    throw new Error("Pass a valid 0x Base wallet address in `account` for this command.");
+  }
+  return toChecksumAddress(clean2);
+}
+var toHexWei = (v) => `0x${(v ?? 0n).toString(16)}`;
+async function executeBotCommand(req) {
+  const text = (req.command ?? "").trim();
+  if (!text) {
+    return { ok: false, kind: "error", chainId: 8453, summary: "Empty command.", error: "Pass a non-empty `command` string.", compliance: COMPLIANCE };
+  }
+  if (/^\/?(help|hi|hello)$/i.test(text)) {
+    return {
+      ok: true,
+      kind: "help",
+      chainId: 8453,
+      summary: "quadra.bot ready on Base 8453. Send one-line commands to launch, swap, buy stock baskets, send, check Token Verdict, or collect LP fees.",
+      data: { commands: BOT_SCHEMA.commands },
+      compliance: COMPLIANCE
+    };
+  }
+  try {
+    const pairs = await loadPairs();
+    const parsed = parseChatCommand(text, pairs);
+    if (parsed.problem) {
+      return { ok: false, kind: "error", chainId: 8453, summary: parsed.problem, error: parsed.problem, compliance: COMPLIANCE };
+    }
+    if (parsed.kind === "price") {
+      const asset = await resolveChatAsset(parsed.token, pairs);
+      const addr = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
+      const res = await fetch(`${DEXSCREENER}/base/${addr}`);
+      if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
+      const spot = parseSpots(await res.json()).get(addr.toLowerCase());
+      if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
+      const priceText = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
+      return {
+        ok: true,
+        kind: "price",
+        chainId: 8453,
+        summary: `${asset.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
+        data: { symbol: asset.symbol, address: addr, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "check") {
+      const asset = await resolveChatAsset(parsed.token, pairs);
+      if (asset.kind === "native") throw new Error("Token Verdict inspects ERC-20 contracts, not native ETH.");
+      const report = await verdictSkill.run([asset.address]);
+      return {
+        ok: true,
+        kind: "check",
+        chainId: 8453,
+        summary: `Token Verdict for ${asset.symbol} (${short(asset.address)}) on Base 8453.`,
+        data: { symbol: asset.symbol, address: asset.address, rows: report.rows, notes: report.notes ?? [] },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "balance") {
+      const account2 = requireAccount(req.account);
+      const assets = [ETH, USDC_ASSET2, ...QUADRA_ASSET ? [QUADRA_ASSET] : []];
+      if (parsed.token) {
+        const extra = await resolveChatAsset(parsed.token, pairs);
+        if (!assets.some((a) => a.symbol.toLowerCase() === extra.symbol.toLowerCase())) assets.push(extra);
+      }
+      const balances = await Promise.all(
+        assets.map(async (a) => {
+          const raw = await balanceOf(a, account2);
+          return { symbol: a.symbol, address: a.kind === "native" ? ETH_QUOTE_ADDRESS : a.address, decimals: a.decimals, raw: raw.toString(), formatted: tokenAmount(raw, a.decimals, 6) };
+        })
+      );
+      return {
+        ok: true,
+        kind: "balance",
+        chainId: 8453,
+        summary: `Live Base balances for ${short(account2)}: ${balances.map((b) => `${b.formatted} ${b.symbol}`).join(", ")}.`,
+        data: { account: account2, balances },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "fees") {
+      const account2 = requireAccount(req.account);
+      const { launches } = await launchesBy(account2);
+      const rows = await Promise.all(
+        launches.slice(0, 10).map(async (l) => {
+          const fee = await pendingFees(l.factory, l.token).catch(() => null);
+          const formatted = formatPendingFeeText(fee, pairs);
+          return { token: l.token, factory: l.factory, quoteWaiting: formatted.quoteText, tokenWaiting: formatted.tokenText, combined: formatted.combined };
+        })
+      );
+      return {
+        ok: true,
+        kind: "fees",
+        chainId: 8453,
+        summary: launches.length === 0 ? `No Quadra launches found for ${short(account2)}.` : `Found ${launches.length} Quadra launches for ${short(account2)} (80% creator LP fee share).`,
+        data: { account: account2, totalLaunches: launches.length, launches: rows },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "collect") {
+      const token = toChecksumAddress(parsed.token);
+      const info = await launchOf(token);
+      if (!info) throw new Error(`${short(token)} was not launched on Quadra's launchpad.`);
+      const feeDisplay = formatPendingFeeText(await pendingFees(info.factory, token).catch(() => null), pairs);
+      const tx2 = collectTx(info.factory, token);
+      return {
+        ok: true,
+        kind: "collect",
+        chainId: 8453,
+        summary: `Unsigned collect tx ready for ${short(token)} (${feeDisplay.combined} waiting).`,
+        data: { token, factory: info.factory, quoteWaiting: feeDisplay.quoteText, tokenWaiting: feeDisplay.tokenText },
+        transactions: [{ chainId: 8453, to: tx2.to, data: tx2.data, value: toHexWei(tx2.value), description: `Collect LP fees for ${short(token)}` }],
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "send") {
+      const [asset, target] = await Promise.all([resolveChatAsset(parsed.token, pairs), resolveTarget(parsed.to, "Recipient")]);
+      const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
+      const amount = needsBal ? resolveAmountFromBalance(parsed.amountText, asset, await balanceOf(asset, requireAccount(req.account))) : parseAmount(parsed.amountText, asset.decimals);
+      if (amount <= 0n) throw new Error(`Amount must be greater than 0 ${asset.symbol}.`);
+      const tx2 = asset.kind === "native" ? { chainId: 8453, to: target.address, value: toHexWei(amount), description: `Send ${tokenAmount(amount, asset.decimals, 6)} ETH to ${target.address}` } : { chainId: 8453, to: asset.address, data: transferData(target.address, amount), value: "0x0", description: `Send ${tokenAmount(amount, asset.decimals, 6)} ${asset.symbol} to ${target.address}` };
+      return {
+        ok: true,
+        kind: "send",
+        chainId: 8453,
+        summary: `Unsigned transfer of ${tokenAmount(amount, asset.decimals, 6)} ${asset.symbol} to ${target.via ? `${target.via} (${short(target.address)})` : short(target.address)}.`,
+        data: { asset: asset.symbol, amountRaw: amount.toString(), amountFormatted: tokenAmount(amount, asset.decimals, 6), to: target.address, resolvedVia: target.via ?? null },
+        transactions: [tx2],
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "swap") {
+      const account2 = requireAccount(req.account);
+      const [sell, buy] = await Promise.all([resolveChatAsset(parsed.sellToken, pairs), resolveChatAsset(parsed.buyToken, pairs)]);
+      if (sell.kind === "native" && buy.kind === "native" || sell.kind === "erc20" && buy.kind === "erc20" && sameAddress(sell.address, buy.address)) {
+        throw new Error("Pick two different tokens to swap.");
+      }
+      const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
+      const amountIn = needsBal ? resolveAmountFromBalance(parsed.amountText, sell, await balanceOf(sell, account2)) : parseAmount(parsed.amountText, sell.decimals);
+      if (amountIn <= 0n) throw new Error(`Amount must be greater than 0 ${sell.symbol}.`);
+      const quote2 = await quoteSwap({ user: account2, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
+      const txs2 = quote2.steps.map((s) => ({
+        chainId: 8453,
+        to: s.tx.to,
+        data: s.tx.data,
+        value: toHexWei(s.tx.value),
+        description: s.label
+      }));
+      return {
+        ok: true,
+        kind: "swap",
+        chainId: 8453,
+        summary: `Unsigned Relay swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote2.out, buy.decimals, 6)} ${buy.symbol}.`,
+        data: {
+          account: account2,
+          sell: sell.symbol,
+          buy: buy.symbol,
+          amountInRaw: amountIn.toString(),
+          estimatedOutRaw: quote2.out.toString(),
+          minOutRaw: quote2.min.toString(),
+          slippageBps: parsed.slippageBps,
+          impactPct: quote2.impact ?? "0"
+        },
+        transactions: txs2,
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "basket") {
+      const account2 = requireAccount(req.account);
+      const router = CONTRACTS.basketRouter;
+      if (!router) throw new Error("BasketRouter is not deployed in this build.");
+      const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
+      const totalUsdc = needsBal ? resolveAmountFromBalance(parsed.amountText, USDC_ASSET2, await balanceOf(USDC_ASSET2, account2)) : parseAmount(parsed.amountText, USDC_ASSET2.decimals);
+      if (totalUsdc <= 0n) throw new Error("USDC amount must be greater than 0.");
+      const preset = parsed.presetId ? PRESETS.find((p) => p.id === parsed.presetId) : null;
+      const picks = preset ? preset.picks : parsed.symbols.map((s, i) => [s, Math.floor(100 / parsed.symbols.length) + (i === 0 ? 100 % parsed.symbols.length : 0)]);
+      const resolved = await Promise.all(picks.map(async ([sym, weight]) => ({ asset: await resolveChatAsset(sym, pairs), weight })));
+      const addrs = new Set(resolved.map((r) => r.asset.kind === "native" ? "eth" : r.asset.address.toLowerCase()));
+      if (addrs.size !== resolved.length) throw new Error("Remove duplicate tokens from the basket.");
+      const parts = splitBasketAmounts(totalUsdc, resolved.map((r) => r.weight));
+      const quoted = await Promise.all(
+        resolved.map(async (r, i) => ({ ...r, amount: parts[i], ...await routerLeg(router, account2, r.asset, parts[i], parsed.slippageBps) }))
+      );
+      const total = totalOf(quoted.map((q) => q.leg));
+      const txs2 = [];
+      const current = await allowance(USDC.address, account2, router);
+      if (current < total) {
+        txs2.push({ chainId: 8453, to: USDC.address, data: approveData(router, total), value: "0x0", description: `Approve ${tokenAmount(total, USDC.decimals, 2)} USDC for BasketRouter` });
+      }
+      txs2.push({
+        chainId: 8453,
+        to: router,
+        data: buyData(quoted.map((q) => q.leg), deadlineFrom(Date.now())),
+        value: "0x0",
+        description: `Buy ${quoted.length}-asset basket in 1 tx (0% basket fee)`
+      });
+      return {
+        ok: true,
+        kind: "basket",
+        chainId: 8453,
+        summary: `Unsigned BasketRouter buy ready (${quoted.map((q) => q.asset.symbol).join(" + ")}, ${tokenAmount(total, USDC.decimals, 2)} USDC, 0% basket fee).`,
+        data: {
+          account: account2,
+          router,
+          totalUsdcRaw: total.toString(),
+          basketFeeBps: 0,
+          legs: quoted.map((q) => ({ symbol: q.asset.symbol, weightPct: q.weight, usdcIn: tokenAmount(q.amount, USDC.decimals, 2), estimatedOut: tokenAmount(q.quote.out, q.asset.decimals, 6) }))
+        },
+        transactions: txs2,
+        compliance: COMPLIANCE
+      };
+    }
+    const account = requireAccount(req.account);
+    const pinned = launchFactory();
+    if ("waiting" in pinned) throw new Error(pinned.waiting);
+    if (!parsed.pair) throw new Error(`Quote "${parsed.quoteQuery}" is not enabled on LaunchFactoryV3.`);
+    const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, parsed.pair.decimals) : 0n;
+    const [check, liveQuote] = await Promise.all([checkFactory(pinned.address, pinned.version), quoteOf(pinned.address, parsed.pair.address)]);
+    if (check.kind === "refused") throw new Error(check.why);
+    if (!liveQuote.enabled) throw new Error(`${parsed.pair.symbol} is no longer enabled on LaunchFactoryV3.`);
+    const salt = newSalt();
+    const predicted = await predictToken(pinned.address, account, salt);
+    const meta = { name: parsed.name, symbol: parsed.symbol, description: parsed.description, image: "", website: parsed.website };
+    const pair = { ...parsed.pair, startTick: liveQuote.startTick };
+    const referrer = req.referrer && /^0x[a-fA-F0-9]{40}$/.test(req.referrer) ? toChecksumAddress(req.referrer) : parsed.referrer;
+    const tx = launchTx2(pinned.address, meta, salt, pair, firstBuy, pinned.version === 3 ? parsed.fee : void 0, referrer);
+    const txs = [];
+    if (pair.address !== ETH_QUOTE_ADDRESS && firstBuy > 0n) {
+      const current = await allowance(pair.address, account, pinned.address);
+      if (current < firstBuy) {
+        txs.push({ chainId: 8453, to: pair.address, data: approveData(pinned.address, firstBuy), value: "0x0", description: `Approve ${pair.symbol} for first buy` });
+      }
+    }
+    txs.push({ chainId: 8453, to: tx.to, data: tx.data, value: toHexWei(tx.value), description: `Launch ${meta.name} ($${meta.symbol}) paired with ${pair.symbol}` });
+    return {
+      ok: true,
+      kind: "launch",
+      chainId: 8453,
+      summary: `Unsigned LaunchFactoryV3 tx ready for ${meta.name} ($${meta.symbol}) paired with ${pair.symbol}. Predicted B20: ${predicted}.`,
+      data: {
+        account,
+        factory: pinned.address,
+        predictedToken: predicted,
+        salt,
+        name: meta.name,
+        symbol: meta.symbol,
+        pair: pair.symbol,
+        pairAddress: pair.address,
+        fee: feePercent(parsed.fee),
+        firstBuyRaw: firstBuy.toString(),
+        referrer
+      },
+      transactions: txs,
+      compliance: COMPLIANCE
+    };
+  } catch (err) {
+    const msg = messageOf(err);
+    return { ok: false, kind: "error", chainId: 8453, summary: msg, error: msg, compliance: COMPLIANCE };
+  }
+}
+
+// src/server/bot.ts
+var CORS2 = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type"
+};
+function json(status, body) {
+  return new Response(JSON.stringify(body, null, 2), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...CORS2 }
+  });
+}
+function botHandler() {
+  return async (request) => {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS2 });
+    if (request.method === "GET") return json(200, BOT_SCHEMA);
+    if (request.method !== "POST") return json(405, { ok: false, error: "Use GET for schema or POST with { command, account?, referrer? }." });
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return json(400, { ok: false, error: "Request body must be valid JSON: { command: string, account?: string, referrer?: string }." });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json(400, { ok: false, error: "Request body must be a JSON object with a `command` string." });
+    }
+    const rec = body;
+    const command = typeof rec.command === "string" ? rec.command : "";
+    const account = typeof rec.account === "string" ? rec.account : void 0;
+    const referrer = typeof rec.referrer === "string" ? rec.referrer : void 0;
+    const result = await executeBotCommand({ command, account, referrer });
+    return json(result.ok ? 200 : 400, result);
   };
 }
 
@@ -9200,6 +10092,7 @@ function routes(env, fetchImpl = fetch, blob2 = null, indexer = {}) {
   const region = regionHandler();
   const explain = explainHandler({ apiKey: env.VENICE_API_KEY, model: env.VENICE_MODEL, fetchImpl });
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
+  const bot = botHandler();
   return {
     stocks: (request) => stocks(asSent(request)),
     charts: (request) => charts(asSent(request)),
@@ -9208,6 +10101,7 @@ function routes(env, fetchImpl = fetch, blob2 = null, indexer = {}) {
     region: (request) => region(request),
     explain: (request) => explain(request),
     skills: (request) => skills(asSent(request)),
+    bot: (request) => bot(request),
     launchpad: (request) => launchpad(asSent(request)),
     /** Vercel Cron's daily call: the index stepped forward with nobody asking. Vercel sends `CRON_SECRET` as a bearer. */
     cron: async (request) => {

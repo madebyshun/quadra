@@ -1,4 +1,5 @@
 import { apiHandler } from "@/server/api";
+import { botHandler } from "@/server/bot";
 import { cdpFacilitator, type CdpCredentials } from "@/server/cdp";
 import { chartsHandler } from "@/server/charts";
 import { stocksHandler } from "@/server/stocks";
@@ -88,6 +89,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
   const region = regionHandler();
   const explain = explainHandler({ apiKey: env.VENICE_API_KEY, model: env.VENICE_MODEL, fetchImpl });
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
+  const bot = botHandler();
   return {
     stocks: (request: Request) => stocks(asSent(request)),
     charts: (request: Request) => charts(asSent(request)),
@@ -96,6 +98,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     region: (request: Request) => region(request),
     explain: (request: Request) => explain(request),
     skills: (request: Request) => skills(asSent(request)),
+    bot: (request: Request) => bot(request),
     launchpad: (request: Request) => launchpad(asSent(request)),
     /** Vercel Cron's daily call: the index stepped forward with nobody asking. Vercel sends `CRON_SECRET` as a bearer. */
     cron: async (request: Request): Promise<Response> => {

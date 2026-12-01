@@ -1057,7 +1057,7 @@ var init_base = __esm({
 });
 
 // node_modules/viem/_esm/errors/abi.js
-var AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiItemAmbiguityError, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError;
+var AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiFunctionSignatureNotFoundError, AbiItemAmbiguityError, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError;
 var init_abi = __esm({
   "node_modules/viem/_esm/errors/abi.js"() {
     "use strict";
@@ -1147,6 +1147,18 @@ var init_abi = __esm({
         ].join("\n"), {
           docsPath: docsPath3,
           name: "AbiFunctionOutputsNotFoundError"
+        });
+      }
+    };
+    AbiFunctionSignatureNotFoundError = class extends BaseError2 {
+      constructor(signature, { docsPath: docsPath3 }) {
+        super([
+          `Encoded function signature "${signature}" not found on ABI.`,
+          "Make sure you are using the correct ABI and that the function exists on it.",
+          `You can look up the signature here: https://4byte.sourcify.dev/?q=${signature}.`
+        ].join("\n"), {
+          docsPath: docsPath3,
+          name: "AbiFunctionSignatureNotFoundError"
         });
       }
     };
@@ -1351,7 +1363,7 @@ var init_fromHex = __esm({
 });
 
 // node_modules/viem/_esm/utils/encoding/toHex.js
-function toHex2(value2, opts = {}) {
+function toHex(value2, opts = {}) {
   if (typeof value2 === "number" || typeof value2 === "bigint")
     return numberToHex(value2, opts);
   if (typeof value2 === "string") {
@@ -1800,12 +1812,12 @@ var init_sha3 = __esm({
 });
 
 // node_modules/viem/_esm/utils/hash/keccak256.js
-function keccak2562(value2, to_) {
+function keccak256(value2, to_) {
   const to = to_ || "hex";
   const bytes = keccak_256(isHex(value2, { strict: false }) ? toBytes(value2) : value2);
   if (to === "bytes")
     return bytes;
-  return toHex2(bytes);
+  return toHex(bytes);
 }
 var init_keccak256 = __esm({
   "node_modules/viem/_esm/utils/hash/keccak256.js"() {
@@ -1827,7 +1839,7 @@ var init_hashSignature = __esm({
     "use strict";
     init_toBytes();
     init_keccak256();
-    hash = (value2) => keccak2562(toBytes(value2));
+    hash = (value2) => keccak256(toBytes(value2));
   }
 });
 
@@ -1985,7 +1997,7 @@ function checksumAddress(address_, chainId) {
   if (checksumAddressCache.has(`${address_}.${chainId}`))
     return checksumAddressCache.get(`${address_}.${chainId}`);
   const hexAddress = chainId ? `${chainId}${address_.toLowerCase()}` : address_.substring(2).toLowerCase();
-  const hash2 = keccak2562(stringToBytes(hexAddress), "bytes");
+  const hash2 = keccak256(stringToBytes(hexAddress), "bytes");
   const address = (chainId ? hexAddress.substring(`${chainId}0x`.length) : hexAddress).split("");
   for (let i = 0; i < 40; i += 2) {
     if (hash2[i >> 1] >> 4 >= 8 && address[i]) {
@@ -3381,6 +3393,31 @@ var init_abis = __esm({
   }
 });
 
+// node_modules/viem/_esm/utils/abi/decodeFunctionData.js
+function decodeFunctionData(parameters) {
+  const { abi, data } = parameters;
+  const signature = slice(data, 0, 4);
+  const description = abi.find((x) => x.type === "function" && signature === toFunctionSelector(formatAbiItem2(x)));
+  if (!description)
+    throw new AbiFunctionSignatureNotFoundError(signature, {
+      docsPath: "/docs/contract/decodeFunctionData"
+    });
+  return {
+    functionName: description.name,
+    args: "inputs" in description && description.inputs && description.inputs.length > 0 ? decodeAbiParameters(description.inputs, slice(data, 4)) : void 0
+  };
+}
+var init_decodeFunctionData = __esm({
+  "node_modules/viem/_esm/utils/abi/decodeFunctionData.js"() {
+    "use strict";
+    init_abi();
+    init_slice();
+    init_toFunctionSelector();
+    init_decodeAbiParameters();
+    init_formatAbiItem2();
+  }
+});
+
 // src/brand.ts
 var BRAND = {
   name: "Quadra",
@@ -3408,6 +3445,53 @@ var BRAND = {
   toolPrefix: "quadra",
   x: "@quadracomputer"
 };
+
+// node_modules/viem/_esm/index.js
+init_exports();
+
+// node_modules/viem/_esm/utils/ens/namehash.js
+init_concat();
+init_toBytes();
+init_toHex();
+init_keccak256();
+
+// node_modules/viem/_esm/utils/ens/encodedLabelToLabelhash.js
+init_isHex();
+function encodedLabelToLabelhash(label) {
+  if (label.length !== 66)
+    return null;
+  if (label.indexOf("[") !== 0)
+    return null;
+  if (label.indexOf("]") !== 65)
+    return null;
+  const hash2 = `0x${label.slice(1, 65)}`;
+  if (!isHex(hash2))
+    return null;
+  return hash2;
+}
+
+// node_modules/viem/_esm/utils/ens/namehash.js
+function namehash(name) {
+  let result = new Uint8Array(32).fill(0);
+  if (!name)
+    return bytesToHex(result);
+  const labels = name.split(".");
+  for (let i = labels.length - 1; i >= 0; i -= 1) {
+    const hashFromEncodedLabel = encodedLabelToLabelhash(labels[i]);
+    const hashed = hashFromEncodedLabel ? toBytes(hashFromEncodedLabel) : keccak256(stringToBytes(labels[i]), "bytes");
+    result = keccak256(concat([result, hashed]), "bytes");
+  }
+  return bytesToHex(result);
+}
+
+// node_modules/viem/_esm/index.js
+init_abis();
+init_decodeFunctionData();
+init_decodeFunctionResult();
+init_encodeAbiParameters();
+init_encodeFunctionData();
+init_toHex();
+init_keccak256();
 
 // src/config/chain.ts
 function baseRpc(env) {
@@ -3529,6 +3613,76 @@ var CONTRACTS = {
   launchFactoryV1: "0xcDb2eC1c487fbcB6B4AF25cCD86aFf8120FaB8a5"
 };
 
+// src/config/launchpad.ts
+var LAUNCHPAD_ABI = parseAbi([
+  "function launch(string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn) payable returns (address token)",
+  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
+  "function predictToken(address caller, bytes32 salt) view returns (address)",
+  "function TOTAL_SUPPLY() view returns (uint256)",
+  "function LP_FEE() view returns (uint24)",
+  "function CREATOR_SHARE_BPS() view returns (uint16)",
+  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
+  "function protocolRecipient() view returns (address)",
+  "function launches(address token) view returns ((address creator, address creatorRecipient, (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key))",
+  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)"
+]);
+var LAUNCHPAD_EXPECTS = {
+  /** one billion, 18 decimals */
+  supply: 10n ** 27n,
+  /** 1%, in hundredths of a basis point */
+  lpFee: 1e4,
+  /** 80% of every fee to the launcher, 20% to the protocol */
+  creatorShareBps: 8e3,
+  /** the ETH pair's opening price: ≈ 2×10^8 tokens per ETH (stock pairs' are set by the quote admin) */
+  startTick: 191200
+};
+var LAUNCHPAD_SPACING = 200;
+var LAUNCHPAD_V3_ABI = parseAbi([
+  "function launch(string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn, uint24 fee, address referrer) payable returns (address token)",
+  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
+  "function predictToken(address caller, bytes32 salt) view returns (address)",
+  "function TOTAL_SUPPLY() view returns (uint256)",
+  "function FEE_LOW() view returns (uint24)",
+  "function FEE_HIGH() view returns (uint24)",
+  "function TICK_SPACING() view returns (int24)",
+  "function CREATOR_SHARE_BPS() view returns (uint16)",
+  "function REFERRER_SHARE_BPS() view returns (uint16)",
+  "function approvedReferrers(address referrer) view returns (bool)",
+  "function referrerOf(address token) view returns (address)",
+  "function hook() view returns (address)",
+  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
+  "function protocolRecipient() view returns (address)",
+  "function launches(address token) view returns ((address creator, address creatorRecipient, (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key))",
+  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)",
+  "event LaunchFee(address indexed token, uint24 fee)",
+  "event Referred(address indexed token, address indexed referrer)"
+]);
+var LAUNCH_HOOK_ABI = parseAbi([
+  "function factory() view returns (address)",
+  "function startFee() view returns (uint24)",
+  "function window() view returns (uint32)",
+  "function schedules(bytes32 id) view returns (uint24 fee, uint40 openedAt)",
+  "function currentFee(bytes32 id) view returns (uint24)"
+]);
+var LAUNCHPAD_V3_EXPECTS = {
+  supply: 10n ** 27n,
+  /** 1% and 3%, in hundredths of a basis point — the only two fees `launch` accepts */
+  feeLow: 1e4,
+  feeHigh: 3e4,
+  creatorShareBps: 8e3,
+  /** a recorded referrer's share, out of the protocol's 20%: 80 / 5 / 15 */
+  referrerShareBps: 500,
+  tickSpacing: 200,
+  /** the LP fee at the second a pool opens: 50% */
+  startFee: 5e5,
+  /** seconds for it to fall to the coin's chosen fee */
+  window: 15
+};
+var DYNAMIC_FEE_FLAG = 8388608;
+function feePercent(fee) {
+  return `${(fee / 1e4).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+}
+
 // src/lib/keccak.ts
 var DIGEST_BYTES = 32;
 var RATE = (1600 - 2 * DIGEST_BYTES * 8) / 8;
@@ -3601,7 +3755,7 @@ function permute(state) {
     state[0] = lane(state, 0) ^ RC[round];
   }
 }
-function keccak256(message) {
+function keccak2562(message) {
   const state = new Array(LANES).fill(0n);
   const padding = RATE - message.length % RATE;
   const padded = new Uint8Array(message.length + padding);
@@ -3625,8 +3779,13 @@ function keccak256(message) {
 function utf8(text) {
   return new TextEncoder().encode(text);
 }
-function toHex(bytes) {
+function toHex2(bytes) {
   return `0x${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+function keccak256Uint(message) {
+  let value2 = 0n;
+  for (const byte of keccak2562(message)) value2 = value2 << 8n | BigInt(byte);
+  return value2;
 }
 
 // src/lib/address.ts
@@ -3641,7 +3800,7 @@ function toChecksumAddress(value2) {
     throw new Error(notAnAddress(trimmed));
   }
   const lower = trimmed.slice(2).toLowerCase();
-  const digest = keccak256(utf8(lower));
+  const digest = keccak2562(utf8(lower));
   let out = "0x";
   for (let i = 0; i < ADDRESS_HEX_CHARS; i++) {
     const char = lower[i];
@@ -3688,6 +3847,1176 @@ function assertChecksummedAddress(value2, label) {
   }
 }
 var ZERO_ADDRESS = `0x${"0".repeat(ADDRESS_HEX_CHARS)}`;
+function sameAddress(a, b) {
+  return assertChecksummedAddress(a, "first address") === assertChecksummedAddress(b, "second address");
+}
+
+// src/skills/http.ts
+async function getJson(service, url, timeoutMs) {
+  let res;
+  const ctrl = timeoutMs !== void 0 ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  try {
+    res = await fetch(url, { headers: { accept: "application/json" }, ...ctrl ? { signal: ctrl.signal } : {} });
+  } catch {
+    throw new Error(ctrl?.signal.aborted ? `${service} timed out on this query.` : `${service} could not be reached. Nothing was read from it.`);
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+  if (res.status === 404) return null;
+  if (res.status === 504 || res.status === 524) {
+    throw new Error(`${service} timed out on this query \u2014 it may be too large for it (a very widely held token, say).`);
+  }
+  if (!res.ok) throw new Error(`${service} answered ${res.status}. Nothing was read from it.`);
+  try {
+    return await res.json();
+  } catch {
+    throw new Error(`${service} answered with something that is not JSON.`);
+  }
+}
+var RPC_ENDPOINTS = [BASE.rpc, BASE.rpcFallback];
+async function rpc(method, params = []) {
+  return rpcOn(BASE.name, RPC_ENDPOINTS, method, params);
+}
+var ENDPOINT_LIMITS = /* @__PURE__ */ new Set([400, 403, 413, 429]);
+var RPC_LIMIT_MSG = /limit|range|too large|too many|invalid params|archive|pruned|exceed|rate|distance|timeout/i;
+async function rpcOn(chain, endpoints, method, params) {
+  let last = `The ${chain} RPC could not be reached for ${method}.`;
+  for (let i = 0; i < endpoints.length; i++) {
+    const endpoint = endpoints[i];
+    let res;
+    try {
+      res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
+      });
+    } catch {
+      continue;
+    }
+    if (res.ok) {
+      try {
+        return readRpc(chain, method, await res.json());
+      } catch (e) {
+        if (e instanceof RpcRefusal && i < endpoints.length - 1 && RPC_LIMIT_MSG.test(e.said)) {
+          last = e.message;
+          continue;
+        }
+        throw e;
+      }
+    }
+    last = `The ${chain} RPC answered ${res.status} to ${method}.`;
+    if (!ENDPOINT_LIMITS.has(res.status) && res.status < 500) break;
+  }
+  throw new Error(last);
+}
+var RpcRefusal = class extends Error {
+  constructor(message, said) {
+    super(message);
+    this.said = said;
+  }
+};
+function readRpc(chain, method, body) {
+  if (body.error) {
+    const said = typeof body.error.message === "string" ? body.error.message : "no reason given";
+    throw new RpcRefusal(`The ${chain} RPC refused ${method}: ${said}.`, said);
+  }
+  return body.result;
+}
+function quantity(value2, what) {
+  if (typeof value2 !== "string" || !/^0x[0-9a-fA-F]+$/.test(value2)) {
+    throw new Error(`The Base RPC sent ${what} as ${JSON.stringify(value2)}, which is not a hex number.`);
+  }
+  return BigInt(value2);
+}
+function hexData(value2, what) {
+  if (typeof value2 !== "string" || !/^0x[0-9a-fA-F]*$/.test(value2)) {
+    throw new Error(`The Base RPC sent ${what} that is not hex data.`);
+  }
+  return value2;
+}
+async function ethCall(to, data) {
+  return hexData(await rpc("eth_call", [{ to, data }, "latest"]), "a call result");
+}
+
+// src/skills/json.ts
+var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var objAt = (v, key) => {
+  const inner = isObj(v) ? v[key] : void 0;
+  return isObj(inner) ? inner : {};
+};
+var strOf = (v) => typeof v === "string" && v !== "" ? v : null;
+var bigOf = (v) => typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : null;
+var numOf = (v) => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+var listOf = (v) => Array.isArray(v) ? v : [];
+
+// src/server/charts.ts
+var STALE_MS = 6 * 60 * 6e4;
+
+// src/server/stocks.ts
+var STOCKS_PATH = "/api/stocks";
+var COINBASE_STOCKS = "https://api.coinbase.com/v1/tokenized-stocks";
+
+// src/adapters/http/markets.ts
+var SERVER_HEADER = "x-quadra";
+var DEXSCREENER = "https://api.dexscreener.com/tokens/v1";
+function parseSpots(body) {
+  const out = /* @__PURE__ */ new Map();
+  for (const p of listOf(body)) {
+    if (!isObj(p)) continue;
+    const base = objAt(p, "baseToken");
+    const token = strOf(base.address)?.toLowerCase();
+    const pool = strOf(p.pairAddress);
+    if (!token || !pool || !POOL_ID.test(pool)) continue;
+    const vol = numOf(objAt(p, "volume").h24);
+    const dexId = strOf(p.dexId);
+    const spot = {
+      price: numOf(p.priceUsd),
+      change: numOf(objAt(p, "priceChange").h24),
+      depth: numOf(objAt(p, "liquidity").usd),
+      ...vol !== null ? { volume24h: vol } : {},
+      ...dexId !== null ? { dexId } : {},
+      pool,
+      symbol: strOf(base.symbol),
+      name: strOf(base.name)
+    };
+    const held = out.get(token);
+    if (!held || (spot.depth ?? -1) > (held.depth ?? -1)) out.set(token, spot);
+  }
+  return out;
+}
+var POOL_ID = /^0x[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$/;
+function parseBaseStocks(body) {
+  const out = /* @__PURE__ */ new Map();
+  for (const t of listOf(isObj(body) ? body.tokens : null)) {
+    if (!isObj(t)) continue;
+    const symbol = strOf(t.symbol);
+    const address = strOf(t.contract_address);
+    const decimals = numOf(t.decimals);
+    const multiplier = numOf(t.multiplier);
+    if (!symbol || !address || !/^0x[0-9a-fA-F]{40}$/.test(address) || decimals === null || !Number.isInteger(decimals) || multiplier === null) continue;
+    const ticker = symbol.replace(/c$/, "");
+    const checksummed = toChecksumAddress(address.toLowerCase());
+    const navAt = new Date(strOf(t.nav_price_updated_at) ?? NaN);
+    out.set(ticker, {
+      ticker,
+      symbol,
+      name: strOf(t.name) ?? ticker,
+      address: checksummed,
+      decimals,
+      multiplier,
+      paused: listOf(t.paused_features).filter((n) => typeof n === "number"),
+      nav: numOf(t.nav_price),
+      navAt: Number.isNaN(navAt.getTime()) ? null : navAt,
+      icon: strOf(t.icon_url)
+    });
+  }
+  return out;
+}
+var catalog = null;
+var stocksUrl = () => typeof document === "undefined" ? COINBASE_STOCKS : `${STOCKS_PATH}/base`;
+var STOCK_PAGES = 10;
+function nextPageOf(body) {
+  if (!isObj(body)) return null;
+  const t = strOf(body.next_page_token);
+  return t && listOf(body.tokens).length > 0 ? t : null;
+}
+async function stockPage(token) {
+  let res;
+  try {
+    res = await fetch(token === null ? stocksUrl() : `${stocksUrl()}?page_token=${encodeURIComponent(token)}`, { headers: { [SERVER_HEADER]: "1" } });
+  } catch {
+    throw new Error("This app's server could not be reached for the list of stocks on Base.");
+  }
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    throw new Error("The list of stocks on Base needs this app's server, which is not running here.");
+  }
+  if (!res.ok) throw new Error(`Coinbase's list of stocks on Base is unavailable right now (${strOf(isObj(body) ? body.detail : null) ?? `HTTP ${res.status}`}).`);
+  return body;
+}
+function baseStocks() {
+  if (!catalog) {
+    catalog = (async () => {
+      const all = /* @__PURE__ */ new Map();
+      let token = null;
+      for (let i = 0; i < STOCK_PAGES; i++) {
+        const body = await stockPage(token);
+        for (const [k, v] of parseBaseStocks(body)) all.set(k, v);
+        token = nextPageOf(body);
+        if (token === null) break;
+      }
+      return all;
+    })();
+    catalog.catch(() => catalog = null);
+  }
+  return catalog;
+}
+
+// src/config/markets.ts
+var CBBTC = { address: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf", symbol: "cbBTC", decimals: 8 };
+var DEFAULT_WATCH = [
+  { kind: "token", address: WETH.address, label: "ETH" },
+  { kind: "token", address: CBBTC.address, label: "cbBTC" },
+  { kind: "basestock", symbol: "NVDA" },
+  { kind: "basestock", symbol: "AAPL" },
+  { kind: "stock", symbol: "TSLA" },
+  { kind: "stock", symbol: "SPY" }
+];
+var TRADE_CRYPTO = [
+  { address: USDC.address, symbol: "USDC", name: "USD Coin", decimals: USDC.decimals },
+  { address: CBBTC.address, symbol: CBBTC.symbol, name: "Coinbase Wrapped BTC", decimals: CBBTC.decimals },
+  { address: "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22", symbol: "cbETH", name: "Coinbase Wrapped Staked ETH", decimals: 18 },
+  { address: "0x940181a94A35A4569E4529A3CDfB74e38FD98631", symbol: "AERO", name: "Aerodrome Finance", decimals: 18 },
+  { address: "0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b", symbol: "VIRTUAL", name: "Virtuals Protocol", decimals: 18 },
+  { address: "0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf", symbol: "VVV", name: "Venice Token", decimals: 18 },
+  { address: "0x1bc0c42215582d5A085795f4baDbaC3ff36d1Bcb", symbol: "CLANKER", name: "tokenbot", decimals: 18 },
+  { address: "0x22aF33FE49fD1Fa80c7149773dDe5890D3c76F3b", symbol: "BNKR", name: "BankrCoin", decimals: 18 },
+  { address: "0xBAa5CC21fd487B8Fcc2F632f3F4E8D37262a0842", symbol: "MORPHO", name: "Morpho", decimals: 18 },
+  { address: "0xAC1Bd2486aAf3B5C0fc3Fd868558b082a531B2B4", symbol: "TOSHI", name: "Toshi", decimals: 18 },
+  { address: "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42", symbol: "EURC", name: "EURC", decimals: 6 },
+  { address: "0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed", symbol: "DEGEN", name: "Degen", decimals: 18 },
+  { address: "0x1111111111166b7FE7bd91427724B487980aFc69", symbol: "ZORA", name: "Zora", decimals: 18 },
+  { address: "0x532f27101965dd16442E59d40670FaF5eBB142E4", symbol: "BRETT", name: "Brett", decimals: 18 }
+];
+
+// src/lib/errors.ts
+function messageOf(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+// src/adapters/http/launchpad.ts
+var LIMITS = { name: 50, symbol: /^\S{1,11}$/, description: 280 };
+var HTTPS = /^https:\/\/[^\s/]+\.[^\s]+$/;
+function metadataProblem(m) {
+  if (m.name.trim() === "") return "Enter a name";
+  if (m.name.trim().length > LIMITS.name) return `Name is over ${LIMITS.name} characters`;
+  if (!LIMITS.symbol.test(m.symbol.trim())) return "Enter a symbol (1\u201311 characters, no spaces)";
+  if (m.description.trim().length > LIMITS.description) return `Description is over ${LIMITS.description} characters`;
+  if (m.image.trim() !== "" && !HTTPS.test(m.image.trim())) return "Image must be an https:// link";
+  if (m.website.trim() !== "" && !HTTPS.test(m.website.trim())) return "Website must be an https:// link";
+  return null;
+}
+function contractUri(m) {
+  const json = { name: m.name.trim(), symbol: m.symbol.trim() };
+  if (m.description.trim()) json.description = m.description.trim();
+  if (m.image.trim()) json.image = m.image.trim();
+  if (m.website.trim()) json.external_link = m.website.trim();
+  const utf82 = new TextEncoder().encode(JSON.stringify(json));
+  return `data:application/json;base64,${btoa(String.fromCharCode(...utf82))}`;
+}
+function newSalt() {
+  return toHex(crypto.getRandomValues(new Uint8Array(32)));
+}
+function launchFactory() {
+  const v3 = CONTRACTS.launchFactoryV3;
+  if (v3) return { address: toChecksumAddress(v3), version: 3 };
+  const address = CONTRACTS.launchFactory;
+  return address ? { address: toChecksumAddress(address), version: 2 } : {
+    waiting: "The launchpad's version 2 \u2014 ETH and stock pairs \u2014 is not deployed yet; it waits on the owner's deploy (contracts/README.md). Coins launched on version 1 are still listed below and their fees can be collected."
+  };
+}
+var LAUNCH_FEES = [LAUNCHPAD_V3_EXPECTS.feeLow, LAUNCHPAD_V3_EXPECTS.feeHigh];
+var ETH_QUOTE = "0x0000000000000000000000000000000000000000";
+function launchTx(factory, m, salt, pair, firstBuy, fee, referrer = ETH_QUOTE) {
+  const args = [m.name.trim(), m.symbol.trim(), contractUri(m), salt, pair.address, firstBuy];
+  return {
+    to: factory,
+    value: pair.address === ETH_QUOTE ? firstBuy : 0n,
+    data: fee === void 0 ? encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launch", args: [...args] }) : encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "launch", args: [...args, fee, referrer] })
+  };
+}
+async function quoteOf(factory, quote2) {
+  const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "quotes", args: [quote2] });
+  const [enabled, startTick] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "quotes", data: await ethCall(factory, data) });
+  return { enabled, startTick };
+}
+var ECOSYSTEM_QUOTES = CONTRACTS.token ? [{ address: toChecksumAddress(CONTRACTS.token), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }] : [];
+var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+var MULTICALL3_ABI = [
+  {
+    type: "function",
+    name: "aggregate3",
+    stateMutability: "payable",
+    inputs: [
+      {
+        name: "calls",
+        type: "tuple[]",
+        components: [
+          { name: "target", type: "address" },
+          { name: "allowFailure", type: "bool" },
+          { name: "callData", type: "bytes" }
+        ]
+      }
+    ],
+    outputs: [
+      {
+        name: "returnData",
+        type: "tuple[]",
+        components: [
+          { name: "success", type: "bool" },
+          { name: "returnData", type: "bytes" }
+        ]
+      }
+    ]
+  }
+];
+async function quotesBatch(factory, addresses) {
+  if (addresses.length === 0) return [];
+  if (addresses.length > 20) {
+    try {
+      const calls = addresses.map((addr) => ({
+        target: factory,
+        allowFailure: true,
+        callData: encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "quotes", args: [addr] })
+      }));
+      const data = encodeFunctionData({ abi: MULTICALL3_ABI, functionName: "aggregate3", args: [calls] });
+      const raw = await ethCall(MULTICALL3, data);
+      const results = decodeFunctionResult({ abi: MULTICALL3_ABI, functionName: "aggregate3", data: raw });
+      if (results.length === addresses.length) {
+        return results.map((r) => {
+          if (!r.success || r.returnData === "0x") return { enabled: false, startTick: 0, checked: false };
+          const [enabled, startTick] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "quotes", data: r.returnData });
+          return { enabled, startTick, checked: true };
+        });
+      }
+    } catch {
+    }
+  }
+  return Promise.all(
+    addresses.map(
+      (addr) => quoteOf(factory, addr).then((q) => ({ ...q, checked: true })).catch(() => ({ enabled: false, startTick: 0, checked: false }))
+    )
+  );
+}
+async function launchPairs(factory) {
+  const eth = await quoteOf(factory, ETH_QUOTE);
+  const pairs = eth.enabled ? [{ address: ETH_QUOTE, symbol: "ETH", name: "Ether", decimals: 18, startTick: eth.startTick }] : [];
+  let stocks;
+  try {
+    stocks = [...(await baseStocks()).values()];
+  } catch (e) {
+    return { pairs, problem: messageOf(e) };
+  }
+  const live = stocks.filter((st) => !st.paused.includes(0));
+  const tokenQuotes = [...ECOSYSTEM_QUOTES, ...TRADE_CRYPTO];
+  const [cryptoQuotes, stockQuotes] = await Promise.all([
+    Promise.all(
+      tokenQuotes.map(async (c) => ({
+        c,
+        q: await quoteOf(factory, c.address).then((q) => ({ ...q, checked: true })).catch(() => ({ enabled: false, startTick: 0, checked: false }))
+      }))
+    ),
+    quotesBatch(factory, live.map((st) => st.address)).then((qs) => live.map((st, i) => ({ st, q: qs[i] })))
+  ]);
+  let unchecked = 0;
+  for (const { c, q } of cryptoQuotes) {
+    if (!q.checked) unchecked++;
+    else if (q.enabled) pairs.push({ address: c.address, symbol: c.symbol, name: c.name, decimals: c.decimals, startTick: q.startTick });
+  }
+  for (const { st, q } of stockQuotes) {
+    if (!q.checked) unchecked++;
+    else if (q.enabled) pairs.push({ address: st.address, symbol: st.symbol, name: st.name, decimals: st.decimals, startTick: q.startTick });
+  }
+  const problem = unchecked > 0 ? `${unchecked} pair${unchecked === 1 ? "" : "s"} not checked \u2014 Base RPC did not answer.` : null;
+  return { pairs, problem };
+}
+function collectTx(factory, token) {
+  return { to: factory, data: encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "collect", args: [token] }) };
+}
+var GETTERS = LAUNCHPAD_ABI.filter(
+  (item) => item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0
+);
+async function read(factory, functionName) {
+  const data = encodeFunctionData({ abi: GETTERS, functionName });
+  return decodeFunctionResult({ abi: GETTERS, functionName, data: await ethCall(factory, data) });
+}
+var refusal = (factory, why) => ({ kind: "refused", why: `This build will not sign for the launchpad at ${factory}: ${why}. Nothing was sent.` });
+async function checkFactory(factory, version3 = 2) {
+  if (version3 === 3) return checkFactoryV3(factory);
+  const [supply, fee, share2, eth, protocol] = await Promise.all([
+    read(factory, "TOTAL_SUPPLY"),
+    read(factory, "LP_FEE"),
+    read(factory, "CREATOR_SHARE_BPS"),
+    quoteOf(factory, ETH_QUOTE),
+    read(factory, "protocolRecipient")
+  ]);
+  const tick = eth.startTick;
+  const why = supply !== LAUNCHPAD_EXPECTS.supply ? `its supply is ${supply}, not ${LAUNCHPAD_EXPECTS.supply}` : fee !== LAUNCHPAD_EXPECTS.lpFee ? `its pool fee is ${fee}, not ${LAUNCHPAD_EXPECTS.lpFee}` : share2 !== LAUNCHPAD_EXPECTS.creatorShareBps ? `its launcher share is ${share2} bps, not ${LAUNCHPAD_EXPECTS.creatorShareBps}` : tick !== LAUNCHPAD_EXPECTS.startTick ? `its ETH opening tick is ${tick}, not ${LAUNCHPAD_EXPECTS.startTick}` : String(protocol).toLowerCase() !== CONTRACTS.treasury?.toLowerCase() ? `its protocol share goes to ${protocol}, not to this app's fee address` : null;
+  return why === null ? { kind: "ok" } : refusal(factory, why);
+}
+var V3_GETTERS = LAUNCHPAD_V3_ABI.filter(
+  (item) => item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0
+);
+var HOOK_GETTERS = LAUNCH_HOOK_ABI.filter(
+  (item) => item.type === "function" && item.inputs.length === 0
+);
+async function readV3(factory, functionName) {
+  const data = encodeFunctionData({ abi: V3_GETTERS, functionName });
+  return decodeFunctionResult({ abi: V3_GETTERS, functionName, data: await ethCall(factory, data) });
+}
+async function readHook(hook, functionName) {
+  const data = encodeFunctionData({ abi: HOOK_GETTERS, functionName });
+  return decodeFunctionResult({ abi: HOOK_GETTERS, functionName, data: await ethCall(hook, data) });
+}
+function protocolOk(protocol) {
+  const ok = [CONTRACTS.treasury, CONTRACTS.feeRouter].filter((a) => a !== null).map((a) => a.toLowerCase());
+  return ok.includes(protocol.toLowerCase());
+}
+async function checkFactoryV3(factory) {
+  const [supply, low, high, share2, referrerShare, spacing, protocol, hookAt] = await Promise.all([
+    readV3(factory, "TOTAL_SUPPLY"),
+    readV3(factory, "FEE_LOW"),
+    readV3(factory, "FEE_HIGH"),
+    readV3(factory, "CREATOR_SHARE_BPS"),
+    readV3(factory, "REFERRER_SHARE_BPS"),
+    readV3(factory, "TICK_SPACING"),
+    readV3(factory, "protocolRecipient"),
+    readV3(factory, "hook")
+  ]);
+  const hook = toChecksumAddress(String(hookAt));
+  const [owner, startFee, window] = await Promise.all([readHook(hook, "factory"), readHook(hook, "startFee"), readHook(hook, "window")]);
+  const E = LAUNCHPAD_V3_EXPECTS;
+  const why = supply !== E.supply ? `its supply is ${supply}, not ${E.supply}` : low !== E.feeLow || high !== E.feeHigh ? `its fees are ${low} and ${high}, not ${E.feeLow} and ${E.feeHigh}` : share2 !== E.creatorShareBps ? `its launcher share is ${share2} bps, not ${E.creatorShareBps}` : referrerShare !== E.referrerShareBps ? `its referrer share is ${referrerShare} bps, not ${E.referrerShareBps}` : spacing !== E.tickSpacing ? `its tick spacing is ${spacing}, not ${E.tickSpacing}` : !protocolOk(String(protocol)) ? `its protocol share goes to ${protocol}, not to this app's fee address` : String(owner).toLowerCase() !== factory.toLowerCase() ? `its hook ${hook} belongs to ${owner}, not to this launchpad` : startFee !== E.startFee || window !== E.window ? `its hook opens at a fee of ${startFee} over ${window} s, not ${E.startFee} over ${E.window} s` : null;
+  return why === null ? { kind: "ok", opening: { hook, startFee: Number(startFee), window: Number(window) } } : refusal(factory, why);
+}
+async function predictToken(factory, creator, salt) {
+  const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "predictToken", args: [creator, salt] });
+  return toChecksumAddress(decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "predictToken", data: await ethCall(factory, data) }));
+}
+function openingValue(tick, decimals) {
+  return Number(LAUNCHPAD_EXPECTS.supply) / 1.0001 ** tick / 10 ** decimals;
+}
+
+// src/config/routes.ts
+var RELAY = {
+  api: "https://api.relay.link",
+  approvalProxy: "0xCcC88a9d1B4ED6b0EABA998850414b24f1c315bE",
+  router: "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f"
+};
+var RELAY_V32 = {
+  approvalProxy: "0x5567954cD026CEbFE486062cb75848e0f1c12E58",
+  router: "0x0729E2a4716d9f7dD17858d5d504426D228697f7"
+};
+var RELAY_PAIRS = [RELAY, RELAY_V32];
+var NATIVE = "0x0000000000000000000000000000000000000000";
+var FEE_BPS = 10;
+
+// src/adapters/http/quotes.ts
+async function askQuote(service, url, init2) {
+  let res;
+  try {
+    res = await fetch(url, init2);
+  } catch {
+    throw new Error(`${service} could not be reached. Nothing was quoted.`);
+  }
+  let body;
+  try {
+    body = await res.json();
+  } catch {
+    throw new Error(`${service} answered with something that is not JSON. Nothing was quoted.`);
+  }
+  if (!res.ok) {
+    const said = isObj(body) ? strOf(body.message) : null;
+    throw new Error(`${service}: ${said ?? `it answered ${res.status}`}.`);
+  }
+  return body;
+}
+function rawAmount(v) {
+  return typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v) ? BigInt(v) : null;
+}
+
+// src/adapters/http/relay.ts
+var tokenOf = (a) => a.kind === "native" ? NATIVE : a.address;
+function refuse(why) {
+  throw new Error(`This build will not sign Relay's quote: ${why} Nothing was sent.`);
+}
+function checkStep(step, req, pair) {
+  const d = step.data;
+  if (d.chainId !== BASE.id) refuse(`a step is for chain ${String(d.chainId)}.`);
+  if (typeof d.from !== "string" || !sameAddress(d.from, req.user)) refuse("a step is sent from a different wallet.");
+  const to = typeof d.to === "string" ? d.to : refuse("a step has no destination.");
+  const data = typeof d.data === "string" && /^0x([0-9a-fA-F]{2})*$/.test(d.data) ? d.data : refuse("a step's calldata is not hex.");
+  const value2 = rawAmount(d.value) ?? refuse("a step's value is not a whole number.");
+  if (step.id === "approve") {
+    if (req.sell.kind === "native" || !sameAddress(to, req.sell.address)) refuse("the approval is not on the token being sold.");
+    let spender;
+    let amount;
+    try {
+      const call2 = decodeFunctionData({ abi: erc20Abi, data });
+      if (call2.functionName !== "approve") throw new Error("not approve");
+      [spender, amount] = call2.args;
+    } catch {
+      return refuse("the approval step is not an ERC-20 approve.");
+    }
+    const p2 = RELAY_PAIRS.find((x) => sameAddress(spender, x.approvalProxy));
+    if (!p2) refuse(`the approval is for ${spender}, not Relay's verified approval proxy.`);
+    pair.current = p2;
+    if (amount !== req.amount) refuse(`the approval is for ${amount}, not exactly the ${req.amount} being sold.`);
+    if (value2 !== 0n) refuse("the approval step sends ETH.");
+    return { label: `Approve Relay to move exactly this much ${req.sell.symbol}`, tx: { to, data } };
+  }
+  const kind = req.sell.kind === "native" ? "router" : "approvalProxy";
+  const allowed = pair.current ? [pair.current] : RELAY_PAIRS;
+  const p = allowed.find((x) => sameAddress(to, x[kind]));
+  if (!p) refuse(`the swap goes to ${to}, not Relay's verified contract ${allowed.map((x) => x[kind]).join(" or ")}.`);
+  const expected = req.sell.kind === "native" ? req.amount : 0n;
+  if (value2 !== expected) refuse(`the swap sends ${value2} wei of ETH, not ${expected}.`);
+  return { label: `Swap ${req.sell.symbol} for ${req.buy.symbol}`, tx: { to, data, value: value2 } };
+}
+function checkSwap(body, req) {
+  const items = listOf(objAt({ body }, "body").steps).flatMap((s) => {
+    const step = isObj(s) ? s : refuse("a step is not an object.");
+    const id = strOf(step.id);
+    if (id !== "approve" && id !== "swap") refuse(`it has a step called "${String(id)}", which a same-chain swap does not need.`);
+    return listOf(step.items).map((i) => ({ id, data: objAt(i, "data") }));
+  });
+  if (!items.some((i) => i.id === "swap")) refuse("it has no swap step.");
+  const pair = { current: null };
+  const steps = items.map((i) => checkStep(i, req, pair));
+  const details = objAt(body, "details");
+  const into = objAt(details, "currencyIn");
+  const outOf = objAt(details, "currencyOut");
+  const bought = strOf(objAt(outOf, "currency").address);
+  if (bought === null || !sameAddress(bought, tokenOf(req.buy))) refuse(`it is for ${String(bought)}, not the token asked for.`);
+  if (rawAmount(into.amount) !== req.amount) refuse("it quotes a different amount in than was asked.");
+  const out = rawAmount(outOf.amount) ?? refuse("it has no amount out.");
+  const min = rawAmount(outOf.minimumAmount) ?? refuse("it has no minimum out.");
+  if (min > out) refuse("its minimum is larger than its estimate.");
+  return { steps, out, min, impact: strOf(objAt(details, "totalImpact").percent), feeOn: false };
+}
+async function quoteSwap(req, treasury = CONTRACTS.treasury) {
+  if (sameAddress(tokenOf(req.sell), tokenOf(req.buy))) throw new Error("Pick two different tokens.");
+  const body = await askQuote("Relay", `${RELAY.api}/quote`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      user: req.user,
+      recipient: req.recipient ?? req.user,
+      originChainId: BASE.id,
+      destinationChainId: BASE.id,
+      originCurrency: tokenOf(req.sell),
+      destinationCurrency: tokenOf(req.buy),
+      amount: req.amount.toString(),
+      tradeType: "EXACT_INPUT",
+      slippageTolerance: String(req.slippageBps),
+      ...treasury ? { appFees: [{ recipient: treasury, fee: String(FEE_BPS) }] } : {}
+    })
+  });
+  return { ...checkSwap(body, req), feeOn: treasury !== null };
+}
+
+// src/lib/amount.ts
+var DECIMAL = /^\d*\.?\d*$/;
+function parseAmount(input, decimals) {
+  assertDecimals(decimals);
+  const text = input.trim();
+  if (!text || text === ".") throw new Error("Enter an amount.");
+  if (!DECIMAL.test(text)) {
+    throw new Error(`"${input}" is not a plain decimal number.`);
+  }
+  const [whole = "", fraction = ""] = text.split(".");
+  if (fraction.length > decimals) {
+    throw new Error(
+      `This token has ${decimals} decimals, so ${fraction.length} decimal places cannot be represented. Nothing was rounded.`
+    );
+  }
+  const padded = fraction.padEnd(decimals, "0");
+  return BigInt(`${whole || "0"}${padded}`);
+}
+function formatAmount(value2, decimals) {
+  assertDecimals(decimals);
+  if (value2 < 0n) throw new Error("Amount cannot be negative.");
+  if (decimals === 0) return value2.toString();
+  const unit = 10n ** BigInt(decimals);
+  const whole = value2 / unit;
+  const fraction = (value2 % unit).toString().padStart(decimals, "0").replace(/0+$/, "");
+  return fraction ? `${whole}.${fraction}` : whole.toString();
+}
+function assertDecimals(decimals) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+    throw new Error(`decimals must be an integer in 0..36, got ${decimals}.`);
+  }
+}
+
+// src/lib/basket.ts
+var PRESETS = [
+  {
+    id: "mag7",
+    name: "MAG7, equal weight",
+    picks: [
+      ["AAPL", 15],
+      ["AMZN", 15],
+      ["GOOGL", 14],
+      ["META", 14],
+      ["MSFT", 14],
+      ["NVDA", 14],
+      ["TSLA", 14]
+    ]
+  },
+  {
+    id: "mag7-btc",
+    name: "MAG7 + Bitcoin (70/30)",
+    picks: [
+      ["AAPL", 10],
+      ["AMZN", 10],
+      ["GOOGL", 10],
+      ["META", 10],
+      ["MSFT", 10],
+      ["NVDA", 10],
+      ["TSLA", 10],
+      ["cbBTC", 30]
+    ]
+  },
+  {
+    id: "ai",
+    name: "AI compute",
+    picks: [
+      ["NVDA", 40],
+      ["MSFT", 20],
+      ["GOOGL", 20],
+      ["META", 20]
+    ]
+  },
+  {
+    id: "ai-on-base",
+    name: "AI on Base",
+    picks: [
+      ["VVV", 25],
+      ["VIRTUAL", 25],
+      ["CLANKER", 25],
+      ["BNKR", 25]
+    ]
+  }
+];
+var MAX_LEGS = 10;
+
+// src/lib/abi.ts
+var WORD_MODULUS = 1n << 256n;
+
+// src/lib/eip712.ts
+var DOMAIN_TYPE = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)";
+var AUTHORIZATION_TYPE = "TransferWithAuthorization(address from,address to,uint256 value,uint256 validAfter,uint256 validBefore,bytes32 nonce)";
+function typeHash(type) {
+  return keccak256Uint(utf8(type));
+}
+var DOMAIN_TYPEHASH = typeHash(DOMAIN_TYPE);
+var AUTHORIZATION_TYPEHASH = typeHash(AUTHORIZATION_TYPE);
+var EIP191_PREFIX = Uint8Array.from([25, 1]);
+var USDC_DOMAIN = {
+  name: USDC.eip712.name,
+  version: USDC.eip712.version,
+  chainId: BASE.id,
+  verifyingContract: USDC.address
+};
+
+// src/lib/basketRouter.ts
+var ROUTER_ABI = parseAbi([
+  "struct Leg { address target; uint256 amountIn; address tokenOut; uint256 minOut; bytes data; }",
+  "function buy(Leg[] legs, uint256 deadline) returns (uint256)",
+  "function buyWithPermit(Leg[] legs, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256)"
+]);
+var NONCES_ABI = parseAbi(["function nonces(address owner) view returns (uint256)"]);
+var ROUTER_DEADLINE_SECONDS = 300;
+var USDC_ASSET = { kind: "erc20", address: USDC.address, symbol: USDC.symbol, decimals: USDC.decimals };
+async function routerLeg(router, buyer, buy, amount, slippageBps) {
+  if (buy.kind !== "erc20") throw new Error("A basket leg buys a token, not ETH.");
+  const quote2 = await quoteSwap({ user: router, recipient: buyer, sell: USDC_ASSET, buy, amount, slippageBps });
+  const swap = quote2.steps[quote2.steps.length - 1];
+  return { leg: { target: swap.tx.to, amountIn: amount, tokenOut: buy.address, minOut: quote2.min, data: swap.tx.data }, quote: quote2 };
+}
+var totalOf = (legs) => legs.reduce((s, l) => s + l.amountIn, 0n);
+function deadlineFrom(nowMs) {
+  return BigInt(Math.floor(nowMs / 1e3) + ROUTER_DEADLINE_SECONDS);
+}
+function buyData(legs, deadline) {
+  return encodeFunctionData({ abi: ROUTER_ABI, functionName: "buy", args: [legs, deadline] });
+}
+
+// src/lib/erc20.ts
+var ETH = { kind: "native", symbol: "ETH", decimals: 18 };
+var ETH_GAS_RESERVE = 5n * 10n ** 13n;
+async function readToken(address) {
+  const call2 = (functionName) => ethCall(address, encodeFunctionData({ abi: erc20Abi, functionName }));
+  let decimals;
+  try {
+    decimals = decodeFunctionResult({ abi: erc20Abi, functionName: "decimals", data: await call2("decimals") });
+  } catch {
+    throw new Error(`${address} does not answer decimals() like a token on Base. Check the address.`);
+  }
+  let symbol;
+  try {
+    symbol = decodeFunctionResult({ abi: erc20Abi, functionName: "symbol", data: await call2("symbol") });
+  } catch {
+    symbol = `${address.slice(0, 6)}\u2026`;
+  }
+  return { kind: "erc20", address, symbol, decimals };
+}
+async function balanceOf(asset, owner) {
+  if (asset.kind === "native") return quantity(await rpc("eth_getBalance", [owner, "latest"]), "the ETH balance");
+  const data = await ethCall(asset.address, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [owner] }));
+  return decodeFunctionResult({ abi: erc20Abi, functionName: "balanceOf", data });
+}
+async function allowance(token, owner, spender) {
+  const data = await ethCall(
+    token,
+    encodeFunctionData({ abi: erc20Abi, functionName: "allowance", args: [owner, spender] })
+  );
+  return decodeFunctionResult({ abi: erc20Abi, functionName: "allowance", data });
+}
+function transferData(to, amount) {
+  return encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] });
+}
+function approveData(spender, amount) {
+  return encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
+}
+var DELEGATION = /^0xef0100([0-9a-fA-F]{40})$/;
+function kindOfCode(code) {
+  if (code === "0x") return { kind: "wallet" };
+  const delegated = DELEGATION.exec(code);
+  return delegated ? { kind: "delegated", to: toChecksumAddress(`0x${delegated[1]}`) } : { kind: "contract" };
+}
+async function accountKind(address) {
+  return kindOfCode(hexData(await rpc("eth_getCode", [address, "latest"]), "the account's code"));
+}
+
+// src/skills/format.ts
+function short(address) {
+  return `${address.slice(0, 6)}\u2026${address.slice(-4)}`;
+}
+function tokenAmount(raw, decimals, digits = 4) {
+  const exact = formatAmount(raw, decimals);
+  const [whole = "0", frac = ""] = exact.split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const kept = frac.slice(0, digits).replace(/0+$/, "");
+  if (grouped === "0" && kept === "" && raw > 0n) return `<0.${"0".repeat(digits - 1)}1`;
+  return kept ? `${grouped}.${kept}` : grouped;
+}
+function usd(value2) {
+  if (value2 > 0 && value2 < 0.01) return "<$0.01";
+  return `$${value2.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+function price(value2) {
+  if (value2 >= 1) return usd(value2);
+  return `$${value2.toLocaleString("en-US", { maximumSignificantDigits: 4 })}`;
+}
+var SUBSCRIPT = "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089";
+var SUBSCRIPT_FROM = 4;
+function compact(n, sig = 4) {
+  if (n === null || n === void 0 || !Number.isFinite(n) || n < 0) return "not read";
+  if (n === 0) return "0";
+  if (n >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const [mantissa, exp] = n.toExponential(sig + 3).split("e");
+  const zeros = -Number(exp) - 1;
+  if (zeros < 0) return `0.${"9".repeat(sig)}`;
+  const digits = mantissa.replace(".", "").slice(0, sig).replace(/0+$/, "");
+  if (zeros < SUBSCRIPT_FROM) return `0.${"0".repeat(zeros)}${digits}`;
+  const count = String(zeros).split("").map((d) => SUBSCRIPT[Number(d)]).join("");
+  return `0.0${count}${digits}`;
+}
+function quoteWords(n) {
+  return compact(n);
+}
+var explorer = {
+  address: (a) => `${BASE.explorer}/address/${a}`,
+  token: (a) => `${BASE.explorer}/token/${a}`,
+  tx: (h) => `${BASE.explorer}/tx/${h}`
+};
+
+// src/lib/chatLaunchParser.ts
+var ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
+var ETH_FALLBACK_PAIR = {
+  address: ETH_QUOTE_ADDRESS,
+  symbol: "ETH",
+  name: "Ether",
+  decimals: 18,
+  startTick: LAUNCHPAD_EXPECTS.startTick
+};
+var USDC_ASSET2 = { kind: "erc20", address: USDC.address, symbol: "USDC", decimals: USDC.decimals };
+var QUADRA_ASSET = CONTRACTS.token ? { kind: "erc20", address: CONTRACTS.token, symbol: "QUADRA", decimals: 18 } : null;
+var AMT = "(all|max|half|\\d+(?:\\.\\d+)?%?)";
+var TOK = "(\\$?[A-Za-z0-9_.-]+|0x[a-fA-F0-9]{40})";
+var cleanTok = (s) => s.trim().replace(/^\$/, "");
+function resolveAmountFromBalance(amountText, asset, balance) {
+  const clean2 = amountText.trim().toLowerCase();
+  const spendable = asset.kind === "native" ? balance > ETH_GAS_RESERVE ? balance - ETH_GAS_RESERVE : 0n : balance;
+  if (clean2 === "all" || clean2 === "max" || clean2 === "100%") return spendable;
+  if (clean2 === "half") return spendable / 2n;
+  if (clean2.endsWith("%")) {
+    const pct6 = Number(clean2.slice(0, -1));
+    if (!Number.isFinite(pct6) || pct6 <= 0 || pct6 > 100) throw new Error(`Invalid percentage "${amountText}".`);
+    return spendable * BigInt(Math.round(pct6 * 100)) / 10000n;
+  }
+  return parseAmount(clean2, asset.decimals);
+}
+function splitBasketAmounts(total, weights) {
+  if (weights.length === 0 || weights.reduce((a, b) => a + b, 0) !== 100 || weights.some((w) => !Number.isInteger(w) || w <= 0)) {
+    throw new Error("Basket weights must be positive integers summing to 100.");
+  }
+  if (total < BigInt(weights.length)) {
+    throw new Error(`Amount too small to split across ${weights.length} legs.`);
+  }
+  const parts = weights.map((w) => total * BigInt(w) / 100n);
+  let rem = total - parts.reduce((a, b) => a + b, 0n);
+  for (let i = 0; i < parts.length && rem > 0n; i++) {
+    if (parts[i] === 0n) {
+      parts[i] = 1n;
+      rem -= 1n;
+    }
+  }
+  let maxIdx = 0;
+  for (let i = 1; i < weights.length; i++) if (weights[i] > weights[maxIdx]) maxIdx = i;
+  parts[maxIdx] = parts[maxIdx] + rem;
+  return parts;
+}
+function formatPendingFeeText(fees, pairs) {
+  const qPair = fees ? fees.quote === ETH_QUOTE_ADDRESS ? ETH_FALLBACK_PAIR : pairs.find((p) => p.address.toLowerCase() === fees.quote.toLowerCase()) : null;
+  const qSym = qPair?.symbol ?? "ETH";
+  const qDec = qPair?.decimals ?? 18;
+  const quoteText = fees ? `${tokenAmount(fees.inQuote, qDec, 6)} ${qSym}` : `0 ${qSym}`;
+  const tokenText = fees ? `${tokenAmount(fees.inToken, 18, 2)} tokens` : "0 tokens";
+  return { quoteText, tokenText, combined: `${quoteText} + ${tokenText}` };
+}
+function matchPair(query, pairs) {
+  const clean2 = query.trim();
+  if (!clean2) return pairs[0] ?? ETH_FALLBACK_PAIR;
+  const lower = clean2.toLowerCase();
+  if (lower === "eth" || lower === "ether" || lower === ETH_QUOTE_ADDRESS) {
+    return pairs.find((p) => p.address === ETH_QUOTE_ADDRESS) ?? ETH_FALLBACK_PAIR;
+  }
+  return pairs.find((p) => p.symbol.toLowerCase() === lower || p.address.toLowerCase() === lower) ?? pairs.find((p) => p.symbol.toLowerCase() === `${lower}c`) ?? null;
+}
+async function resolveChatAsset(query, pairs) {
+  const clean2 = cleanTok(query);
+  const lower = clean2.toLowerCase();
+  if (!clean2) throw new Error("Enter a token symbol or address.");
+  if (lower === "eth" || lower === "ether") return ETH;
+  if (lower === "usdc") return USDC_ASSET2;
+  if (lower === "quadra" && QUADRA_ASSET) return QUADRA_ASSET;
+  if (lower === "cbbtc" || lower === "btc") return { kind: "erc20", address: CBBTC.address, symbol: CBBTC.symbol, decimals: CBBTC.decimals };
+  const pair = matchPair(clean2, pairs);
+  if (pair) return pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: pair.address, symbol: pair.symbol, decimals: pair.decimals };
+  const crypto2 = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
+  if (crypto2) return { kind: "erc20", address: crypto2.address, symbol: crypto2.symbol, decimals: crypto2.decimals };
+  if (/^0x[a-fA-F0-9]{40}$/.test(clean2)) return readToken(toChecksumAddress(clean2));
+  throw new Error(`Unknown token "${clean2}". Use ETH, USDC, QUADRA, a stock ticker (NVDAc), or a 0x address.`);
+}
+function extractSlippage(text, fallbackBps) {
+  const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
+  if (!m) return { text, slippageBps: fallbackBps };
+  const pct6 = Number(m[1]);
+  const slippageBps = Number.isFinite(pct6) && pct6 > 0 && pct6 <= 20 ? Math.round(pct6 * 100) : fallbackBps;
+  return { text: text.replace(m[0], " ").trim(), slippageBps };
+}
+function normalizeNaturalInput(raw) {
+  return raw.trim().replace(/^\//, "").replace(/^(?:hey\s+|hi\s+|ơi\s+)?(?:quadra(?:\.bot)?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|giúp\s+(?:mình|tôi)\s+)?/i, "").replace(/^(?:mua\s+rổ|mua\s+ro)(?=\s|$)/i, "buy basket").replace(/^mua(?=\s|$)/i, "buy").replace(/^(?:bán|ban)(?=\s|$)/i, "sell").replace(/^(?:đổi|doi)(?=\s|$)/i, "swap").replace(/^(?:gửi|gui|chuyển|chuyen)(?=\s|$)/i, "send").replace(/^(?:số\s*dư|so\s*du|ví|vi)(?=\s|$)/i, "balance").replace(/^(?:kiểm\s*tra|kiem\s*tra)(?=\s|$)/i, "check").replace(/^(?:giá|gia)(?=\s|$)/i, "price").replace(/^(?:phí|phi)(?=\s|$)/i, "fees").replace(/^(buy|swap|sell|launch|create|deploy|check|price)\s+(?:me|giúp|cho\s+(?:mình|tôi))\s+/i, "$1 ").replace(/(?:^|\s)(?:hết|het|tất\s*cả|tat\s*ca|toàn\s*bộ|toan\s*bo)(?=\s|$)/gi, " all").replace(/(?:^|\s)(?:sang|ra|cho|đến|den|về|ve)(?=\s|$)/gi, " to").replace(/(?:^|\s)(?:bằng|bang|với|voi)(?=\s|$)/gi, " with").trim();
+}
+function parseChatLaunchCommand(input, pairs) {
+  const raw = input.trim();
+  let work = raw;
+  const pull = (re) => {
+    const m = work.match(re);
+    if (m) work = work.replace(m[0], " ");
+    return m;
+  };
+  const website = pull(/https:\/\/[^\s]+/i)?.[0] ?? "";
+  const refM = pull(/\b(?:ref|referrer)\s+(0x[a-fA-F0-9]{40})\b/i);
+  let referrer = ETH_QUOTE_ADDRESS;
+  if (refM) try {
+    referrer = toChecksumAddress(refM[1]);
+  } catch {
+    referrer = ETH_QUOTE_ADDRESS;
+  }
+  const description = pull(/(?:\bdesc\s+)?"([^"]{1,280})"/i)?.[1]?.trim() ?? "";
+  const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
+  const fee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
+  let symbol = pull(/\$([A-Za-z0-9_.-]{1,11})\b/)?.[1]?.toUpperCase() ?? "";
+  let quoteQuery = pull(/\b(?:paired\s+with|pair(?:ed)?|with|on)\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i)?.[1] ?? "";
+  const buyM = pull(/\b(?:buy|first\s*buy|dev\s*buy|in)\s+(\d+(?:\.\d+)?)\b/i);
+  let firstBuyText = buyM?.[1] ?? "";
+  if (!firstBuyText) {
+    const numTrailing = work.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s*$)/);
+    if (numTrailing) {
+      firstBuyText = numTrailing[1];
+      work = work.slice(0, work.length - numTrailing[0].length);
+    }
+  }
+  const tokens = work.replace(/^\s*(?:\/)?(?:launch|create|deploy|new|mint)\b\s*/i, "").trim().split(/\s+/).filter(Boolean);
+  if (!quoteQuery && tokens.length >= 2 && matchPair(tokens.at(-1), pairs) !== null) quoteQuery = tokens.pop();
+  if (!symbol && tokens.length >= 2 && /^[A-Z0-9]{2,11}$/.test(tokens.at(-1))) symbol = tokens.pop();
+  const name = tokens.join(" ").trim();
+  if (!symbol && name) symbol = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
+  const pair = quoteQuery ? matchPair(quoteQuery, pairs) : pairs[0] ?? ETH_FALLBACK_PAIR;
+  const meta = { name, symbol, description, image: "", website };
+  const pairErr = quoteQuery && pair === null ? `Quote "${quoteQuery}" is not enabled on LaunchFactoryV3. Try ETH, NVDAc, TSLAc, AAPLc, or COINc.` : null;
+  return {
+    kind: "launch",
+    raw,
+    name,
+    symbol,
+    quoteQuery: quoteQuery || (pair?.symbol ?? "ETH"),
+    pair,
+    fee,
+    firstBuyText,
+    referrer,
+    website,
+    description,
+    problem: raw === "" ? "Type a command: launch, swap, buy, sell, send, balance, price, fees, collect, or check." : metadataProblem(meta) ?? pairErr
+  };
+}
+function parseBasket(raw, stripped) {
+  const { text: work, slippageBps } = extractSlippage(stripped.replace(/^(?:buy\s+)?(?:basket\b\s*)?/i, "").trim(), 150);
+  const m = work.match(new RegExp(`^\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i"));
+  if (!m) {
+    return { kind: "basket", raw, amountText: "", presetId: null, symbols: [], slippageBps, problem: "Usage: buy $20 NVDAc + TSLAc + AAPLc  |  buy $20 MAG7" };
+  }
+  const amountText = m[1].toLowerCase();
+  const rest = m[2].trim();
+  const norm = rest.toLowerCase().replace(/\s+/g, "-");
+  const preset = PRESETS.find((p) => p.id === norm || p.id === rest.toLowerCase());
+  if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
+  const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
+  const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
+  const problem = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
+  return { kind: "basket", raw, amountText, presetId: null, symbols, slippageBps, problem };
+}
+function parseTrade(raw, stripped, verb) {
+  const { text: work, slippageBps } = extractSlippage(stripped, 100);
+  const ok = (amountText, sellToken, buyToken) => ({
+    kind: "swap",
+    raw,
+    verb,
+    amountText: amountText.toLowerCase(),
+    sellToken: cleanTok(sellToken),
+    buyToken: cleanTok(buyToken),
+    slippageBps,
+    problem: null
+  });
+  const fail = (problem) => ({ kind: "swap", raw, verb, amountText: "", sellToken: "", buyToken: "", slippageBps, problem });
+  if (verb === "buy") {
+    let m2 = work.match(new RegExp(`^buy\\s+\\$(\\d+(?:\\.\\d+)?)\\s+(?:of\\s+|worth\\s+of\\s+)?${TOK}$`, "i"));
+    if (m2) return ok(m2[1], "USDC", m2[2]);
+    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+\\$(\\d+(?:\\.\\d+)?)$`, "i"));
+    if (m2) return ok(m2[2], "USDC", m2[1]);
+    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+${AMT}\\s+${TOK}$`, "i"));
+    if (m2) return ok(m2[2], m2[3], m2[1]);
+    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:of|for|to|into)\\s+${TOK}$`, "i"));
+    if (m2) return ok(m2[1], m2[2], m2[3]);
+    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?${TOK}(?:\\s+with\\s+${TOK})?$`, "i"));
+    if (m2) return ok(m2[1], m2[3] ?? "ETH", m2[2]);
+    return fail("Usage: buy $10 NVDAc  |  buy 0.01 QUADRA  |  buy QUADRA with 0.01 ETH");
+  }
+  if (verb === "sell") {
+    let m2 = work.match(new RegExp(`^sell\\s+my\\s+${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
+    if (m2) return ok("all", m2[1], m2[2] ?? "ETH");
+    m2 = work.match(new RegExp(`^sell\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
+    if (m2) return ok(m2[1], m2[2], m2[3] ?? "ETH");
+    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 QUADRA for USDC");
+  }
+  const m = work.match(new RegExp(`^(?:swap|trade)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to|for|into|->)?\\s*${TOK}$`, "i"));
+  return m ? ok(m[1], m[2], m[3]) : fail("Usage: swap 0.01 ETH to QUADRA  |  swap all NVDAc to ETH");
+}
+function parseChatCommand(input, pairs) {
+  const raw = input.trim();
+  const stripped = normalizeNaturalInput(raw);
+  const first = stripped.split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (first === "fees" || /^(?:my\s+(?:coins?|launches|fees|tokens?)|pending\s+fees)\b/i.test(stripped)) {
+    return { kind: "fees", raw, problem: null };
+  }
+  if (first === "price" || first === "p" || first === "chart") {
+    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0] ?? "");
+    return { kind: "price", raw, token, problem: token ? null : "Usage: price QUADRA  |  price NVDAc" };
+  }
+  if (first === "balance" || first === "bal" || first === "wallet") {
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
+    return { kind: "balance", raw, token: tok ? cleanTok(tok) : null, problem: null };
+  }
+  if (first === "collect" || first === "claim") {
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0] ?? "";
+    const resolved = tok.toLowerCase() === "quadra" && CONTRACTS.token ? CONTRACTS.token : tok;
+    const valid = /^0x[a-fA-F0-9]{40}$/.test(resolved);
+    return { kind: "collect", raw, token: resolved, problem: !tok ? "Usage: collect 0x<tokenAddress>" : valid ? null : "Enter a valid 0x token address." };
+  }
+  if (first === "check" || first === "verdict" || first === "audit") {
+    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0] ?? "");
+    return { kind: "check", raw, token, problem: token ? null : "Usage: check QUADRA  |  check 0x..." };
+  }
+  if (first === "send" || first === "transfer") {
+    const m = stripped.match(new RegExp(`^(?:send|transfer)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to\\s+)?(\\S+)$`, "i"));
+    if (!m) return { kind: "send", raw, amountText: "", token: "", to: "", problem: "Usage: send <amount|all> <ETH|USDC|token> to <0x... or name.base.eth>" };
+    const [amt, tok, target] = [m[1].toLowerCase(), cleanTok(m[2]), cleanTok(m[3])];
+    const isWallet = /^0x[a-fA-F0-9]{40}$/.test(target) || target.includes(".");
+    const isToken = ["eth", "usdc", "quadra"].includes(target.toLowerCase()) || matchPair(target, pairs) !== null;
+    if (!isWallet && isToken) return { kind: "swap", raw, verb: "sell", amountText: amt, sellToken: tok, buyToken: target, slippageBps: 100, problem: null };
+    return { kind: "send", raw, amountText: amt, token: tok, to: target, problem: null };
+  }
+  const natBasket = first === "buy" ? stripped.match(new RegExp(`^buy\\s+\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i")) : null;
+  const natRest = natBasket?.[2]?.trim() ?? "";
+  const isBasket = first === "basket" || /^buy\s+basket\b/i.test(stripped) || natBasket !== null && (PRESETS.some((p) => p.id === natRest.toLowerCase().replace(/\s+/g, "-")) || /[+,]/.test(natRest) && !/\bwith\b/i.test(natRest));
+  if (isBasket) return parseBasket(raw, stripped);
+  if (first === "swap" || first === "trade" || first === "buy" || first === "sell") {
+    return parseTrade(raw, stripped, first === "trade" ? "swap" : first);
+  }
+  const isExplicitLaunch = /^(?:launch|create|deploy|new|mint)$/.test(first) || /(?:^|\s)\$[A-Za-z][A-Za-z0-9_.-]{0,10}(?=\s|$)/.test(stripped);
+  if (isExplicitLaunch || !stripped) return parseChatLaunchCommand(stripped, pairs);
+  return {
+    kind: "launch",
+    raw,
+    name: "",
+    symbol: "",
+    quoteQuery: "",
+    pair: null,
+    fee: LAUNCH_FEES[0],
+    firstBuyText: "",
+    referrer: ETH_QUOTE_ADDRESS,
+    website: "",
+    description: "",
+    problem: `Unknown command "${first}". Try: launch, swap, buy, sell, send, price, balance, fees, collect, check, or help.`
+  };
+}
+
+// src/skills/blockscout.ts
+var BLOCKSCOUT = "https://base.blockscout.com/api/v2";
+var SERVICE = "Blockscout";
+function partyOf(v) {
+  if (!isObj(v)) return null;
+  const address = strOf(v.hash);
+  if (!address) return null;
+  return {
+    address,
+    label: strOf(v.ens_domain_name) ?? strOf(v.name),
+    isContract: v.is_contract === true
+  };
+}
+function parseToken(body) {
+  if (!isObj(body)) return null;
+  const address = strOf(body.address_hash);
+  const decimals = numOf(body.decimals);
+  if (!address || decimals === null) return null;
+  return {
+    address,
+    symbol: strOf(body.symbol) ?? "?",
+    name: strOf(body.name) ?? "?",
+    decimals,
+    totalSupply: bigOf(body.total_supply),
+    holders: numOf(body.holders_count),
+    price: numOf(body.exchange_rate),
+    type: strOf(body.type)
+  };
+}
+async function tokenInfo(address) {
+  return parseToken(await getJson(SERVICE, `${BLOCKSCOUT}/tokens/${address}`));
+}
+function parseHolders(body) {
+  const out = [];
+  for (const item of listOf(isObj(body) ? body.items : null)) {
+    const holder = partyOf(isObj(item) ? item.address : null);
+    const raw = bigOf(isObj(item) ? item.value : null);
+    if (holder && raw !== null) out.push({ holder, raw });
+  }
+  return out;
+}
+async function topHolders(token) {
+  return parseHolders(await getJson(SERVICE, `${BLOCKSCOUT}/tokens/${token}/holders`));
+}
+
+// src/config/launchpads.ts
+var BASEPAD = {
+  factory: "0xad60Fe9e5601500449c7d0a87908636a0920307F",
+  /** `LaunchLocker` (Sourcify exact match): no function moves, burns or decreases a position; `collect` removes zero liquidity */
+  locker: "0x93c137BC5b5449D6202D8BdCf1CA398F3E2781c5",
+  /** basepad's share of every collect, and the launcher's recipients' share — constants in the verified source, read back on chain */
+  platformBps: 500,
+  creatorBps: 9500
+};
+var BASEPAD_ABI = parseAbi([
+  "function infoOf(address token) view returns (uint256 tokenId, address launcher, address quote, int24 startTick, uint24 lpFee)",
+  /** every basepad `LaunchToken` names the factory that made it — an impostor can claim the same */
+  "function factory() view returns (address)",
+  "event Launched(address indexed token, uint256 indexed tokenId, address indexed launcher, address quote, bytes32 poolId, int24 startTick, uint24 lpFee, uint256 supply, string metadataURI)"
+]);
+var DOPPLER_AIRLOCK = "0x660eAaEdEBc968f8f3694354FA8EC0b4c5Ba8D12";
+var DOPPLER_NOOP_MIGRATOR = "0x6ddfED58D238Ca3195E49d8ac3d4cEa6386E5C33";
+var DOPPLER_ABI = parseAbi([
+  "function getAssetData(address asset) view returns (address numeraire, address timelock, address governance, address liquidityMigrator, address poolInitializer, address pool, address migrationPool, uint256 numTokensToSell, uint256 totalSupply, address integrator)",
+  "event Create(address asset, address indexed numeraire, address initializer, address poolOrHook)"
+]);
+var FEEL_INTEGRATOR = "0x3879B1Ee8389FfeFb7afd51b1bafb9fAF23d6699";
+var FEEL_SUFFIX = "fee1";
+var CLANKER_FACTORY = "0xE85A59c628F7d27878ACeB4bf3b35733630083a9";
+var CLANKER_V5_FACTORY = "0x572e88D3cD7f23E4241EB6ceDD96667271bF09A0";
+var CLANKER_FACTORIES = {
+  "0x250c9fb2b411b48273f69879007803790a6aea47": "Clanker v0",
+  "0x9b84fce5dcd9a38d2d01d5d72373f6b6b067c3e1": "Clanker v1",
+  "0x732560fa1d1a76350b1a500155ba978031b53833": "Clanker v2",
+  "0x375c15db32d28cecdcab5c03ab889bf15cbd2c5e": "Clanker v3",
+  "0x71cdc0bdf30f5601fb0ac80cf1d20b771342c035": "Clanker v3",
+  "0x2a787b2362021cc3eea3c24c4748a6cd5b687382": "Clanker v3.1",
+  [CLANKER_FACTORY.toLowerCase()]: "Clanker v4",
+  [CLANKER_V5_FACTORY.toLowerCase()]: "Clanker v5"
+};
+var CLANKER_ABI = parseAbi(["function deploymentInfoForToken(address token) view returns (address token, address hook, address locker)"]);
+var ZORA_FACTORY = "0x777777751622c0d3258f214F9DF38E35BF45baF3";
+var ZORA_ABI = parseAbi(["function getVersionForDeployedCoin(address coin) view returns (uint8)"]);
+var FLAUNCH_CONTRACTS = {
+  "0x6a53f8b799be11a2a3264ef0bff183dcb12d9571": "Flaunch v1.0",
+  "0xb4512bf57d50fbcb64a3adf8b17a79b2a204c18c": "Flaunch v1.1",
+  "0x0cf6bdf0a85a9d6763361037985b76c8893553af": "Flaunch v1.2",
+  "0x516af52d0c629b5e378da4dc64ecb0744ce10109": "Flaunch v1.3",
+  "0xc5b2e8f197407263f4b62a35c71bfc394ecf95d5": "Flaunch (AnyFlaunch)"
+};
+var FLAUNCH_HOOKS = {
+  "0xb903b0ab7bcee8f5e4d8c9b10a71aac7135d6fdc": "Flaunch v1.2",
+  "0x23321f11a6d44fd1ab790044fdfde5758c902fdc": "Flaunch v1.3",
+  "0x8dc3b85e1dc1c846ebf3971179a751896842e5dc": "Flaunch (AnyPositionManager)",
+  "0xe753a351fb498051a09dc130fcc29aebc76525dc": "Flaunch (vested)"
+};
+var FLAUNCH_ABI = parseAbi(["function tokenId(address memecoin) view returns (uint256)"]);
+var VIRTUALS_BONDING = "0xF66DeA7b3e897cD44A5a231c61B6B4423d613259";
+var VIRTUALS_BONDING_V2 = "0x3Ae599aF771bAAE833b040C6f1389FFE134D014A";
+var VIRTUALS_CONTRACTS = {
+  [VIRTUALS_BONDING.toLowerCase()]: "Virtuals Protocol",
+  [VIRTUALS_BONDING_V2.toLowerCase()]: "Virtuals Protocol (BondingV2)"
+};
+var VIRTUALS_ABI = parseAbi(["function tokenInfo(address token) view returns (address)"]);
+var MINT_CLUB_BOND = "0xc5a076cad94176c2996B32d8466Be1cE757FAa27";
+var MINT_CLUB_ABI = parseAbi(["function tokenBond(address token) view returns (address)"]);
+var APESTORE_CONTRACT = "0x0bf8edd756ff6caf3f583d67a9fd8b237e40f58a";
+var KNOWN_LAUNCHPADS = {
+  [BASEPAD.factory.toLowerCase()]: { id: "basepad", name: "basepad.si" },
+  [DOPPLER_AIRLOCK.toLowerCase()]: { id: "doppler", name: "Doppler" },
+  [ZORA_FACTORY.toLowerCase()]: { id: "zora", name: "Zora" },
+  [VIRTUALS_BONDING.toLowerCase()]: { id: "virtuals", name: "Virtuals Protocol" },
+  [VIRTUALS_BONDING_V2.toLowerCase()]: { id: "virtuals", name: "Virtuals Protocol" },
+  [MINT_CLUB_BOND.toLowerCase()]: { id: "mintclub", name: "Mint Club V2" },
+  [APESTORE_CONTRACT.toLowerCase()]: { id: "apestore", name: "Ape.Store" },
+  ...Object.fromEntries(Object.entries(CLANKER_FACTORIES).map(([addr, name]) => [addr.toLowerCase(), { id: "clanker", name }])),
+  ...Object.fromEntries(Object.entries(FLAUNCH_CONTRACTS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }])),
+  ...Object.fromEntries(Object.entries(FLAUNCH_HOOKS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }]))
+};
+
+// src/skills/blocktime.ts
+var FAST_BLOCK = 53556127;
+var FAST_TIME = 1793901601;
+var SLOW_SECONDS = 2;
+var FAST_PER_SECOND = 5;
+function timeOf(block) {
+  return block <= FAST_BLOCK ? FAST_TIME - (FAST_BLOCK - block) * SLOW_SECONDS : FAST_TIME + Math.floor((block - FAST_BLOCK) / FAST_PER_SECOND);
+}
+function blockAt(seconds) {
+  return seconds <= FAST_TIME ? FAST_BLOCK - Math.floor((FAST_TIME - seconds) / SLOW_SECONDS) : FAST_BLOCK + Math.ceil((seconds - FAST_TIME) * FAST_PER_SECOND);
+}
+function blocksAgo(latest, minutes) {
+  return Math.max(0, Math.min(latest, blockAt(timeOf(latest) - minutes * 60)));
+}
+function minutesBetween(from, to) {
+  return Math.round((timeOf(to) - timeOf(from)) / 60);
+}
 
 // tools/quadra-mcp/tools.json
 var tools_default = {
@@ -3928,364 +5257,402 @@ function readHookAddress(raw) {
   };
 }
 
-// src/skills/http.ts
-async function getJson(service, url, timeoutMs) {
-  let res;
-  const ctrl = timeoutMs !== void 0 ? new AbortController() : null;
-  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
-  try {
-    res = await fetch(url, { headers: { accept: "application/json" }, ...ctrl ? { signal: ctrl.signal } : {} });
-  } catch {
-    throw new Error(ctrl?.signal.aborted ? `${service} timed out on this query.` : `${service} could not be reached. Nothing was read from it.`);
-  } finally {
-    if (timer !== null) clearTimeout(timer);
-  }
-  if (res.status === 404) return null;
-  if (res.status === 504 || res.status === 524) {
-    throw new Error(`${service} timed out on this query \u2014 it may be too large for it (a very widely held token, say).`);
-  }
-  if (!res.ok) throw new Error(`${service} answered ${res.status}. Nothing was read from it.`);
-  try {
-    return await res.json();
-  } catch {
-    throw new Error(`${service} answered with something that is not JSON.`);
-  }
+// src/skills/launchpads.ts
+var ZERO = "0x0000000000000000000000000000000000000000";
+var DEAD = "0x000000000000000000000000000000000000dead";
+var same = (a, b) => a.toLowerCase() === b.toLowerCase();
+var pct = (n) => `${Number(n.toFixed(2))}%`;
+async function read2(abi, to, functionName, args) {
+  const data = encodeFunctionData({ abi, functionName, args });
+  return decodeFunctionResult({ abi, functionName, data: await ethCall(to, data) });
 }
-var RPC_ENDPOINTS = [BASE.rpc, BASE.rpcFallback];
-async function rpc(method, params = []) {
-  return rpcOn(BASE.name, RPC_ENDPOINTS, method, params);
-}
-var ENDPOINT_LIMITS = /* @__PURE__ */ new Set([400, 403, 413, 429]);
-var RPC_LIMIT_MSG = /limit|range|too large|too many|invalid params|archive|pruned|exceed|rate|distance|timeout/i;
-async function rpcOn(chain, endpoints, method, params) {
-  let last = `The ${chain} RPC could not be reached for ${method}.`;
-  for (let i = 0; i < endpoints.length; i++) {
-    const endpoint = endpoints[i];
-    let res;
-    try {
-      res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params })
-      });
-    } catch {
-      continue;
-    }
-    if (res.ok) {
-      try {
-        return readRpc(chain, method, await res.json());
-      } catch (e) {
-        if (e instanceof RpcRefusal && i < endpoints.length - 1 && RPC_LIMIT_MSG.test(e.said)) {
-          last = e.message;
-          continue;
-        }
-        throw e;
-      }
-    }
-    last = `The ${chain} RPC answered ${res.status} to ${method}.`;
-    if (!ENDPOINT_LIMITS.has(res.status) && res.status < 500) break;
-  }
-  throw new Error(last);
-}
-var RpcRefusal = class extends Error {
-  constructor(message, said) {
-    super(message);
-    this.said = said;
-  }
-};
-function readRpc(chain, method, body) {
-  if (body.error) {
-    const said = typeof body.error.message === "string" ? body.error.message : "no reason given";
-    throw new RpcRefusal(`The ${chain} RPC refused ${method}: ${said}.`, said);
-  }
-  return body.result;
-}
-function quantity(value2, what) {
-  if (typeof value2 !== "string" || !/^0x[0-9a-fA-F]+$/.test(value2)) {
-    throw new Error(`The Base RPC sent ${what} as ${JSON.stringify(value2)}, which is not a hex number.`);
-  }
-  return BigInt(value2);
-}
-function hexData(value2, what) {
-  if (typeof value2 !== "string" || !/^0x[0-9a-fA-F]*$/.test(value2)) {
-    throw new Error(`The Base RPC sent ${what} that is not hex data.`);
-  }
-  return value2;
-}
-async function ethCall(to, data) {
-  return hexData(await rpc("eth_call", [{ to, data }, "latest"]), "a call result");
-}
-
-// src/skills/json.ts
-var isObj = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
-var objAt = (v, key) => {
-  const inner = isObj(v) ? v[key] : void 0;
-  return isObj(inner) ? inner : {};
-};
-var strOf = (v) => typeof v === "string" && v !== "" ? v : null;
-var bigOf = (v) => typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : null;
-var numOf = (v) => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
-var listOf = (v) => Array.isArray(v) ? v : [];
-
-// src/skills/blockscout.ts
-var BLOCKSCOUT = "https://base.blockscout.com/api/v2";
-var SERVICE = "Blockscout";
-function partyOf(v) {
-  if (!isObj(v)) return null;
-  const address = strOf(v.hash);
-  if (!address) return null;
+function quadraPad(record) {
   return {
-    address,
-    label: strOf(v.ens_domain_name) ?? strOf(v.name),
-    isContract: v.is_contract === true
+    kind: "proven",
+    id: "quadra",
+    name: `${BRAND.name}'s launchpad`,
+    address: record.factory,
+    how: "the factory's own launch record",
+    guarantees: ["fixed supply with no admin", "liquidity locked by the launchpad contract forever"],
+    launcher: record.creator
   };
 }
-function parseToken(body) {
-  if (!isObj(body)) return null;
-  const address = strOf(body.address_hash);
-  const decimals = numOf(body.decimals);
-  if (!address || decimals === null) return null;
+function basepadPad(info) {
+  const [tokenId, launcher, , , lpFee] = info;
+  if (tokenId === 0n) return null;
   return {
-    address,
-    symbol: strOf(body.symbol) ?? "?",
-    name: strOf(body.name) ?? "?",
-    decimals,
-    totalSupply: bigOf(body.total_supply),
-    holders: numOf(body.holders_count),
-    price: numOf(body.exchange_rate),
-    type: strOf(body.type)
+    kind: "proven",
+    id: "basepad",
+    name: "basepad.si",
+    address: BASEPAD.factory,
+    how: `basepad's factory recorded it as launch #${tokenId}`,
+    guarantees: [
+      "fixed supply; the token has no owner, mint, pause, blacklist or tax",
+      "the whole supply was placed in one Uniswap v4 position held by an ownerless locker with no withdraw path",
+      lpFee === 0 ? "no pool fee" : `${pct(lpFee / 1e4)} pool fee: ${BASEPAD.creatorBps / 100}% to the creator's recipients, ${BASEPAD.platformBps / 100}% to basepad`
+    ],
+    launcher: toChecksumAddress(launcher)
   };
 }
-async function tokenInfo(address) {
-  return parseToken(await getJson(SERVICE, `${BLOCKSCOUT}/tokens/${address}`));
+function dopplerPad(data) {
+  const [, , governance, migrator, initializer, , , forSale, supply, integrator] = data;
+  if (same(initializer, ZERO)) return null;
+  const feel = same(integrator, FEEL_INTEGRATOR);
+  const guarantees = [
+    ...supply > 0n ? [`${pct(Number(forSale * 10000n / supply) / 100)} of the supply sold through its pool`] : [],
+    ...same(governance, DEAD) ? ["no governance"] : [],
+    ...same(migrator, DOPPLER_NOOP_MIGRATOR) ? ["its liquidity never migrates (Doppler's NoOpMigrator)"] : []
+  ];
+  return {
+    kind: "proven",
+    id: feel ? "feel" : "doppler",
+    name: feel ? "Feel.cash" : "Doppler",
+    address: DOPPLER_AIRLOCK,
+    how: feel ? "Doppler's Airlock recorded it with Feel.cash as the integrator" : `Doppler's Airlock recorded it (integrator ${short(integrator)})`,
+    guarantees,
+    // the Airlock records no launcher, and Feel.cash sends every launch from its own wallet (MEASURED: 5 of 5)
+    launcher: null
+  };
 }
-function parseHolders(body) {
-  const out = [];
-  for (const item of listOf(isObj(body) ? body.items : null)) {
-    const holder = partyOf(isObj(item) ? item.address : null);
-    const raw = bigOf(isObj(item) ? item.value : null);
-    if (holder && raw !== null) out.push({ holder, raw });
+function clankerPad(admin, factory = CLANKER_FACTORY, name = "Clanker") {
+  const named = admin && !same(admin, ZERO) ? { admin: toChecksumAddress(admin) } : {};
+  return { kind: "proven", id: "clanker", name, address: factory, how: `${name}'s factory recorded its deployment`, guarantees: [], launcher: null, ...named };
+}
+var CLANKER_TOKEN_ABI = parseAbi(["function originalAdmin() view returns (address)"]);
+async function clankerOf(token, info, factory = CLANKER_FACTORY, name = "Clanker") {
+  if (same(info[0], ZERO)) return null;
+  const admin = await read2(CLANKER_TOKEN_ABI, token, "originalAdmin", []).then((a) => a, refusedIsNull);
+  return clankerPad(admin, factory, name);
+}
+function zoraPad(version3) {
+  if (version3 === 0) return null;
+  return {
+    kind: "proven",
+    id: "zora",
+    name: "Zora",
+    address: ZORA_FACTORY,
+    how: `Zora's coin factory recorded it (coin version ${version3}); the factory itself is upgradeable`,
+    guarantees: [],
+    launcher: null
+  };
+}
+function flaunchPad(tokenId, contract, label) {
+  if (tokenId === 0n) return null;
+  return {
+    kind: "proven",
+    id: "flaunch",
+    name: label,
+    address: toChecksumAddress(contract),
+    how: `${label} recorded it as Flaunch token #${tokenId}`,
+    guarantees: [],
+    launcher: null
+  };
+}
+function addressWord(raw, wordIndex) {
+  const start = 2 + wordIndex * 64;
+  if (raw.length < start + 64) return null;
+  const addr = `0x${raw.slice(start + 24, start + 64)}`;
+  return same(addr, ZERO) ? null : toChecksumAddress(addr);
+}
+async function virtualsOf(token) {
+  const data = encodeFunctionData({ abi: VIRTUALS_ABI, functionName: "tokenInfo", args: [token] });
+  const results = await Promise.all(
+    Object.entries(VIRTUALS_CONTRACTS).map(async ([contract, label]) => {
+      const raw = await ethCall(contract, data).catch(refusedIsNull);
+      if (!raw || raw.length < 2 + 64 * 3) return null;
+      const isDynamicTuple = raw.slice(2, 66).toLowerCase() === "0000000000000000000000000000000000000000000000000000000000000020";
+      const base = isDynamicTuple ? 1 : 0;
+      const creator = addressWord(raw, base);
+      const recordedToken = addressWord(raw, base + 1);
+      const agentToken = addressWord(raw, base + 3);
+      const matches = recordedToken && same(recordedToken, token) || agentToken && same(agentToken, token);
+      if (!creator || !matches) return null;
+      return {
+        kind: "proven",
+        id: "virtuals",
+        name: label,
+        address: toChecksumAddress(contract),
+        how: `${label}'s Bonding contract recorded its launch`,
+        guarantees: [],
+        launcher: creator
+      };
+    })
+  );
+  return results.find((r) => r !== null) ?? null;
+}
+async function mintClubOf(token) {
+  const data = encodeFunctionData({ abi: MINT_CLUB_ABI, functionName: "tokenBond", args: [token] });
+  const raw = await ethCall(MINT_CLUB_BOND, data).catch(refusedIsNull);
+  if (!raw) return null;
+  const creator = addressWord(raw, 0);
+  if (!creator) return null;
+  return {
+    kind: "proven",
+    id: "mintclub",
+    name: "Mint Club V2",
+    address: MINT_CLUB_BOND,
+    how: "Mint Club V2's Bond contract recorded its bonding curve",
+    guarantees: [],
+    launcher: creator
+  };
+}
+var refusedIsNull = (e) => {
+  if (e instanceof RpcRefusal) return null;
+  throw e;
+};
+async function launchpadOf(token, ours = launchOf(token)) {
+  const mine = await ours;
+  if (mine) return quadraPad(mine);
+  const flaunchChecks = Object.entries(FLAUNCH_CONTRACTS).map(
+    ([addr, label]) => read2(FLAUNCH_ABI, addr, "tokenId", [token]).then((id) => flaunchPad(id, addr, label)).catch(refusedIsNull)
+  );
+  const found = await Promise.all([
+    read2(BASEPAD_ABI, BASEPAD.factory, "infoOf", [token]).then((r) => basepadPad(r)),
+    read2(DOPPLER_ABI, DOPPLER_AIRLOCK, "getAssetData", [token]).then((r) => dopplerPad(r)),
+    read2(CLANKER_ABI, CLANKER_FACTORY, "deploymentInfoForToken", [token]).then((r) => clankerOf(token, r)),
+    read2(CLANKER_ABI, CLANKER_V5_FACTORY, "deploymentInfoForToken", [token]).then((r) => clankerOf(token, r, CLANKER_V5_FACTORY, "Clanker v5")).catch(refusedIsNull),
+    read2(ZORA_ABI, ZORA_FACTORY, "getVersionForDeployedCoin", [token]).then((r) => zoraPad(Number(r))),
+    ...flaunchChecks,
+    virtualsOf(token),
+    mintClubOf(token)
+  ]);
+  const proven = found.find((p) => p !== null);
+  if (token.toLowerCase().endsWith(FEEL_SUFFIX) && proven?.id !== "feel") {
+    return {
+      kind: "claimed",
+      name: "Feel.cash",
+      why: `its address ends in "${FEEL_SUFFIX}" like Feel.cash's launches, but Doppler's Airlock has no Feel.cash record of it${proven ? ` \u2014 it was made by ${proven.name}` : ""}`
+    };
+  }
+  if (proven) return proven;
+  const claims = await read2(BASEPAD_ABI, token, "factory", []).catch(refusedIsNull);
+  if (typeof claims === "string" && same(claims, BASEPAD.factory)) {
+    return { kind: "claimed", name: "basepad.si", why: "the token names basepad's factory as its maker, but the factory has no record of it" };
+  }
+  if (typeof claims === "string") {
+    const clankerName = CLANKER_FACTORIES[claims.toLowerCase()];
+    if (clankerName) {
+      const admin = await read2(CLANKER_TOKEN_ABI, token, "originalAdmin", []).then((a) => a, refusedIsNull);
+      return clankerPad(admin, toChecksumAddress(claims), clankerName);
+    }
+  }
+  return { kind: "unknown" };
+}
+var BASEPAD_LAUNCHED_TOPIC = toHex2(keccak2562(utf8("Launched(address,uint256,address,address,bytes32,int24,uint24,uint256,string)")));
+var DOPPLER_CREATE_TOPIC = toHex2(keccak2562(utf8("Create(address,address,address,address)")));
+function parsePadLogs(logs) {
+  const out = /* @__PURE__ */ new Map();
+  for (const l of listOf(logs)) {
+    if (!isObj(l)) continue;
+    const topics = listOf(l.topics).filter((t) => typeof t === "string");
+    const data = strOf(l.data) ?? "";
+    if (topics[0] === BASEPAD_LAUNCHED_TOPIC && topics[1]) out.set(`0x${topics[1].slice(-40)}`.toLowerCase(), "basepad.si");
+    else if (topics[0] === DOPPLER_CREATE_TOPIC && data.length >= 66) out.set(`0x${data.slice(26, 66)}`.toLowerCase(), "Doppler");
   }
   return out;
 }
-async function topHolders(token) {
-  return parseHolders(await getJson(SERVICE, `${BLOCKSCOUT}/tokens/${token}/holders`));
+async function padsBetween(from, to) {
+  const logs = await rpc("eth_getLogs", [
+    { address: [BASEPAD.factory, DOPPLER_AIRLOCK], topics: [[BASEPAD_LAUNCHED_TOPIC, DOPPLER_CREATE_TOPIC]], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }
+  ]);
+  return parsePadLogs(logs);
 }
 
-// src/skills/blocktime.ts
-var FAST_BLOCK = 53556127;
-var FAST_TIME = 1793901601;
-var SLOW_SECONDS = 2;
-var FAST_PER_SECOND = 5;
-function timeOf(block) {
-  return block <= FAST_BLOCK ? FAST_TIME - (FAST_BLOCK - block) * SLOW_SECONDS : FAST_TIME + Math.floor((block - FAST_BLOCK) / FAST_PER_SECOND);
+// src/skills/dexscreener.ts
+var SERVICE2 = "DexScreener";
+function parseMarkets(body) {
+  return listOf(body).filter(isObj).map((p) => ({
+    dex: strOf(p.dexId) ?? "?",
+    pair: strOf(p.pairAddress),
+    priceUsd: numOf(p.priceUsd),
+    liquidityUsd: numOf(objAt(p, "liquidity").usd),
+    volume24h: numOf(objAt(p, "volume").h24),
+    createdAt: numOf(p.pairCreatedAt),
+    quote: strOf(objAt(p, "quoteToken").symbol) ?? "?",
+    url: strOf(p.url),
+    buys24h: numOf(objAt(objAt(p, "txns"), "h24").buys),
+    sells24h: numOf(objAt(objAt(p, "txns"), "h24").sells),
+    change: {
+      m5: numOf(objAt(p, "priceChange").m5),
+      h1: numOf(objAt(p, "priceChange").h1),
+      h6: numOf(objAt(p, "priceChange").h6),
+      h24: numOf(objAt(p, "priceChange").h24)
+    },
+    base: strOf(objAt(p, "baseToken").address),
+    symbol: strOf(objAt(p, "baseToken").symbol),
+    marketCap: numOf(p.marketCap)
+  }));
 }
-function blockAt(seconds) {
-  return seconds <= FAST_TIME ? FAST_BLOCK - Math.floor((FAST_TIME - seconds) / SLOW_SECONDS) : FAST_BLOCK + Math.ceil((seconds - FAST_TIME) * FAST_PER_SECOND);
-}
-function blocksAgo(latest, minutes) {
-  return Math.max(0, Math.min(latest, blockAt(timeOf(latest) - minutes * 60)));
-}
-function minutesBetween(from, to) {
-  return Math.round((timeOf(to) - timeOf(from)) / 60);
-}
-
-// node_modules/viem/_esm/index.js
-init_exports();
-
-// node_modules/viem/_esm/utils/ens/namehash.js
-init_concat();
-init_toBytes();
-init_toHex();
-init_keccak256();
-
-// node_modules/viem/_esm/utils/ens/encodedLabelToLabelhash.js
-init_isHex();
-function encodedLabelToLabelhash(label) {
-  if (label.length !== 66)
-    return null;
-  if (label.indexOf("[") !== 0)
-    return null;
-  if (label.indexOf("]") !== 65)
-    return null;
-  const hash2 = `0x${label.slice(1, 65)}`;
-  if (!isHex(hash2))
-    return null;
-  return hash2;
-}
-
-// node_modules/viem/_esm/utils/ens/namehash.js
-function namehash(name) {
-  let result = new Uint8Array(32).fill(0);
-  if (!name)
-    return bytesToHex(result);
-  const labels = name.split(".");
-  for (let i = labels.length - 1; i >= 0; i -= 1) {
-    const hashFromEncodedLabel = encodedLabelToLabelhash(labels[i]);
-    const hashed = hashFromEncodedLabel ? toBytes(hashFromEncodedLabel) : keccak2562(stringToBytes(labels[i]), "bytes");
-    result = keccak2562(concat([result, hashed]), "bytes");
+function deepest(markets2) {
+  let best = null;
+  for (const m of markets2) {
+    if (best === null || (m.liquidityUsd ?? -1) > (best.liquidityUsd ?? -1)) best = m;
   }
-  return bytesToHex(result);
+  return best;
+}
+async function markets(token) {
+  return parseMarkets(await getJson(SERVICE2, `${PAIRS}/${token}`));
+}
+var BATCH = 30;
+var PAIRS = "https://api.dexscreener.com/tokens/v1/base";
+async function marketsOf(tokens) {
+  return tokens.length === 0 ? [] : parseMarkets(await getJson(SERVICE2, `${PAIRS}/${tokens.slice(0, BATCH).join(",")}`));
+}
+async function ethUsd() {
+  try {
+    return deepest(await markets(WETH.address))?.priceUsd ?? null;
+  } catch {
+    return null;
+  }
 }
 
-// node_modules/viem/_esm/index.js
-init_abis();
-init_decodeFunctionResult();
-init_encodeAbiParameters();
-init_encodeFunctionData();
-init_toHex();
-init_keccak256();
-
-// src/config/launchpad.ts
-var LAUNCHPAD_ABI = parseAbi([
-  "function launch(string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn) payable returns (address token)",
-  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
-  "function predictToken(address caller, bytes32 salt) view returns (address)",
-  "function TOTAL_SUPPLY() view returns (uint256)",
-  "function LP_FEE() view returns (uint24)",
-  "function CREATOR_SHARE_BPS() view returns (uint16)",
-  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
-  "function protocolRecipient() view returns (address)",
-  "function launches(address token) view returns ((address creator, address creatorRecipient, (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key))",
-  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)"
-]);
-var LAUNCHPAD_EXPECTS = {
-  /** one billion, 18 decimals */
-  supply: 10n ** 27n,
-  /** 1%, in hundredths of a basis point */
-  lpFee: 1e4,
-  /** 80% of every fee to the launcher, 20% to the protocol */
-  creatorShareBps: 8e3,
-  /** the ETH pair's opening price: ≈ 2×10^8 tokens per ETH (stock pairs' are set by the quote admin) */
-  startTick: 191200
-};
-var LAUNCHPAD_SPACING = 200;
-var LAUNCHPAD_V3_ABI = parseAbi([
-  "function launch(string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn, uint24 fee, address referrer) payable returns (address token)",
-  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
-  "function predictToken(address caller, bytes32 salt) view returns (address)",
-  "function TOTAL_SUPPLY() view returns (uint256)",
-  "function FEE_LOW() view returns (uint24)",
-  "function FEE_HIGH() view returns (uint24)",
-  "function TICK_SPACING() view returns (int24)",
-  "function CREATOR_SHARE_BPS() view returns (uint16)",
-  "function REFERRER_SHARE_BPS() view returns (uint16)",
-  "function approvedReferrers(address referrer) view returns (bool)",
-  "function referrerOf(address token) view returns (address)",
-  "function hook() view returns (address)",
-  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
-  "function protocolRecipient() view returns (address)",
-  "function launches(address token) view returns ((address creator, address creatorRecipient, (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key))",
-  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)",
-  "event LaunchFee(address indexed token, uint24 fee)",
-  "event Referred(address indexed token, address indexed referrer)"
-]);
-var LAUNCH_HOOK_ABI = parseAbi([
-  "function factory() view returns (address)",
-  "function startFee() view returns (uint24)",
-  "function window() view returns (uint32)",
-  "function schedules(bytes32 id) view returns (uint24 fee, uint40 openedAt)",
-  "function currentFee(bytes32 id) view returns (uint24)"
-]);
-var LAUNCHPAD_V3_EXPECTS = {
-  supply: 10n ** 27n,
-  /** 1% and 3%, in hundredths of a basis point — the only two fees `launch` accepts */
-  feeLow: 1e4,
-  feeHigh: 3e4,
-  creatorShareBps: 8e3,
-  /** a recorded referrer's share, out of the protocol's 20%: 80 / 5 / 15 */
-  referrerShareBps: 500,
-  tickSpacing: 200,
-  /** the LP fee at the second a pool opens: 50% */
-  startFee: 5e5,
-  /** seconds for it to fall to the coin's chosen fee */
-  window: 15
-};
-var DYNAMIC_FEE_FLAG = 8388608;
-function feePercent(fee) {
-  return `${(fee / 1e4).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+// src/skills/types.ts
+function row(label, value2, extra = {}) {
+  return { label, value: value2, ...extra };
 }
 
-// src/config/launchpads.ts
-var BASEPAD = {
-  factory: "0xad60Fe9e5601500449c7d0a87908636a0920307F",
-  /** `LaunchLocker` (Sourcify exact match): no function moves, burns or decreases a position; `collect` removes zero liquidity */
-  locker: "0x93c137BC5b5449D6202D8BdCf1CA398F3E2781c5",
-  /** basepad's share of every collect, and the launcher's recipients' share — constants in the verified source, read back on chain */
-  platformBps: 500,
-  creatorBps: 9500
-};
-var BASEPAD_ABI = parseAbi([
-  "function infoOf(address token) view returns (uint256 tokenId, address launcher, address quote, int24 startTick, uint24 lpFee)",
-  /** every basepad `LaunchToken` names the factory that made it — an impostor can claim the same */
-  "function factory() view returns (address)",
-  "event Launched(address indexed token, uint256 indexed tokenId, address indexed launcher, address quote, bytes32 poolId, int24 startTick, uint24 lpFee, uint256 supply, string metadataURI)"
-]);
-var DOPPLER_AIRLOCK = "0x660eAaEdEBc968f8f3694354FA8EC0b4c5Ba8D12";
-var DOPPLER_NOOP_MIGRATOR = "0x6ddfED58D238Ca3195E49d8ac3d4cEa6386E5C33";
-var DOPPLER_ABI = parseAbi([
-  "function getAssetData(address asset) view returns (address numeraire, address timelock, address governance, address liquidityMigrator, address poolInitializer, address pool, address migrationPool, uint256 numTokensToSell, uint256 totalSupply, address integrator)",
-  "event Create(address asset, address indexed numeraire, address initializer, address poolOrHook)"
-]);
-var FEEL_INTEGRATOR = "0x3879B1Ee8389FfeFb7afd51b1bafb9fAF23d6699";
-var FEEL_SUFFIX = "fee1";
-var CLANKER_FACTORY = "0xE85A59c628F7d27878ACeB4bf3b35733630083a9";
-var CLANKER_V5_FACTORY = "0x572e88D3cD7f23E4241EB6ceDD96667271bF09A0";
-var CLANKER_FACTORIES = {
-  "0x250c9fb2b411b48273f69879007803790a6aea47": "Clanker v0",
-  "0x9b84fce5dcd9a38d2d01d5d72373f6b6b067c3e1": "Clanker v1",
-  "0x732560fa1d1a76350b1a500155ba978031b53833": "Clanker v2",
-  "0x375c15db32d28cecdcab5c03ab889bf15cbd2c5e": "Clanker v3",
-  "0x71cdc0bdf30f5601fb0ac80cf1d20b771342c035": "Clanker v3",
-  "0x2a787b2362021cc3eea3c24c4748a6cd5b687382": "Clanker v3.1",
-  [CLANKER_FACTORY.toLowerCase()]: "Clanker v4",
-  [CLANKER_V5_FACTORY.toLowerCase()]: "Clanker v5"
-};
-var CLANKER_ABI = parseAbi(["function deploymentInfoForToken(address token) view returns (address token, address hook, address locker)"]);
-var ZORA_FACTORY = "0x777777751622c0d3258f214F9DF38E35BF45baF3";
-var ZORA_ABI = parseAbi(["function getVersionForDeployedCoin(address coin) view returns (uint8)"]);
-var FLAUNCH_CONTRACTS = {
-  "0x6a53f8b799be11a2a3264ef0bff183dcb12d9571": "Flaunch v1.0",
-  "0xb4512bf57d50fbcb64a3adf8b17a79b2a204c18c": "Flaunch v1.1",
-  "0x0cf6bdf0a85a9d6763361037985b76c8893553af": "Flaunch v1.2",
-  "0x516af52d0c629b5e378da4dc64ecb0744ce10109": "Flaunch v1.3",
-  "0xc5b2e8f197407263f4b62a35c71bfc394ecf95d5": "Flaunch (AnyFlaunch)"
-};
-var FLAUNCH_HOOKS = {
-  "0xb903b0ab7bcee8f5e4d8c9b10a71aac7135d6fdc": "Flaunch v1.2",
-  "0x23321f11a6d44fd1ab790044fdfde5758c902fdc": "Flaunch v1.3",
-  "0x8dc3b85e1dc1c846ebf3971179a751896842e5dc": "Flaunch (AnyPositionManager)",
-  "0xe753a351fb498051a09dc130fcc29aebc76525dc": "Flaunch (vested)"
-};
-var FLAUNCH_ABI = parseAbi(["function tokenId(address memecoin) view returns (uint256)"]);
-var VIRTUALS_BONDING = "0xF66DeA7b3e897cD44A5a231c61B6B4423d613259";
-var VIRTUALS_BONDING_V2 = "0x3Ae599aF771bAAE833b040C6f1389FFE134D014A";
-var VIRTUALS_CONTRACTS = {
-  [VIRTUALS_BONDING.toLowerCase()]: "Virtuals Protocol",
-  [VIRTUALS_BONDING_V2.toLowerCase()]: "Virtuals Protocol (BondingV2)"
-};
-var VIRTUALS_ABI = parseAbi(["function tokenInfo(address token) view returns (address)"]);
-var MINT_CLUB_BOND = "0xc5a076cad94176c2996B32d8466Be1cE757FAa27";
-var MINT_CLUB_ABI = parseAbi(["function tokenBond(address token) view returns (address)"]);
-var APESTORE_CONTRACT = "0x0bf8edd756ff6caf3f583d67a9fd8b237e40f58a";
-var KNOWN_LAUNCHPADS = {
-  [BASEPAD.factory.toLowerCase()]: { id: "basepad", name: "basepad.si" },
-  [DOPPLER_AIRLOCK.toLowerCase()]: { id: "doppler", name: "Doppler" },
-  [ZORA_FACTORY.toLowerCase()]: { id: "zora", name: "Zora" },
-  [VIRTUALS_BONDING.toLowerCase()]: { id: "virtuals", name: "Virtuals Protocol" },
-  [VIRTUALS_BONDING_V2.toLowerCase()]: { id: "virtuals", name: "Virtuals Protocol" },
-  [MINT_CLUB_BOND.toLowerCase()]: { id: "mintclub", name: "Mint Club V2" },
-  [APESTORE_CONTRACT.toLowerCase()]: { id: "apestore", name: "Ape.Store" },
-  ...Object.fromEntries(Object.entries(CLANKER_FACTORIES).map(([addr, name]) => [addr.toLowerCase(), { id: "clanker", name }])),
-  ...Object.fromEntries(Object.entries(FLAUNCH_CONTRACTS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }])),
-  ...Object.fromEntries(Object.entries(FLAUNCH_HOOKS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }]))
+// src/skills/radar.ts
+var DEFAULT_MINUTES = 60;
+var MAX_MINUTES = 180;
+var SHOWN = 15;
+var PRICED = 4 * BATCH;
+var INITIALIZE_TOPIC = toHex2(keccak2562(utf8("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")));
+var NATIVE2 = "0x0000000000000000000000000000000000000000";
+var KNOWN_QUOTES = /* @__PURE__ */ new Set([NATIVE2, WETH.address.toLowerCase(), USDC.address.toLowerCase()]);
+var SWAP_CUT = /* @__PURE__ */ new Set(["beforeSwapReturnsDelta", "afterSwapReturnsDelta"]);
+var word = (data, i) => data.slice(2 + 64 * i, 2 + 64 * (i + 1));
+var addressIn = (hex32) => `0x${hex32.slice(-40)}`.toLowerCase();
+function parseLaunches(logs) {
+  const raw = listOf(logs).flatMap((l) => {
+    if (!isObj(l)) return [];
+    const topics = listOf(l.topics).filter((t) => typeof t === "string");
+    const data = strOf(l.data);
+    const block = strOf(l.blockNumber);
+    if (topics.length < 4 || !data || data.length < 2 + 64 * 3 || !block) return [];
+    return [{ pool: topics[1].toLowerCase(), c0: addressIn(topics[2]), c1: addressIn(topics[3]), hook: addressIn(word(data, 2)), block: Number(BigInt(block)) }];
+  });
+  const seen = /* @__PURE__ */ new Map();
+  for (const r of raw) for (const c of [r.c0, r.c1]) seen.set(c, (seen.get(c) ?? 0) + 1);
+  return raw.map((r) => {
+    const tokenIs0 = KNOWN_QUOTES.has(r.c1) || !KNOWN_QUOTES.has(r.c0) && seen.get(r.c0) < seen.get(r.c1);
+    return { pool: r.pool, token: tokenIs0 ? r.c0 : r.c1, quote: tokenIs0 ? r.c1 : r.c0, hook: r.hook, block: r.block };
+  });
+}
+function parseHookInfo(body) {
+  return isObj(body) ? { name: strOf(body.name), verified: body.is_verified === true } : { name: null, verified: false };
+}
+function takesSwapCut(hook) {
+  return readHookAddress(hook).granted.some((p) => SWAP_CUT.has(p.name));
+}
+function scoreLaunch(launch, market, hook) {
+  const flags = [];
+  if (launch.hook !== NATIVE2 && hook === null) {
+    flags.push({ text: takesSwapCut(launch.hook) ? "hook can take a cut of swaps; whether it is verified was not checked" : "hook not checked", tone: "warn" });
+  } else if (launch.hook !== NATIVE2 && takesSwapCut(launch.hook)) {
+    flags.push(hook?.verified ? { text: "hook takes a cut of swaps", tone: "warn" } : { text: "UNVERIFIED hook can take a cut of swaps", tone: "bad" });
+  } else if (launch.hook !== NATIVE2 && !hook?.verified) flags.push({ text: "unverified hook", tone: "warn" });
+  if (market) {
+    const buys = market.buys24h ?? 0;
+    const sells = market.sells24h ?? 0;
+    if (buys >= 10 && sells === 0) flags.push({ text: `${buys} buys and not one sell`, tone: "bad" });
+    if (market.liquidityUsd !== null && market.liquidityUsd < 1e3) flags.push({ text: "under $1k liquidity", tone: "warn" });
+  }
+  return { launch, market, flags };
+}
+function riskScore(s) {
+  const bad = s.flags.filter((f) => f.tone === "bad").length;
+  const warn = s.flags.length - bad;
+  return Math.max(0, 100 - 35 * bad - 10 * warn);
+}
+function padName(hook, info) {
+  if (hook === NATIVE2) return "no hook";
+  if (info?.name) return info.name;
+  return `hook ${short(hook)}`;
+}
+var plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+var activity = (m) => m ? (m.buys24h ?? 0) + (m.sells24h ?? 0) : 0;
+function launchRow(s, pad3, latest) {
+  const m = s.market;
+  const ago2 = Math.max(1, minutesBetween(s.launch.block, latest));
+  const tone = s.flags.some((f) => f.tone === "bad") ? "bad" : s.flags.length ? "warn" : "ok";
+  const parts = [
+    `score ${riskScore(s)}/100`,
+    `${ago2} min ago`,
+    m.liquidityUsd === null ? "liquidity not reported" : `liq ${usd(m.liquidityUsd)}`,
+    `${plural(m.buys24h ?? 0, "buy", "buys")} / ${plural(m.sells24h ?? 0, "sell", "sells")}`,
+    ...s.flags.map((f) => f.text)
+  ];
+  return row(`${m.symbol?.trim() || short(s.launch.token)} \xB7 ${pad3}`, parts.join(" \xB7 "), { tone, ...m.url ? { href: m.url } : {}, next: `verdict ${s.launch.token}` });
+}
+async function radar(minutes) {
+  const latest = Number(quantity(await rpc("eth_blockNumber"), "the latest block"));
+  const from = blocksAgo(latest, minutes);
+  const logs = await rpc("eth_getLogs", [
+    { address: UNISWAP_V4_POOL_MANAGER, topics: [INITIALIZE_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${latest.toString(16)}` }
+  ]);
+  const launches = parseLaunches(logs).reverse();
+  const newest = [...new Map(launches.map((l) => [l.token, l])).values()];
+  const batches = [];
+  for (let i = 0; i < Math.min(newest.length, PRICED); i += BATCH) batches.push(newest.slice(i, i + BATCH).map((l) => l.token));
+  let priced = null;
+  try {
+    priced = (await Promise.all(batches.map(marketsOf))).flat();
+  } catch {
+    priced = null;
+  }
+  const byPool = new Map((priced ?? []).flatMap((m) => m.pair ? [[m.pair.toLowerCase(), m]] : []));
+  const marketOf = (l) => byPool.get(l.pool) ?? null;
+  const counts = /* @__PURE__ */ new Map();
+  for (const l of launches) counts.set(l.hook, (counts.get(l.hook) ?? 0) + 1);
+  const shown = newest.filter((l) => activity(marketOf(l)) > 0).sort((a, b) => activity(marketOf(b)) - activity(marketOf(a))).slice(0, SHOWN);
+  const busy = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([h]) => h);
+  const hooks = [.../* @__PURE__ */ new Set([...busy, ...shown.map((l) => l.hook)])].filter((h) => h !== NATIVE2);
+  const infos = new Map(
+    await Promise.all(
+      hooks.map(async (h) => [h, await getJson("Blockscout", `${BLOCKSCOUT}/addresses/${h}`).then(parseHookInfo, () => null)])
+    )
+  );
+  const [ours, pads] = await Promise.all([
+    launchedBetween(from, latest).catch(() => /* @__PURE__ */ new Set()),
+    padsBetween(from, latest).catch(() => /* @__PURE__ */ new Map())
+  ]);
+  const pad3 = (l) => ours.has(l.token) ? `${BRAND.name} launchpad` : pads.get(l.token) ?? padName(l.hook, infos.get(l.hook) ?? null);
+  const traded = newest.filter((l) => activity(marketOf(l)) > 0).length;
+  const busiest = busy.map((h) => `${padName(h, infos.get(h) ?? null)} ${counts.get(h)}`).join(", ");
+  const rows = [
+    row("Pools opened", launches.length ? `${launches.length} on Uniswap v4 in the last ${minutes} min \u2014 ${busiest}` : `none on Uniswap v4 in the last ${minutes} min`),
+    ...priced === null ? [row("Trading", "not checked \u2014 DexScreener could not be read", { tone: "warn" })] : [row("Trading", `${traded} of ${newest.length} new tokens have trades`)],
+    ...shown.map((l) => launchRow(scoreLaunch(l, marketOf(l), infos.get(l.hook) ?? null), pad3(l), latest))
+  ];
+  return {
+    title: `Launch Radar \u2014 last ${minutes} min`,
+    rows,
+    notes: [
+      "Read from the chain: every Uniswap v4 pool initialized in the window. Pools on Uniswap v3 and Aerodrome are not in this list yet.",
+      "Busiest first. A hook that can take a cut of swaps is how a v4 token charges a tax \u2014 from a verified launchpad that is its disclosed fee, from an unverified hook it is an unknown cut.",
+      ...newest.length > PRICED ? [`Only the newest ${PRICED} of ${newest.length} new tokens were priced.`] : [],
+      "Each launch has a score out of 100 from the quick checks above (\u221235 a red flag, \u221210 an amber one) \u2014 a first look, not a verdict: run `verdict <token>` for a simulated buy-and-sell, the holders and the launcher."
+    ],
+    sources: ["Base (eth_getLogs: v4 pools, and basepad's and Doppler's launch logs)", "Blockscout", "DexScreener"]
+  };
+}
+var radarSkill = {
+  id: "radar",
+  title: "Launch Radar",
+  summary: "What launched on Base in the last hour \u2014 read from the chain, busiest first, each flagged.",
+  args: [{ name: "minutes", hint: `${DEFAULT_MINUTES} (max ${MAX_MINUTES})`, optional: true }],
+  run([input = ""]) {
+    const text = input.trim();
+    const minutes = text === "" ? DEFAULT_MINUTES : Number(text);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES) {
+      return Promise.reject(new Error(`Minutes must be a whole number from 1 to ${MAX_MINUTES}.`));
+    }
+    return radar(minutes);
+  }
 };
 
 // src/skills/origin.ts
-var SERVICE2 = "Blockscout";
+var SERVICE3 = "Blockscout";
 var BLOCK_SLACK = 450;
 var ARCHIVE_RPC = [
   BASE.rpcFallback,
@@ -4347,8 +5714,8 @@ async function poolLaunch(pool, createdAt) {
   if (earlier) return earlier;
   return probe(block + slack + 1n, block + slack * 3n).catch(() => null);
 }
-async function launchTx(token, pairs) {
-  const record = await getJson(SERVICE2, `${BLOCKSCOUT}/addresses/${token}`);
+async function launchTx2(token, pairs) {
+  const record = await getJson(SERVICE3, `${BLOCKSCOUT}/addresses/${token}`);
   const creator = isObj(record) ? strOf(record.creator_address_hash) : null;
   const creation = isObj(record) ? strOf(record.creation_transaction_hash) : null;
   if (creation) return { hash: creation, creator };
@@ -4359,20 +5726,20 @@ async function launchTx(token, pairs) {
   return null;
 }
 async function launcherProfile(address, factory) {
-  return summarize(address, factory, parseHistory(await getJson(SERVICE2, `${BLOCKSCOUT}/addresses/${address}/transactions`)));
+  return summarize(address, factory, parseHistory(await getJson(SERVICE3, `${BLOCKSCOUT}/addresses/${address}/transactions`)));
 }
 function atLeastOne(l) {
   return l.factoryCalls > 0 ? l : { ...l, factoryCalls: 1, callsComplete: false };
 }
 var DELEGATED = /^0xef0100/i;
-var same = (a, b) => a.toLowerCase() === b.toLowerCase();
+var same2 = (a, b) => a.toLowerCase() === b.toLowerCase();
 async function originOf(token, pairs, pad3 = null) {
   const padVia = pad3 ? { address: pad3.address, name: pad3.name } : null;
   if (pad3?.launcher) return { via: padVia, launcher: atLeastOne(await launcherProfile(pad3.launcher, pad3.address)) };
-  const found = await launchTx(token, pairs);
+  const found = await launchTx2(token, pairs);
   if (!found) return padVia ? { via: padVia, launcher: null, relay: "no launch transaction on record" } : null;
   if (!found.hash) return { via: padVia ?? { address: found.creator, name: KNOWN_LAUNCHPADS[found.creator.toLowerCase()].name }, launcher: null, relay: "no launch transaction on record" };
-  const tx = await getJson(SERVICE2, `${BLOCKSCOUT}/transactions/${found.hash}`);
+  const tx = await getJson(SERVICE3, `${BLOCKSCOUT}/transactions/${found.hash}`);
   const from = isObj(tx) && isObj(tx.from) ? strOf(tx.from.hash) : null;
   if (!isObj(tx) || !from) return padVia ? { via: padVia, launcher: null, relay: "no launch transaction on record" } : null;
   const to = isObj(tx.to) ? strOf(tx.to.hash) : null;
@@ -4383,10 +5750,10 @@ async function originOf(token, pairs, pad3 = null) {
     if (bundle) return { via: padVia, launcher: null, relay: "an ERC-4337 bundle" };
     return { via: padVia, launcher: atLeastOne(await launcherProfile(from, padVia.address)) };
   }
-  const creator = found.creator && !same(found.creator, from) ? found.creator : null;
+  const creator = found.creator && !same2(found.creator, from) ? found.creator : null;
   if (creator) {
     const known = KNOWN_LAUNCHPADS[creator.toLowerCase()]?.name ?? null;
-    const via = { address: creator, name: (to && same(to, creator) ? toName : null) ?? known };
+    const via = { address: creator, name: (to && same2(to, creator) ? toName : null) ?? known };
     if (bundle) return { via, launcher: null, relay: "an ERC-4337 bundle" };
     const l = await launcherProfile(from, creator);
     return { via, launcher: atLeastOne(l) };
@@ -4394,61 +5761,13 @@ async function originOf(token, pairs, pad3 = null) {
   if (bundle) return { via: null, launcher: null, relay: "an ERC-4337 bundle" };
   if (!to) return { via: null, launcher: await launcherProfile(from, null) };
   const code = String(await rpc("eth_getCode", [from, "latest"]));
-  if (same(to, from) || DELEGATED.test(code)) return { via: null, launcher: await launcherProfile(from, null), relay: "an EIP-7702 smart account" };
+  if (same2(to, from) || DELEGATED.test(code)) return { via: null, launcher: await launcherProfile(from, null), relay: "an EIP-7702 smart account" };
   return { via: { address: to, name: toName }, launcher: atLeastOne(await launcherProfile(from, to)) };
 }
 
-// src/skills/dexscreener.ts
-var SERVICE3 = "DexScreener";
-function parseMarkets(body) {
-  return listOf(body).filter(isObj).map((p) => ({
-    dex: strOf(p.dexId) ?? "?",
-    pair: strOf(p.pairAddress),
-    priceUsd: numOf(p.priceUsd),
-    liquidityUsd: numOf(objAt(p, "liquidity").usd),
-    volume24h: numOf(objAt(p, "volume").h24),
-    createdAt: numOf(p.pairCreatedAt),
-    quote: strOf(objAt(p, "quoteToken").symbol) ?? "?",
-    url: strOf(p.url),
-    buys24h: numOf(objAt(objAt(p, "txns"), "h24").buys),
-    sells24h: numOf(objAt(objAt(p, "txns"), "h24").sells),
-    change: {
-      m5: numOf(objAt(p, "priceChange").m5),
-      h1: numOf(objAt(p, "priceChange").h1),
-      h6: numOf(objAt(p, "priceChange").h6),
-      h24: numOf(objAt(p, "priceChange").h24)
-    },
-    base: strOf(objAt(p, "baseToken").address),
-    symbol: strOf(objAt(p, "baseToken").symbol),
-    marketCap: numOf(p.marketCap)
-  }));
-}
-function deepest(markets2) {
-  let best = null;
-  for (const m of markets2) {
-    if (best === null || (m.liquidityUsd ?? -1) > (best.liquidityUsd ?? -1)) best = m;
-  }
-  return best;
-}
-async function markets(token) {
-  return parseMarkets(await getJson(SERVICE3, `${PAIRS}/${token}`));
-}
-var BATCH = 30;
-var PAIRS = "https://api.dexscreener.com/tokens/v1/base";
-async function marketsOf(tokens) {
-  return tokens.length === 0 ? [] : parseMarkets(await getJson(SERVICE3, `${PAIRS}/${tokens.slice(0, BATCH).join(",")}`));
-}
-async function ethUsd() {
-  try {
-    return deepest(await markets(WETH.address))?.priceUsd ?? null;
-  } catch {
-    return null;
-  }
-}
-
 // src/skills/launchpad.ts
-var LAUNCHED_TOPIC = toHex(keccak256(utf8("Launched(address,address,bytes32,uint256,uint256)")));
-var ZERO = "0x0000000000000000000000000000000000000000";
+var LAUNCHED_TOPIC = toHex2(keccak2562(utf8("Launched(address,address,bytes32,uint256,uint256)")));
+var ZERO2 = "0x0000000000000000000000000000000000000000";
 var topicAddress = (t) => t ? toChecksumAddress(`0x${t.slice(-40)}`) : null;
 function factories() {
   return [CONTRACTS.launchFactoryV3, CONTRACTS.launchFactory, CONTRACTS.launchFactoryV1].filter((f) => f !== null);
@@ -4460,7 +5779,7 @@ async function launchOf(token) {
   for (const factory of factories()) {
     const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
     const record = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(factory, data) });
-    if (record.creator !== ZERO) {
+    if (record.creator !== ZERO2) {
       return { factory, creator: toChecksumAddress(record.creator), creatorRecipient: toChecksumAddress(record.creatorRecipient) };
     }
   }
@@ -4521,6 +5840,15 @@ async function launchesBy(creator) {
   if (failed2 && launches.length === 0) throw failed2.reason;
   return { launches, complete: failed2 === void 0 && ok.every((e) => e.complete) };
 }
+async function pendingFees(factory, token) {
+  const launches = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
+  const collect = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "collect", args: [token] });
+  const [record, fees] = await Promise.all([ethCall(factory, launches), ethCall(factory, collect)]);
+  const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: record });
+  const [amount0, amount1] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "collect", data: fees });
+  const tokenIs1 = key.currency1.toLowerCase() === token.toLowerCase();
+  return { quote: tokenIs1 ? key.currency0 : key.currency1, inQuote: tokenIs1 ? amount0 : amount1, inToken: tokenIs1 ? amount1 : amount0 };
+}
 async function launchpadOrigin(record) {
   const [launcher, made] = await Promise.all([launcherProfile(record.creator, null), launchesBy(record.creator)]);
   return {
@@ -4531,9 +5859,9 @@ async function launchpadOrigin(record) {
 }
 var POOLS_SLOT = 6n;
 var EXTSLOAD = parseAbi(["function extsload(bytes32 slot) view returns (bytes32)"]);
-var ETH_QUOTE = "0x0000000000000000000000000000000000000000";
+var ETH_QUOTE2 = "0x0000000000000000000000000000000000000000";
 function poolIdOf(key) {
-  return keccak2562(
+  return keccak256(
     encodeAbiParameters(parseAbiParameters("address, address, uint24, int24, address"), [
       key.currency0,
       key.currency1,
@@ -4544,7 +5872,7 @@ function poolIdOf(key) {
   );
 }
 function slot0Of(key) {
-  return keccak2562(encodeAbiParameters(parseAbiParameters("bytes32, uint256"), [poolIdOf(key), POOLS_SLOT]));
+  return keccak256(encodeAbiParameters(parseAbiParameters("bytes32, uint256"), [poolIdOf(key), POOLS_SLOT]));
 }
 async function coinFeeOf(factory, token) {
   const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
@@ -4563,11 +5891,11 @@ async function coinFeeOf(factory, token) {
   if (fee === 0) throw new Error(`the hook ${key.hooks} has no fee schedule for ${token}'s pool`);
   return { fee, opening: { startFee, window, openedAt } };
 }
-var REFERRED_TOPIC = toHex(keccak256(utf8("Referred(address,address)")));
+var REFERRED_TOPIC = toHex2(keccak2562(utf8("Referred(address,address)")));
 async function referrerOf(factory, token) {
   const data = encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "referrerOf", args: [token] });
   const at = decodeFunctionResult({ abi: LAUNCHPAD_V3_ABI, functionName: "referrerOf", data: await ethCall(factory, data) });
-  return at.toLowerCase() === ZERO ? null : toChecksumAddress(at);
+  return at.toLowerCase() === ZERO2 ? null : toChecksumAddress(at);
 }
 async function v3ReferrerOf(record, token) {
   if (!record || !isV3(record.factory)) return null;
@@ -4591,7 +5919,7 @@ async function poolValue(factory, token, usdOf = quoteUsd) {
   const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(factory, data) });
   const tokenIs0 = key.currency0.toLowerCase() === token.toLowerCase();
   const quote2 = tokenIs0 ? key.currency1 : key.currency0;
-  const eth = quote2.toLowerCase() === ETH_QUOTE;
+  const eth = quote2.toLowerCase() === ETH_QUOTE2;
   const word2 = await ethCall(UNISWAP_V4_POOL_MANAGER, encodeFunctionData({ abi: EXTSLOAD, functionName: "extsload", args: [slot0Of(key)] }));
   const sqrtPriceX96 = BigInt(word2) & (1n << 160n) - 1n;
   if (sqrtPriceX96 === 0n) throw new Error("its pool is not initialized");
@@ -4606,1438 +5934,8 @@ async function poolValue(factory, token, usdOf = quoteUsd) {
   };
 }
 async function quoteUsd(quote2) {
-  return quote2.toLowerCase() === ETH_QUOTE ? ethUsd() : markets(quote2).then((m) => deepest(m)?.priceUsd ?? null, () => null);
+  return quote2.toLowerCase() === ETH_QUOTE2 ? ethUsd() : markets(quote2).then((m) => deepest(m)?.priceUsd ?? null, () => null);
 }
-
-// src/lib/amount.ts
-var DECIMAL = /^\d*\.?\d*$/;
-function parseAmount(input, decimals) {
-  assertDecimals(decimals);
-  const text = input.trim();
-  if (!text || text === ".") throw new Error("Enter an amount.");
-  if (!DECIMAL.test(text)) {
-    throw new Error(`"${input}" is not a plain decimal number.`);
-  }
-  const [whole = "", fraction = ""] = text.split(".");
-  if (fraction.length > decimals) {
-    throw new Error(
-      `This token has ${decimals} decimals, so ${fraction.length} decimal places cannot be represented. Nothing was rounded.`
-    );
-  }
-  const padded = fraction.padEnd(decimals, "0");
-  return BigInt(`${whole || "0"}${padded}`);
-}
-function formatAmount(value2, decimals) {
-  assertDecimals(decimals);
-  if (value2 < 0n) throw new Error("Amount cannot be negative.");
-  if (decimals === 0) return value2.toString();
-  const unit = 10n ** BigInt(decimals);
-  const whole = value2 / unit;
-  const fraction = (value2 % unit).toString().padStart(decimals, "0").replace(/0+$/, "");
-  return fraction ? `${whole}.${fraction}` : whole.toString();
-}
-function assertDecimals(decimals) {
-  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
-    throw new Error(`decimals must be an integer in 0..36, got ${decimals}.`);
-  }
-}
-
-// src/skills/format.ts
-function short(address) {
-  return `${address.slice(0, 6)}\u2026${address.slice(-4)}`;
-}
-function tokenAmount(raw, decimals, digits = 4) {
-  const exact = formatAmount(raw, decimals);
-  const [whole = "0", frac = ""] = exact.split(".");
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  const kept = frac.slice(0, digits).replace(/0+$/, "");
-  if (grouped === "0" && kept === "" && raw > 0n) return `<0.${"0".repeat(digits - 1)}1`;
-  return kept ? `${grouped}.${kept}` : grouped;
-}
-function usd(value2) {
-  if (value2 > 0 && value2 < 0.01) return "<$0.01";
-  return `$${value2.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-function price(value2) {
-  if (value2 >= 1) return usd(value2);
-  return `$${value2.toLocaleString("en-US", { maximumSignificantDigits: 4 })}`;
-}
-var SUBSCRIPT = "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089";
-var SUBSCRIPT_FROM = 4;
-function compact(n, sig = 4) {
-  if (n === null || n === void 0 || !Number.isFinite(n) || n < 0) return "not read";
-  if (n === 0) return "0";
-  if (n >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const [mantissa, exp] = n.toExponential(sig + 3).split("e");
-  const zeros = -Number(exp) - 1;
-  if (zeros < 0) return `0.${"9".repeat(sig)}`;
-  const digits = mantissa.replace(".", "").slice(0, sig).replace(/0+$/, "");
-  if (zeros < SUBSCRIPT_FROM) return `0.${"0".repeat(zeros)}${digits}`;
-  const count = String(zeros).split("").map((d) => SUBSCRIPT[Number(d)]).join("");
-  return `0.0${count}${digits}`;
-}
-function quoteWords(n) {
-  return compact(n);
-}
-var explorer = {
-  address: (a) => `${BASE.explorer}/address/${a}`,
-  token: (a) => `${BASE.explorer}/token/${a}`,
-  tx: (h) => `${BASE.explorer}/tx/${h}`
-};
-
-// src/skills/launchpads.ts
-var ZERO2 = "0x0000000000000000000000000000000000000000";
-var DEAD = "0x000000000000000000000000000000000000dead";
-var same2 = (a, b) => a.toLowerCase() === b.toLowerCase();
-var pct = (n) => `${Number(n.toFixed(2))}%`;
-async function read(abi, to, functionName, args) {
-  const data = encodeFunctionData({ abi, functionName, args });
-  return decodeFunctionResult({ abi, functionName, data: await ethCall(to, data) });
-}
-function quadraPad(record) {
-  return {
-    kind: "proven",
-    id: "quadra",
-    name: `${BRAND.name}'s launchpad`,
-    address: record.factory,
-    how: "the factory's own launch record",
-    guarantees: ["fixed supply with no admin", "liquidity locked by the launchpad contract forever"],
-    launcher: record.creator
-  };
-}
-function basepadPad(info) {
-  const [tokenId, launcher, , , lpFee] = info;
-  if (tokenId === 0n) return null;
-  return {
-    kind: "proven",
-    id: "basepad",
-    name: "basepad.si",
-    address: BASEPAD.factory,
-    how: `basepad's factory recorded it as launch #${tokenId}`,
-    guarantees: [
-      "fixed supply; the token has no owner, mint, pause, blacklist or tax",
-      "the whole supply was placed in one Uniswap v4 position held by an ownerless locker with no withdraw path",
-      lpFee === 0 ? "no pool fee" : `${pct(lpFee / 1e4)} pool fee: ${BASEPAD.creatorBps / 100}% to the creator's recipients, ${BASEPAD.platformBps / 100}% to basepad`
-    ],
-    launcher: toChecksumAddress(launcher)
-  };
-}
-function dopplerPad(data) {
-  const [, , governance, migrator, initializer, , , forSale, supply, integrator] = data;
-  if (same2(initializer, ZERO2)) return null;
-  const feel = same2(integrator, FEEL_INTEGRATOR);
-  const guarantees = [
-    ...supply > 0n ? [`${pct(Number(forSale * 10000n / supply) / 100)} of the supply sold through its pool`] : [],
-    ...same2(governance, DEAD) ? ["no governance"] : [],
-    ...same2(migrator, DOPPLER_NOOP_MIGRATOR) ? ["its liquidity never migrates (Doppler's NoOpMigrator)"] : []
-  ];
-  return {
-    kind: "proven",
-    id: feel ? "feel" : "doppler",
-    name: feel ? "Feel.cash" : "Doppler",
-    address: DOPPLER_AIRLOCK,
-    how: feel ? "Doppler's Airlock recorded it with Feel.cash as the integrator" : `Doppler's Airlock recorded it (integrator ${short(integrator)})`,
-    guarantees,
-    // the Airlock records no launcher, and Feel.cash sends every launch from its own wallet (MEASURED: 5 of 5)
-    launcher: null
-  };
-}
-function clankerPad(admin, factory = CLANKER_FACTORY, name = "Clanker") {
-  const named = admin && !same2(admin, ZERO2) ? { admin: toChecksumAddress(admin) } : {};
-  return { kind: "proven", id: "clanker", name, address: factory, how: `${name}'s factory recorded its deployment`, guarantees: [], launcher: null, ...named };
-}
-var CLANKER_TOKEN_ABI = parseAbi(["function originalAdmin() view returns (address)"]);
-async function clankerOf(token, info, factory = CLANKER_FACTORY, name = "Clanker") {
-  if (same2(info[0], ZERO2)) return null;
-  const admin = await read(CLANKER_TOKEN_ABI, token, "originalAdmin", []).then((a) => a, refusedIsNull);
-  return clankerPad(admin, factory, name);
-}
-function zoraPad(version3) {
-  if (version3 === 0) return null;
-  return {
-    kind: "proven",
-    id: "zora",
-    name: "Zora",
-    address: ZORA_FACTORY,
-    how: `Zora's coin factory recorded it (coin version ${version3}); the factory itself is upgradeable`,
-    guarantees: [],
-    launcher: null
-  };
-}
-function flaunchPad(tokenId, contract, label) {
-  if (tokenId === 0n) return null;
-  return {
-    kind: "proven",
-    id: "flaunch",
-    name: label,
-    address: toChecksumAddress(contract),
-    how: `${label} recorded it as Flaunch token #${tokenId}`,
-    guarantees: [],
-    launcher: null
-  };
-}
-function addressWord(raw, wordIndex) {
-  const start = 2 + wordIndex * 64;
-  if (raw.length < start + 64) return null;
-  const addr = `0x${raw.slice(start + 24, start + 64)}`;
-  return same2(addr, ZERO2) ? null : toChecksumAddress(addr);
-}
-async function virtualsOf(token) {
-  const data = encodeFunctionData({ abi: VIRTUALS_ABI, functionName: "tokenInfo", args: [token] });
-  const results = await Promise.all(
-    Object.entries(VIRTUALS_CONTRACTS).map(async ([contract, label]) => {
-      const raw = await ethCall(contract, data).catch(refusedIsNull);
-      if (!raw || raw.length < 2 + 64 * 3) return null;
-      const isDynamicTuple = raw.slice(2, 66).toLowerCase() === "0000000000000000000000000000000000000000000000000000000000000020";
-      const base = isDynamicTuple ? 1 : 0;
-      const creator = addressWord(raw, base);
-      const recordedToken = addressWord(raw, base + 1);
-      const agentToken = addressWord(raw, base + 3);
-      const matches = recordedToken && same2(recordedToken, token) || agentToken && same2(agentToken, token);
-      if (!creator || !matches) return null;
-      return {
-        kind: "proven",
-        id: "virtuals",
-        name: label,
-        address: toChecksumAddress(contract),
-        how: `${label}'s Bonding contract recorded its launch`,
-        guarantees: [],
-        launcher: creator
-      };
-    })
-  );
-  return results.find((r) => r !== null) ?? null;
-}
-async function mintClubOf(token) {
-  const data = encodeFunctionData({ abi: MINT_CLUB_ABI, functionName: "tokenBond", args: [token] });
-  const raw = await ethCall(MINT_CLUB_BOND, data).catch(refusedIsNull);
-  if (!raw) return null;
-  const creator = addressWord(raw, 0);
-  if (!creator) return null;
-  return {
-    kind: "proven",
-    id: "mintclub",
-    name: "Mint Club V2",
-    address: MINT_CLUB_BOND,
-    how: "Mint Club V2's Bond contract recorded its bonding curve",
-    guarantees: [],
-    launcher: creator
-  };
-}
-var refusedIsNull = (e) => {
-  if (e instanceof RpcRefusal) return null;
-  throw e;
-};
-async function launchpadOf(token, ours = launchOf(token)) {
-  const mine = await ours;
-  if (mine) return quadraPad(mine);
-  const flaunchChecks = Object.entries(FLAUNCH_CONTRACTS).map(
-    ([addr, label]) => read(FLAUNCH_ABI, addr, "tokenId", [token]).then((id) => flaunchPad(id, addr, label)).catch(refusedIsNull)
-  );
-  const found = await Promise.all([
-    read(BASEPAD_ABI, BASEPAD.factory, "infoOf", [token]).then((r) => basepadPad(r)),
-    read(DOPPLER_ABI, DOPPLER_AIRLOCK, "getAssetData", [token]).then((r) => dopplerPad(r)),
-    read(CLANKER_ABI, CLANKER_FACTORY, "deploymentInfoForToken", [token]).then((r) => clankerOf(token, r)),
-    read(CLANKER_ABI, CLANKER_V5_FACTORY, "deploymentInfoForToken", [token]).then((r) => clankerOf(token, r, CLANKER_V5_FACTORY, "Clanker v5")).catch(refusedIsNull),
-    read(ZORA_ABI, ZORA_FACTORY, "getVersionForDeployedCoin", [token]).then((r) => zoraPad(Number(r))),
-    ...flaunchChecks,
-    virtualsOf(token),
-    mintClubOf(token)
-  ]);
-  const proven = found.find((p) => p !== null);
-  if (token.toLowerCase().endsWith(FEEL_SUFFIX) && proven?.id !== "feel") {
-    return {
-      kind: "claimed",
-      name: "Feel.cash",
-      why: `its address ends in "${FEEL_SUFFIX}" like Feel.cash's launches, but Doppler's Airlock has no Feel.cash record of it${proven ? ` \u2014 it was made by ${proven.name}` : ""}`
-    };
-  }
-  if (proven) return proven;
-  const claims = await read(BASEPAD_ABI, token, "factory", []).catch(refusedIsNull);
-  if (typeof claims === "string" && same2(claims, BASEPAD.factory)) {
-    return { kind: "claimed", name: "basepad.si", why: "the token names basepad's factory as its maker, but the factory has no record of it" };
-  }
-  if (typeof claims === "string") {
-    const clankerName = CLANKER_FACTORIES[claims.toLowerCase()];
-    if (clankerName) {
-      const admin = await read(CLANKER_TOKEN_ABI, token, "originalAdmin", []).then((a) => a, refusedIsNull);
-      return clankerPad(admin, toChecksumAddress(claims), clankerName);
-    }
-  }
-  return { kind: "unknown" };
-}
-var BASEPAD_LAUNCHED_TOPIC = toHex(keccak256(utf8("Launched(address,uint256,address,address,bytes32,int24,uint24,uint256,string)")));
-var DOPPLER_CREATE_TOPIC = toHex(keccak256(utf8("Create(address,address,address,address)")));
-function parsePadLogs(logs) {
-  const out = /* @__PURE__ */ new Map();
-  for (const l of listOf(logs)) {
-    if (!isObj(l)) continue;
-    const topics = listOf(l.topics).filter((t) => typeof t === "string");
-    const data = strOf(l.data) ?? "";
-    if (topics[0] === BASEPAD_LAUNCHED_TOPIC && topics[1]) out.set(`0x${topics[1].slice(-40)}`.toLowerCase(), "basepad.si");
-    else if (topics[0] === DOPPLER_CREATE_TOPIC && data.length >= 66) out.set(`0x${data.slice(26, 66)}`.toLowerCase(), "Doppler");
-  }
-  return out;
-}
-async function padsBetween(from, to) {
-  const logs = await rpc("eth_getLogs", [
-    { address: [BASEPAD.factory, DOPPLER_AIRLOCK], topics: [[BASEPAD_LAUNCHED_TOPIC, DOPPLER_CREATE_TOPIC]], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${to.toString(16)}` }
-  ]);
-  return parsePadLogs(logs);
-}
-
-// src/skills/types.ts
-function row(label, value2, extra = {}) {
-  return { label, value: value2, ...extra };
-}
-
-// src/skills/radar.ts
-var DEFAULT_MINUTES = 60;
-var MAX_MINUTES = 180;
-var SHOWN = 15;
-var PRICED = 4 * BATCH;
-var INITIALIZE_TOPIC = toHex(keccak256(utf8("Initialize(bytes32,address,address,uint24,int24,address,uint160,int24)")));
-var NATIVE = "0x0000000000000000000000000000000000000000";
-var KNOWN_QUOTES = /* @__PURE__ */ new Set([NATIVE, WETH.address.toLowerCase(), USDC.address.toLowerCase()]);
-var SWAP_CUT = /* @__PURE__ */ new Set(["beforeSwapReturnsDelta", "afterSwapReturnsDelta"]);
-var word = (data, i) => data.slice(2 + 64 * i, 2 + 64 * (i + 1));
-var addressIn = (hex32) => `0x${hex32.slice(-40)}`.toLowerCase();
-function parseLaunches(logs) {
-  const raw = listOf(logs).flatMap((l) => {
-    if (!isObj(l)) return [];
-    const topics = listOf(l.topics).filter((t) => typeof t === "string");
-    const data = strOf(l.data);
-    const block = strOf(l.blockNumber);
-    if (topics.length < 4 || !data || data.length < 2 + 64 * 3 || !block) return [];
-    return [{ pool: topics[1].toLowerCase(), c0: addressIn(topics[2]), c1: addressIn(topics[3]), hook: addressIn(word(data, 2)), block: Number(BigInt(block)) }];
-  });
-  const seen = /* @__PURE__ */ new Map();
-  for (const r of raw) for (const c of [r.c0, r.c1]) seen.set(c, (seen.get(c) ?? 0) + 1);
-  return raw.map((r) => {
-    const tokenIs0 = KNOWN_QUOTES.has(r.c1) || !KNOWN_QUOTES.has(r.c0) && seen.get(r.c0) < seen.get(r.c1);
-    return { pool: r.pool, token: tokenIs0 ? r.c0 : r.c1, quote: tokenIs0 ? r.c1 : r.c0, hook: r.hook, block: r.block };
-  });
-}
-function parseHookInfo(body) {
-  return isObj(body) ? { name: strOf(body.name), verified: body.is_verified === true } : { name: null, verified: false };
-}
-function takesSwapCut(hook) {
-  return readHookAddress(hook).granted.some((p) => SWAP_CUT.has(p.name));
-}
-function scoreLaunch(launch, market, hook) {
-  const flags = [];
-  if (launch.hook !== NATIVE && hook === null) {
-    flags.push({ text: takesSwapCut(launch.hook) ? "hook can take a cut of swaps; whether it is verified was not checked" : "hook not checked", tone: "warn" });
-  } else if (launch.hook !== NATIVE && takesSwapCut(launch.hook)) {
-    flags.push(hook?.verified ? { text: "hook takes a cut of swaps", tone: "warn" } : { text: "UNVERIFIED hook can take a cut of swaps", tone: "bad" });
-  } else if (launch.hook !== NATIVE && !hook?.verified) flags.push({ text: "unverified hook", tone: "warn" });
-  if (market) {
-    const buys = market.buys24h ?? 0;
-    const sells = market.sells24h ?? 0;
-    if (buys >= 10 && sells === 0) flags.push({ text: `${buys} buys and not one sell`, tone: "bad" });
-    if (market.liquidityUsd !== null && market.liquidityUsd < 1e3) flags.push({ text: "under $1k liquidity", tone: "warn" });
-  }
-  return { launch, market, flags };
-}
-function riskScore(s) {
-  const bad = s.flags.filter((f) => f.tone === "bad").length;
-  const warn = s.flags.length - bad;
-  return Math.max(0, 100 - 35 * bad - 10 * warn);
-}
-function padName(hook, info) {
-  if (hook === NATIVE) return "no hook";
-  if (info?.name) return info.name;
-  return `hook ${short(hook)}`;
-}
-var plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-var activity = (m) => m ? (m.buys24h ?? 0) + (m.sells24h ?? 0) : 0;
-function launchRow(s, pad3, latest) {
-  const m = s.market;
-  const ago2 = Math.max(1, minutesBetween(s.launch.block, latest));
-  const tone = s.flags.some((f) => f.tone === "bad") ? "bad" : s.flags.length ? "warn" : "ok";
-  const parts = [
-    `score ${riskScore(s)}/100`,
-    `${ago2} min ago`,
-    m.liquidityUsd === null ? "liquidity not reported" : `liq ${usd(m.liquidityUsd)}`,
-    `${plural(m.buys24h ?? 0, "buy", "buys")} / ${plural(m.sells24h ?? 0, "sell", "sells")}`,
-    ...s.flags.map((f) => f.text)
-  ];
-  return row(`${m.symbol?.trim() || short(s.launch.token)} \xB7 ${pad3}`, parts.join(" \xB7 "), { tone, ...m.url ? { href: m.url } : {}, next: `verdict ${s.launch.token}` });
-}
-async function radar(minutes) {
-  const latest = Number(quantity(await rpc("eth_blockNumber"), "the latest block"));
-  const from = blocksAgo(latest, minutes);
-  const logs = await rpc("eth_getLogs", [
-    { address: UNISWAP_V4_POOL_MANAGER, topics: [INITIALIZE_TOPIC], fromBlock: `0x${from.toString(16)}`, toBlock: `0x${latest.toString(16)}` }
-  ]);
-  const launches = parseLaunches(logs).reverse();
-  const newest = [...new Map(launches.map((l) => [l.token, l])).values()];
-  const batches = [];
-  for (let i = 0; i < Math.min(newest.length, PRICED); i += BATCH) batches.push(newest.slice(i, i + BATCH).map((l) => l.token));
-  let priced = null;
-  try {
-    priced = (await Promise.all(batches.map(marketsOf))).flat();
-  } catch {
-    priced = null;
-  }
-  const byPool = new Map((priced ?? []).flatMap((m) => m.pair ? [[m.pair.toLowerCase(), m]] : []));
-  const marketOf = (l) => byPool.get(l.pool) ?? null;
-  const counts = /* @__PURE__ */ new Map();
-  for (const l of launches) counts.set(l.hook, (counts.get(l.hook) ?? 0) + 1);
-  const shown = newest.filter((l) => activity(marketOf(l)) > 0).sort((a, b) => activity(marketOf(b)) - activity(marketOf(a))).slice(0, SHOWN);
-  const busy = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([h]) => h);
-  const hooks = [.../* @__PURE__ */ new Set([...busy, ...shown.map((l) => l.hook)])].filter((h) => h !== NATIVE);
-  const infos = new Map(
-    await Promise.all(
-      hooks.map(async (h) => [h, await getJson("Blockscout", `${BLOCKSCOUT}/addresses/${h}`).then(parseHookInfo, () => null)])
-    )
-  );
-  const [ours, pads] = await Promise.all([
-    launchedBetween(from, latest).catch(() => /* @__PURE__ */ new Set()),
-    padsBetween(from, latest).catch(() => /* @__PURE__ */ new Map())
-  ]);
-  const pad3 = (l) => ours.has(l.token) ? `${BRAND.name} launchpad` : pads.get(l.token) ?? padName(l.hook, infos.get(l.hook) ?? null);
-  const traded = newest.filter((l) => activity(marketOf(l)) > 0).length;
-  const busiest = busy.map((h) => `${padName(h, infos.get(h) ?? null)} ${counts.get(h)}`).join(", ");
-  const rows = [
-    row("Pools opened", launches.length ? `${launches.length} on Uniswap v4 in the last ${minutes} min \u2014 ${busiest}` : `none on Uniswap v4 in the last ${minutes} min`),
-    ...priced === null ? [row("Trading", "not checked \u2014 DexScreener could not be read", { tone: "warn" })] : [row("Trading", `${traded} of ${newest.length} new tokens have trades`)],
-    ...shown.map((l) => launchRow(scoreLaunch(l, marketOf(l), infos.get(l.hook) ?? null), pad3(l), latest))
-  ];
-  return {
-    title: `Launch Radar \u2014 last ${minutes} min`,
-    rows,
-    notes: [
-      "Read from the chain: every Uniswap v4 pool initialized in the window. Pools on Uniswap v3 and Aerodrome are not in this list yet.",
-      "Busiest first. A hook that can take a cut of swaps is how a v4 token charges a tax \u2014 from a verified launchpad that is its disclosed fee, from an unverified hook it is an unknown cut.",
-      ...newest.length > PRICED ? [`Only the newest ${PRICED} of ${newest.length} new tokens were priced.`] : [],
-      "Each launch has a score out of 100 from the quick checks above (\u221235 a red flag, \u221210 an amber one) \u2014 a first look, not a verdict: run `verdict <token>` for a simulated buy-and-sell, the holders and the launcher."
-    ],
-    sources: ["Base (eth_getLogs: v4 pools, and basepad's and Doppler's launch logs)", "Blockscout", "DexScreener"]
-  };
-}
-var radarSkill = {
-  id: "radar",
-  title: "Launch Radar",
-  summary: "What launched on Base in the last hour \u2014 read from the chain, busiest first, each flagged.",
-  args: [{ name: "minutes", hint: `${DEFAULT_MINUTES} (max ${MAX_MINUTES})`, optional: true }],
-  run([input = ""]) {
-    const text = input.trim();
-    const minutes = text === "" ? DEFAULT_MINUTES : Number(text);
-    if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_MINUTES) {
-      return Promise.reject(new Error(`Minutes must be a whole number from 1 to ${MAX_MINUTES}.`));
-    }
-    return radar(minutes);
-  }
-};
-
-// src/lib/errors.ts
-function messageOf(error) {
-  return error instanceof Error ? error.message : String(error);
-}
-
-// src/skills/goplus.ts
-var SERVICE4 = "GoPlus";
-function flagOf(v) {
-  return v === "1" ? "yes" : v === "0" ? "no" : "unknown";
-}
-function parseScan(body, token) {
-  const result = objAt(body, "result");
-  const r = objAt(result, token.toLowerCase());
-  if (Object.keys(r).length === 0) return null;
-  const top = listOf(r.holders)[0];
-  return {
-    honeypot: flagOf(r.is_honeypot),
-    cannotSellAll: flagOf(r.cannot_sell_all),
-    mintable: flagOf(r.is_mintable),
-    hiddenOwner: flagOf(r.hidden_owner),
-    ownerCanChangeBalance: flagOf(r.owner_change_balance),
-    takeBackOwnership: flagOf(r.can_take_back_ownership),
-    transferPausable: flagOf(r.transfer_pausable),
-    blacklist: flagOf(r.is_blacklisted),
-    slippageModifiable: flagOf(r.slippage_modifiable),
-    proxy: flagOf(r.is_proxy),
-    openSource: flagOf(r.is_open_source),
-    selfdestruct: flagOf(r.selfdestruct),
-    buyTax: numOf(r.buy_tax),
-    sellTax: numOf(r.sell_tax),
-    holders: numOf(r.holder_count),
-    topHolderShare: isObj(top) ? numOf(top.percent) : null,
-    owner: strOf(r.owner_address)
-  };
-}
-async function scan(token) {
-  const body = await getJson(
-    SERVICE4,
-    `https://api.gopluslabs.io/api/v1/token_security/8453?contract_addresses=${token}`
-  );
-  return parseScan(body, token);
-}
-
-// src/skills/chaintoken.ts
-var GETTERS = parseAbi([
-  "function name() view returns (string)",
-  "function symbol() view returns (string)",
-  "function decimals() view returns (uint8)",
-  "function totalSupply() view returns (uint256)"
-]);
-async function read2(token, functionName) {
-  return decodeFunctionResult({ abi: GETTERS, functionName, data: await ethCall(token, encodeFunctionData({ abi: GETTERS, functionName })) });
-}
-async function chainToken(address) {
-  const [name, symbol, decimals, totalSupply] = await Promise.all([read2(address, "name"), read2(address, "symbol"), read2(address, "decimals"), read2(address, "totalSupply")]);
-  return { address, name: String(name), symbol: String(symbol), decimals: Number(decimals), totalSupply, holders: null, price: null, type: "ERC-20" };
-}
-
-// src/adapters/http/quotes.ts
-async function askQuote(service, url, init2) {
-  let res;
-  try {
-    res = await fetch(url, init2);
-  } catch {
-    throw new Error(`${service} could not be reached. Nothing was quoted.`);
-  }
-  let body;
-  try {
-    body = await res.json();
-  } catch {
-    throw new Error(`${service} answered with something that is not JSON. Nothing was quoted.`);
-  }
-  if (!res.ok) {
-    const said = isObj(body) ? strOf(body.message) : null;
-    throw new Error(`${service}: ${said ?? `it answered ${res.status}`}.`);
-  }
-  return body;
-}
-function rawAmount(v) {
-  return typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v) ? BigInt(v) : null;
-}
-
-// src/config/routes.ts
-var RELAY = {
-  api: "https://api.relay.link",
-  approvalProxy: "0xCcC88a9d1B4ED6b0EABA998850414b24f1c315bE",
-  router: "0xb92fe925DC43a0ECdE6c8b1a2709c170Ec4fFf4f"
-};
-
-// src/config/uniswap.ts
-var UNISWAP_V4 = {
-  poolManager: UNISWAP_V4_POOL_MANAGER,
-  /** v4-periphery `Quoter` (named "V4Quoter" in Uniswap's SDKs) */
-  quoter: "0x0d5e0F971ED27FBfF6c2837bf31316121532048D",
-  /** the Universal Router deployed with v4 — `execute(commands, inputs, deadline)`, command V4_SWAP */
-  universalRouter: "0x6fF5693b99212Da76ad316178A184AB56D299b43",
-  /** Permit2 — the same address on every chain; the router pulls a token in through it */
-  permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
-};
-
-// src/lib/erc20.ts
-var ETH = { kind: "native", symbol: "ETH", decimals: 18 };
-var ETH_GAS_RESERVE = 5n * 10n ** 13n;
-async function balanceOf(asset, owner) {
-  if (asset.kind === "native") return quantity(await rpc("eth_getBalance", [owner, "latest"]), "the ETH balance");
-  const data = await ethCall(asset.address, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [owner] }));
-  return decodeFunctionResult({ abi: erc20Abi, functionName: "balanceOf", data });
-}
-function approveData(spender, amount) {
-  return encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
-}
-var DELEGATION = /^0xef0100([0-9a-fA-F]{40})$/;
-function kindOfCode(code) {
-  if (code === "0x") return { kind: "wallet" };
-  const delegated = DELEGATION.exec(code);
-  return delegated ? { kind: "delegated", to: toChecksumAddress(`0x${delegated[1]}`) } : { kind: "contract" };
-}
-async function accountKind(address) {
-  return kindOfCode(hexData(await rpc("eth_getCode", [address, "latest"]), "the account's code"));
-}
-
-// src/lib/v4swap.ts
-var NATIVE2 = "0x0000000000000000000000000000000000000000";
-var V4_SWAP = 16;
-var ACTIONS = { SWAP_EXACT_IN_SINGLE: 6, SETTLE_ALL: 12, TAKE_ALL: 15 };
-var MAX_UINT128 = (1n << 128n) - 1n;
-var MAX_UINT48 = 2 ** 48 - 1;
-async function poolKeyOf(token) {
-  const record = await launchOf(token);
-  if (record === null) return null;
-  const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
-  const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(record.factory, data) });
-  const t = token.toLowerCase();
-  const tokenIs0 = key.currency0.toLowerCase() === t;
-  const hook = key.fee === DYNAMIC_FEE_FLAG ? await factoryHook(record.factory) : NATIVE2;
-  const feeOk = key.fee === LAUNCHPAD_EXPECTS.lpFee || key.fee === DYNAMIC_FEE_FLAG;
-  if (!feeOk || key.tickSpacing !== LAUNCHPAD_SPACING || key.hooks.toLowerCase() !== hook.toLowerCase() || !tokenIs0 && key.currency1.toLowerCase() !== t) {
-    throw new Error(
-      `This build will not trade through ${token}'s pool: the launchpad recorded fee ${key.fee}, tick spacing ${key.tickSpacing}, hook ${key.hooks} for it, not a spacing-${LAUNCHPAD_SPACING} pool of this token that is 1% and hookless or dynamic-fee through the launchpad's own hook. Nothing was sent.`
-    );
-  }
-  const c0 = toChecksumAddress(key.currency0);
-  const c1 = toChecksumAddress(key.currency1);
-  return {
-    factory: record.factory,
-    key: { currency0: c0, currency1: c1, fee: key.fee, tickSpacing: key.tickSpacing, hooks: toChecksumAddress(hook) },
-    token: tokenIs0 ? c0 : c1,
-    quote: tokenIs0 ? c1 : c0,
-    tokenIs0
-  };
-}
-async function factoryHook(factory) {
-  const data = encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "hook" });
-  return decodeFunctionResult({ abi: LAUNCHPAD_V3_ABI, functionName: "hook", data: await ethCall(factory, data) });
-}
-function uint128(value2, what) {
-  if (value2 < 1n || value2 > MAX_UINT128) throw new Error(`${what} must be more than zero and fit in 128 bits; it was ${value2}.`);
-  return value2;
-}
-var QUOTER_ABI = parseAbi([
-  "function quoteExactInputSingle(((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 exactAmount, bytes hookData) params) returns (uint256 amountOut, uint256 gasEstimate)"
-]);
-var keyArg = (key) => ({
-  currency0: key.currency0,
-  currency1: key.currency1,
-  fee: key.fee,
-  tickSpacing: key.tickSpacing,
-  hooks: key.hooks
-});
-async function quoteV4(key, zeroForOne, amountIn) {
-  const { to, data } = quoteCall(key, zeroForOne, amountIn);
-  let answer;
-  try {
-    answer = await ethCall(to, data);
-  } catch (err) {
-    if (!(err instanceof RpcRefusal)) throw err;
-    throw new Error(`Uniswap's quoter could not fill this swap from the pool (the chain said: ${err.said}). Usually the pool does not yet hold enough of the other side \u2014 try a smaller amount.`);
-  }
-  return quoteFrom(answer);
-}
-function quoteCall(key, zeroForOne, amountIn) {
-  return {
-    to: UNISWAP_V4.quoter,
-    data: encodeFunctionData({
-      abi: QUOTER_ABI,
-      functionName: "quoteExactInputSingle",
-      args: [{ poolKey: keyArg(key), zeroForOne, exactAmount: uint128(amountIn, "The amount in"), hookData: "0x" }]
-    })
-  };
-}
-function quoteFrom(answer) {
-  const [amountOut, gasEstimate] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInputSingle", data: answer });
-  return { amountOut, gasEstimate };
-}
-function minOutFor(quote2, slippageBps) {
-  if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps >= 1e4) {
-    throw new Error(`Slippage must be a whole number of basis points from 0 to 9999; it was ${slippageBps}.`);
-  }
-  if (quote2 < 0n) throw new Error("A quote cannot be negative.");
-  return quote2 * BigInt(1e4 - slippageBps) / 10000n;
-}
-var ROUTER_ABI = parseAbi(["function execute(bytes commands, bytes[] inputs, uint256 deadline) payable"]);
-var PERMIT2_ABI = parseAbi([
-  "function approve(address token, address spender, uint160 amount, uint48 expiration)",
-  "function allowance(address user, address token, address spender) view returns (uint160 amount, uint48 expiration, uint48 nonce)"
-]);
-var EXACT_IN_SINGLE = parseAbiParameters(
-  "((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 amountIn, uint128 amountOutMinimum, bytes hookData)"
-);
-var CURRENCY_AMOUNT = parseAbiParameters("address, uint256");
-function checkDeadline(deadline) {
-  if (!Number.isInteger(deadline) || deadline <= 0 || deadline > MAX_UINT48) throw new Error(`The deadline must be a time in unix seconds; it was ${deadline}.`);
-  return deadline;
-}
-var sides = (p) => p.zeroForOne ? [p.key.currency0, p.key.currency1] : [p.key.currency1, p.key.currency0];
-function buildSwap(p) {
-  const amountIn = uint128(p.amountIn, "The amount in");
-  const minOut = uint128(p.minOut, "The minimum out");
-  const deadline = checkDeadline(p.deadline);
-  const [currencyIn, currencyOut] = sides(p);
-  const actions = `0x${[ACTIONS.SWAP_EXACT_IN_SINGLE, ACTIONS.SETTLE_ALL, ACTIONS.TAKE_ALL].map((a) => a.toString(16).padStart(2, "0")).join("")}`;
-  const params = [
-    encodeAbiParameters(EXACT_IN_SINGLE, [{ poolKey: keyArg(p.key), zeroForOne: p.zeroForOne, amountIn, amountOutMinimum: minOut, hookData: "0x" }]),
-    encodeAbiParameters(CURRENCY_AMOUNT, [currencyIn, amountIn]),
-    encodeAbiParameters(CURRENCY_AMOUNT, [currencyOut, minOut])
-  ];
-  const input = encodeAbiParameters(parseAbiParameters("bytes, bytes[]"), [actions, params]);
-  const commands = `0x${V4_SWAP.toString(16).padStart(2, "0")}`;
-  return {
-    to: UNISWAP_V4.universalRouter,
-    data: encodeFunctionData({ abi: ROUTER_ABI, functionName: "execute", args: [commands, [input], BigInt(deadline)] }),
-    value: currencyIn.toLowerCase() === NATIVE2 ? amountIn : 0n
-  };
-}
-function permit2ApproveData(token, spender, amount, expiration) {
-  return encodeFunctionData({ abi: PERMIT2_ABI, functionName: "approve", args: [token, spender, amount, checkDeadline(expiration)] });
-}
-
-// src/skills/simulate.ts
-var SIM_ACCOUNT = "0x5157000000000000000000000000000000005157";
-var PROBE_ACCOUNT = "0x5157000000000000000000000000000000000002";
-var SIM_ETH_IN = 10n ** 16n;
-var NATIVE3 = "0x0000000000000000000000000000000000000000";
-var ETH_PSEUDO = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
-var TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-function stepsOf(body) {
-  return listOf(objAt({ body }, "body").steps).flatMap(
-    (s) => listOf(isObj(s) ? s.items : null).flatMap((i) => {
-      const d = objAt(i, "data");
-      const to = strOf(d.to);
-      const data = strOf(d.data);
-      return to && data ? [{ to, data, value: rawAmount(String(d.value ?? "0")) ?? 0n }] : [];
-    })
-  );
-}
-var SIM_SLIPPAGE_BPS = 500;
-var SIM_DEADLINE_S = 3600;
-function poolRouter(pool, now = Date.now) {
-  return async (sell, _buy, amount) => {
-    const zeroForOne = sell.toLowerCase() === pool.key.currency0.toLowerCase();
-    const deadline = Math.floor(now() / 1e3) + SIM_DEADLINE_S;
-    if (sell.toLowerCase() === NATIVE3) {
-      const out = (await quoteV4(pool.key, zeroForOne, amount)).amountOut;
-      return { steps: [buildSwap({ key: pool.key, zeroForOne, amountIn: amount, minOut: minOutFor(out, SIM_SLIPPAGE_BPS), deadline })], out };
-    }
-    const swap = buildSwap({ key: pool.key, zeroForOne, amountIn: amount, minOut: 1n, deadline });
-    const approvals = [
-      { to: sell, data: approveData(UNISWAP_V4.permit2, amount), value: 0n },
-      { to: UNISWAP_V4.permit2, data: permit2ApproveData(sell, UNISWAP_V4.universalRouter, amount, deadline), value: 0n }
-    ];
-    return { steps: [...approvals, swap], out: 0n };
-  };
-}
-async function relayQuote(sell, buy, amount) {
-  const body = await askQuote("Relay", `${RELAY.api}/quote`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      user: SIM_ACCOUNT,
-      recipient: SIM_ACCOUNT,
-      originChainId: BASE.id,
-      destinationChainId: BASE.id,
-      originCurrency: sell,
-      destinationCurrency: buy,
-      amount: amount.toString(),
-      tradeType: "EXACT_INPUT",
-      slippageTolerance: "1500"
-    })
-  });
-  const steps = stepsOf(body);
-  if (steps.length === 0) throw new Error("Relay: the quote carried no transaction.");
-  return { steps, out: rawAmount(objAt(objAt(body, "details"), "currencyOut").amount) ?? 0n };
-}
-function parseSimulation(result) {
-  return listOf(objAt({ r: listOf(result)[0] }, "r").calls).map((c) => {
-    const call2 = isObj(c) ? c : {};
-    const error = objAt(call2, "error");
-    return {
-      ok: call2.status === "0x1",
-      reason: strOf(error.message) ?? "reverted with no reason",
-      logs: listOf(call2.logs).flatMap((l) => {
-        if (!isObj(l)) return [];
-        const address = strOf(l.address);
-        const data = strOf(l.data);
-        const topics = listOf(l.topics).filter((t) => typeof t === "string");
-        return address && data !== null ? [{ address, topics, data }] : [];
-      })
-    };
-  });
-}
-async function simulateAt(txs, blockTag = "latest") {
-  const calls = txs.map((t) => ({ from: SIM_ACCOUNT, to: t.to, data: t.data, value: `0x${t.value.toString(16)}` }));
-  const payload = { blockStateCalls: [{ stateOverrides: { [SIM_ACCOUNT]: { balance: `0x${(10n ** 19n).toString(16)}` } }, calls }], traceTransfers: true };
-  let result;
-  try {
-    result = await rpc("eth_simulateV1", [payload, blockTag]);
-  } catch (e) {
-    if (blockTag === "latest") throw e;
-    result = await rpc("eth_simulateV1", [payload, "latest"]);
-  }
-  const parsed = parseSimulation(result);
-  if (parsed.length !== calls.length) throw new Error(`Base simulated ${parsed.length} of ${calls.length} steps.`);
-  const num = strOf(listOf(result)[0].number);
-  return { calls: parsed, block: num && /^0x[0-9a-fA-F]+$/.test(num) ? num : null };
-}
-async function simulate(txs, blockTag = "latest") {
-  return (await simulateAt(txs, blockTag)).calls;
-}
-var pad2 = (a) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
-function arrived(calls, asset, to) {
-  let sum = 0n;
-  for (const c of calls) {
-    for (const l of c.logs) {
-      if (l.address.toLowerCase() === asset.toLowerCase() && l.topics[0] === TRANSFER_TOPIC && l.topics[2]?.toLowerCase() === pad2(to) && /^0x[0-9a-fA-F]+$/.test(l.data)) {
-        sum += BigInt(l.data);
-      }
-    }
-  }
-  return sum;
-}
-function transferData(to, amount) {
-  return `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, "0")}${amount.toString(16).padStart(64, "0")}`;
-}
-var failed = (calls) => calls.find((c) => !c.ok) ?? null;
-async function roundTrip(token, route = relayQuote) {
-  let buy;
-  try {
-    buy = await route(NATIVE3, token, SIM_ETH_IN);
-  } catch (e) {
-    return { kind: "no-route", side: "buy", why: e.message };
-  }
-  const buySim = await simulateAt(buy.steps);
-  const bought = buySim.calls;
-  const pin = buySim.block ?? "latest";
-  const buyFail = failed(bought);
-  if (buyFail) return { kind: "buy-reverted", reason: buyFail.reason };
-  const received = arrived(bought, token, SIM_ACCOUNT);
-  const half = received / 2n;
-  let transfer = { kind: "not-run" };
-  if (half > 0n) {
-    const moved = await simulate([...buy.steps, { to: token, data: transferData(PROBE_ACCOUNT, half), value: 0n }], pin);
-    const last = moved[moved.length - 1];
-    transfer = last.ok ? { kind: "ok", arrived: Number(arrived([last], token, PROBE_ACCOUNT)) / Number(half) } : { kind: "reverted", reason: last.reason };
-  }
-  let sell;
-  try {
-    sell = await route(token, NATIVE3, received);
-  } catch (e) {
-    return { kind: "no-route", side: "sell", why: e.message };
-  }
-  const traded = await simulate([...buy.steps, ...sell.steps], pin);
-  const sold = traded.slice(buy.steps.length);
-  const sellFail = failed(sold);
-  if (sellFail) {
-    let halfSold = null;
-    try {
-      const part = await route(token, NATIVE3, received / 2n);
-      halfSold = failed((await simulate([...buy.steps, ...part.steps], pin)).slice(buy.steps.length)) === null;
-    } catch {
-      halfSold = null;
-    }
-    return { kind: "sell-reverted", received, reason: sellFail.reason, transfer, halfSold };
-  }
-  const ethBack = arrived(sold, ETH_PSEUDO, SIM_ACCOUNT);
-  return {
-    kind: "traded",
-    ethIn: SIM_ETH_IN,
-    quoted: buy.out,
-    received,
-    ethBack,
-    loss: 1 - Number(ethBack) / Number(SIM_ETH_IN),
-    shortfall: buy.out > 0n ? 1 - Number(received) / Number(buy.out) : 0,
-    transfer
-  };
-}
-
-// src/skills/verdict.ts
-var LOSS_WARN = 0.08;
-var LOSS_BAD = 0.25;
-var TOP = 10;
-var COST = { bad: 35, warn: 10 };
-var DAY_MS = 864e5;
-var CONCENTRATED = 0.5;
-var SERIAL = 5;
-var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
-var plural2 = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-var pct2 = (f) => `${(f * 100).toFixed(Math.abs(f) < 0.1 ? 2 : 1)}%`;
-var NO_MARKET = /impact is too high/i;
-function tradeRows(t) {
-  const label = "Buy \u2192 sell, simulated now";
-  if (t === null) return [row(label, "not checked \u2014 the simulation could not run", { tone: "warn" })];
-  switch (t.kind) {
-    case "no-route":
-      if (!NO_MARKET.test(t.why)) return [row(label, `no ${t.side} route \u2014 ${t.why}`, { tone: "warn" })];
-      return t.side === "sell" ? [row(label, `not checked \u2014 the buy went through, but Relay prices the sell before the buy, and a fresh pool holds almost nothing but the token yet: ${t.why}`, { tone: "warn" })] : [row(label, `even 0.01 ETH cannot be filled: the market is all but empty \u2014 ${t.why}`, { tone: "bad" })];
-    case "buy-reverted":
-      return [row(label, `the buy reverts right now \u2014 "${t.reason}"`, { tone: "warn" })];
-    case "sell-reverted":
-      return [
-        row(label, `bought, then the SELL reverted \u2014 "${t.reason}"`, { tone: "bad" }),
-        ...t.halfSold === true ? [row("Selling half", "went through \u2014 the token lets part out and keeps the rest", { tone: "bad" })] : [],
-        transferRow(t.transfer)
-      ];
-    case "traded":
-      return [
-        row(label, `${pct2(t.loss)} lost on the round trip (fees, impact and any tax)`, {
-          tone: t.loss > LOSS_BAD ? "bad" : t.loss > LOSS_WARN ? "warn" : "ok"
-        }),
-        ...t.shortfall > 0.01 ? [row("Tokens delivered vs quoted", `${pct2(t.shortfall)} short \u2014 a buy tax or a fee on transfer`, { tone: t.shortfall > 0.1 ? "bad" : "warn" })] : [],
-        transferRow(t.transfer)
-      ];
-  }
-}
-function transferRow(t) {
-  const label = "Wallet-to-wallet transfer";
-  if (t.kind === "not-run") return row(label, "not checked \u2014 no tokens to move", { tone: "warn" });
-  if (t.kind === "reverted") return row(label, `reverts \u2014 "${t.reason}"`, { tone: "bad" });
-  if (t.arrived >= 0.999) return row(label, "arrives in full", { tone: "ok" });
-  return row(label, `${pct2(1 - t.arrived)} taken on the way`, { tone: t.arrived < 0.9 ? "bad" : "warn" });
-}
-function checksOf(s) {
-  return [
-    { label: "Honeypot pattern", flag: s.honeypot, badWhen: "yes", severity: "bad" },
-    { label: "Owner can change balances", flag: s.ownerCanChangeBalance, badWhen: "yes", severity: "bad" },
-    { label: "Hidden owner", flag: s.hiddenOwner, badWhen: "yes", severity: "bad" },
-    { label: "Ownership can be taken back", flag: s.takeBackOwnership, badWhen: "yes", severity: "bad" },
-    { label: "Can self-destruct", flag: s.selfdestruct, badWhen: "yes", severity: "bad" },
-    { label: "Owner can mint more", flag: s.mintable, badWhen: "yes", severity: "warn" },
-    { label: "Transfers can be paused", flag: s.transferPausable, badWhen: "yes", severity: "warn" },
-    { label: "Has a blacklist", flag: s.blacklist, badWhen: "yes", severity: "warn" },
-    { label: "Tax can be changed", flag: s.slippageModifiable, badWhen: "yes", severity: "warn" },
-    { label: "Upgradeable (proxy)", flag: s.proxy, badWhen: "yes", severity: "warn" },
-    { label: "Source code verified", flag: s.openSource, badWhen: "no", severity: "warn" }
-  ];
-}
-function checkRow(c) {
-  if (c.flag === "unknown") return row(c.label, "not checked", { tone: "warn" });
-  return row(c.label, c.flag, { tone: c.flag === c.badWhen ? c.severity : "ok" });
-}
-function cleanScan(s) {
-  const tax = s.buyTax !== null && s.sellTax !== null ? `, tax ${pct2(s.buyTax)} buy / ${pct2(s.sellTax)} sell` : "";
-  return `${checksOf(s).length} checks passed \u2014 not a honeypot, no mint, no pause, no blacklist, source verified${tax}`;
-}
-function codeRows(s) {
-  if (s === void 0) return [row("Code scan", "not checked \u2014 GoPlus could not be reached", { tone: "warn" })];
-  if (s === null) return [row("Code scan", "not checked \u2014 GoPlus has no report on this token", { tone: "warn" })];
-  const all = checksOf(s);
-  const lines = all.map(checkRow).filter((r) => r.tone !== "ok");
-  if (!lines.length) return [row("Code scan", cleanScan(s), { tone: "ok" })];
-  const flags = lines.filter((r) => r.value !== "not checked");
-  const unchecked = lines.filter((r) => r.value === "not checked");
-  if (unchecked.length > 1) {
-    const summary = row(
-      "Code scan",
-      unchecked.length === all.length ? `not checked \u2014 GoPlus left all ${all.length} checks blank` : `partially checked \u2014 GoPlus left ${unchecked.length} of ${all.length} checks blank`,
-      { tone: "warn" }
-    );
-    return [...flags, summary];
-  }
-  return lines;
-}
-function concentration(holders, supply, pools) {
-  let set = 0n;
-  const people = [];
-  for (const h of holders) {
-    const a = h.holder.address.toLowerCase();
-    if (pools.has(a) || BURN.has(a)) set += h.raw;
-    else people.push(h);
-  }
-  people.sort((a, b) => b.raw > a.raw ? 1 : b.raw < a.raw ? -1 : 0);
-  const top = people.slice(0, TOP);
-  const held = top.reduce((sum, h) => sum + h.raw, 0n);
-  return { share: Number(held * 10000n / supply) / 1e4, largest: top[0] ?? null, set: Number(set * 10000n / supply) / 1e4 };
-}
-function holderRows(info, holders, pairs) {
-  const label = `Top ${TOP} holders`;
-  if (holders === null || info === null || !info.totalSupply) return [row(label, "not checked \u2014 Blockscout has no holder list or supply", { tone: "warn" })];
-  if (holders.length === 0) return [row(label, "none indexed yet \u2014 the indexer can lag a new token", { tone: "warn" })];
-  const pools = /* @__PURE__ */ new Set([UNISWAP_V4_POOL_MANAGER.toLowerCase(), ...(pairs ?? []).flatMap((p) => p.pair ? [p.pair.toLowerCase()] : [])]);
-  const c = concentration(holders, info.totalSupply, pools);
-  if (c.share === 0 && c.set === 0) {
-    return [row(label, "not indexed yet \u2014 Blockscout returned 0% across top holders", { tone: "warn" })];
-  }
-  const rows = [
-    // amber at most: concentration is a risk, not a trap — DEGEN's top ten hold 62% (MEASURED), mostly its own Safes
-    row(label, `${pct2(c.share)} of supply, pools and burns set aside`, { tone: c.share > CONCENTRATED ? "warn" : "ok" })
-  ];
-  if (c.largest) {
-    const share2 = Number(c.largest.raw * 10000n / info.totalSupply) / 1e4;
-    const who = c.largest.holder.label ?? short(c.largest.holder.address);
-    rows.push(row("Largest holder", `${who} \u2014 ${pct2(share2)}`, { href: explorer.address(c.largest.holder.address) }));
-  }
-  if (c.set > 0) rows.push(row("In pools or burned", pct2(c.set)));
-  return rows;
-}
-function age(ms) {
-  const days = ms / DAY_MS;
-  if (days < 1) return plural2(Math.max(1, Math.round(ms / 36e5)), "hour", "hours");
-  if (days < 60) return plural2(Math.round(days), "day", "days");
-  return `${(days / 365).toFixed(1)} years`;
-}
-function originRows(o, now, pad3 = null) {
-  if (o === void 0 && pad3?.admin)
-    return [
-      row("Launched by", `not read just now \u2014 ${pad3.name} recorded ${short(pad3.admin)} as the token's admin at launch (often, not always, its creator)`, {
-        tone: "warn",
-        href: explorer.address(pad3.admin)
-      })
-    ];
-  if (o === void 0) return [row("Launched by", "not checked \u2014 its launch could not be read just now (Blockscout or the Base RPC refused); try again", { tone: "warn" })];
-  if (o === null) return [row("Launched by", "not checked \u2014 no launch transaction on record", { tone: "warn" })];
-  const through = o.via ? o.via.name ?? short(o.via.address) : null;
-  const l = o.launcher;
-  if (l === null) {
-    const by = o.relay ?? "a smart wallet";
-    return [row("Launched by", `${by}${through ? `, through ${through}` : ""} \u2014 the launcher is not identified`, { tone: "warn" })];
-  }
-  const how = through ? `${short(l.address)}, through ${through}` : o.relay ? `${short(l.address)}, through ${o.relay} \u2014 the contract that created the token is not identified` : `${short(l.address)}, deployed directly`;
-  const rows = [
-    row("Launched by", how, {
-      ...through || !o.relay ? {} : { tone: "warn" },
-      href: explorer.address(l.address),
-      next: `profile ${l.address}`
-    })
-  ];
-  if (l.pulledAt !== null) {
-    rows.push(row("Launcher pulled liquidity", `${age(now - l.pulledAt.getTime())} ago \u2014 it took liquidity out of a pool`, { tone: "bad" }));
-  }
-  if (!l.complete) rows.push(row("Launcher's wallet", `${l.txCount}+ transactions \u2014 its first use was not read`));
-  else if (l.firstSeen === null) rows.push(row("Launcher's wallet", "no history on record", { tone: "warn" }));
-  else {
-    const old = now - l.firstSeen.getTime();
-    rows.push(row("Launcher's wallet", `first used ${age(old)} ago, ${plural2(l.txCount, "transaction", "transactions")}`, { tone: old < DAY_MS ? "warn" : "ok" }));
-  }
-  const more = l.complete ? "" : "+";
-  rows.push(
-    through ? row("Launcher's track record", `${l.factoryCalls}${l.callsComplete ? "" : "+"} ${l.factoryCalls === 1 ? "launch" : "launches"} through ${through}`, {
-      tone: l.factoryCalls >= SERIAL ? "warn" : "ok"
-    }) : row("Launcher's track record", `${l.deployments}${more} ${l.deployments === 1 ? "contract" : "contracts"} deployed`)
-  );
-  if (l.funder) rows.push(row("Launcher funded by", short(l.funder), { href: explorer.address(l.funder) }));
-  return rows;
-}
-function launchpadRow(pad3) {
-  const label = "Launchpad";
-  if (pad3 === void 0) return [row(label, "not checked \u2014 the launchpads' records could not be read", { tone: "warn" })];
-  if (pad3.kind === "unknown") return [row(label, "none of the known launchpads (basepad.si, Feel.cash, Doppler, Clanker v0\u2013v5, Zora, Flaunch, Virtuals, Mint Club, Ape.Store, this app's) has a record of it")];
-  if (pad3.kind === "claimed") return [row(label, `looks like ${pad3.name}, but is NOT one: ${pad3.why}`, { tone: "bad" })];
-  const what = pad3.guarantees.length ? ` \u2014 ${pad3.guarantees.join("; ")}` : "";
-  return [row(label, `${pad3.name}: ${pad3.how}${what}`, { tone: "ok", href: explorer.address(pad3.address) })];
-}
-var LAUNCHPAD_CODE = row(
-  "Code",
-  "a B20 token with no admin: nobody can mint, pause, seize or set a transfer rule, ever \u2014 created that way by the launchpad",
-  { tone: "ok" }
-);
-function referrerRows(referrer) {
-  if (referrer === null) return [];
-  if (referrer === void 0) return [row("Its referrer", "not checked \u2014 the launchpad could not be read", { tone: "warn" })];
-  return [
-    row("Its referrer", `${short(referrer)} \u2014 an approved referrer; every fee splits 80% creator / 5% referrer / ~15% ${BRAND.name}`, {
-      href: explorer.address(referrer)
-    })
-  ];
-}
-function launchpadRows(record, fee, referrer) {
-  if (record === null) return [];
-  if (record === void 0) return [row(`${BRAND.name} launchpad`, "not checked \u2014 the launchpad could not be read", { tone: "warn" })];
-  const base = "fixed supply with no admin; the liquidity is locked by the launchpad contract forever";
-  const v3 = isV3(record.factory);
-  const v3Rows = !v3 ? [] : fee ? [
-    row(
-      "Its fee",
-      `${feePercent(fee.fee)} of every trade (its creator chose 1% or 3%)${fee.opening ? `; anti-sniper opening: for the first ${fee.opening.window} seconds the fee fell from ${feePercent(fee.opening.startFee)} to ${feePercent(fee.fee)}` : ""}`,
-      { tone: "ok" }
-    )
-  ] : [row("Its fee", "not checked \u2014 the launchpad's hook could not be read", { tone: "warn" })];
-  return [
-    row(`Launched on ${BRAND.name}'s launchpad`, v3 ? `version 3 \u2014 ${base}` : base, {
-      tone: "ok",
-      href: explorer.address(record.factory)
-    }),
-    ...v3Rows,
-    ...v3 ? referrerRows(referrer) : [],
-    row("Its creator", short(record.creator), { href: explorer.address(record.creator) })
-  ];
-}
-function poolValueRows(value2) {
-  if (value2 === null) return [];
-  const label = "Market cap (its own pool)";
-  if (value2 === void 0) return [row(label, "not checked \u2014 its pool could not be read", { tone: "warn" })];
-  const supply = `${quoteWords(value2.supplyInQuote)} ${value2.quoteSymbol} for the whole supply`;
-  if (value2.quoteUsd === null) return [row(label, `${supply} \u2014 the ${value2.quoteSymbol} price in USD could not be read`, { tone: "warn" })];
-  const cap = value2.supplyInQuote * value2.quoteUsd;
-  return [
-    // a stock quote links to the stock; ETH has no token page to link
-    row(label, `\u2248 ${usd(cap)} \u2014 ${price(cap / Number(LAUNCHPAD_EXPECTS.supply / 10n ** 18n))} a token; ${supply} at ${price(value2.quoteUsd)}`, value2.quoteSymbol === "ETH" ? {} : { href: explorer.token(value2.quote) })
-  ];
-}
-function stockQuote(value2) {
-  return value2 && value2.quoteSymbol !== "ETH" ? value2.quoteSymbol : null;
-}
-function marketRows(pairs, now, stock = null) {
-  if (pairs === null) return [row("Market", "not checked \u2014 DexScreener could not be read", { tone: "warn" })];
-  const m = deepest(pairs);
-  if (m === null) {
-    const why = stock ? ` \u2014 DexScreener lists a pool paired with ${stock} only after its first trade; the value above is read from the pool itself` : "";
-    return [row("Market", `no market found on Base${why}`, stock ? {} : { tone: "warn" })];
-  }
-  const rows = [
-    row("Price", m.priceUsd === null ? "not quoted" : price(m.priceUsd)),
-    row(`Liquidity (${m.dex}, vs ${m.quote})`, m.liquidityUsd === null ? "unknown" : m.liquidityUsd < 1 ? `${usd(m.liquidityUsd)} \u2014 none left: pulled, or never added` : usd(m.liquidityUsd), {
-      tone: m.liquidityUsd === null ? "warn" : m.liquidityUsd < 1 ? "bad" : m.liquidityUsd < 1e4 ? "warn" : "ok",
-      ...m.url ? { href: m.url } : {}
-    }),
-    row("Volume 24h", m.volume24h === null ? "unknown" : usd(m.volume24h))
-  ];
-  if (m.buys24h !== null && m.sells24h !== null) rows.push(row("Trades 24h", `${plural2(m.buys24h, "buy", "buys")}, ${plural2(m.sells24h, "sell", "sells")}`));
-  if (m.createdAt !== null) rows.push(row("Pool age", age(now - m.createdAt), { tone: now - m.createdAt < DAY_MS ? "warn" : "ok" }));
-  return rows;
-}
-function score(rows) {
-  const bad = rows.filter((r) => r.tone === "bad").length;
-  const warn = rows.filter((r) => r.tone === "warn").length;
-  return Math.max(0, 100 - COST.bad * bad - COST.warn * warn);
-}
-function verdictRow(rows) {
-  const s = `${score(rows)}/100`;
-  if (rows.some((r) => r.tone === "bad")) return row("Verdict", `High risk \u2014 ${s}, see the red lines`, { tone: "bad" });
-  if (rows.some((r) => r.tone === "warn")) return row("Verdict", `Caution \u2014 ${s}, some lines raised a flag or could not be checked`, { tone: "warn" });
-  return row("Verdict", `No red flags found \u2014 ${s}`, { tone: "ok" });
-}
-var settled = (p) => p.catch(() => void 0);
-var ownPool = (pool) => pool && pool.quote.toLowerCase() === NATIVE2 ? [poolRouter(pool)] : [];
-async function tokenVerdict(input, now) {
-  const address = toChecksumAddress(assertChecksummedAddress(input, "Token"));
-  let simFailure = null;
-  const market = settled(markets(address));
-  const launch = settled(launchOf(address));
-  const pad3 = launch.then((l) => l ? null : settled(launchpadOf(address, Promise.resolve(null))));
-  const [info, security, pairs, holders, origin, trip, launchpad, value2, other] = await Promise.all([
-    settled(tokenInfo(address)).then(async (i) => i ?? await settled(chainToken(address))),
-    settled(scan(address)),
-    market,
-    settled(topHolders(address)),
-    launch.then((l) => l ? settled(launchpadOrigin(l)) : Promise.all([market, pad3]).then(([p, d]) => settled(originOf(address, p ?? [], d?.kind === "proven" ? d : null)))),
-    // a coin launched here and paired with ETH trades through its own pool: Relay routes no v3 pool
-    launch.then(async (l) => roundTrip(address, ...ownPool(l ? await poolKeyOf(address) : null))).catch((e) => {
-      simFailure = messageOf(e);
-      return null;
-    }),
-    launch,
-    launch.then((l) => l ? settled(poolValue(l.factory, address)) : null),
-    pad3
-  ]);
-  const [fee, referrer] = await Promise.all([v3FeeOf(launchpad, address), v3ReferrerOf(launchpad, address)]);
-  const token = info ?? null;
-  const resolvedPad = padFromOrigin(other ?? null, origin ?? null);
-  const body = [
-    ...launchpadRows(launchpad, fee, referrer),
-    ...launchpad ? [] : launchpadRow(resolvedPad),
-    ...tradeRows(trip),
-    ...launchpad ? [LAUNCHPAD_CODE] : codeRows(security),
-    ...holderRows(token, holders ?? null, pairs ?? null),
-    ...originRows(origin, now, other?.kind === "proven" ? other : null),
-    ...poolValueRows(value2),
-    ...marketRows(pairs ?? null, now, stockQuote(value2))
-  ];
-  const red = body.filter((r) => r.tone === "bad").map((r) => r.label);
-  return {
-    title: token ? `${token.symbol} \u2014 Token Verdict` : `Token Verdict \u2014 ${address}`,
-    rows: [row("Token", token ? `${token.name} (${token.symbol})` : address, { href: explorer.token(address) }), verdictRow(body), ...body],
-    notes: [
-      ...red.length ? [`Red: ${red.join("; ")}.`] : [],
-      "The trade is simulated on Base at this block from an address nobody holds a key to \u2014 0.01 ETH in, everything back out. Nothing was signed or sent. A token can change its rules after you buy.",
-      '"No red flags found" is not "safe": it cannot see a team leaving or liquidity about to be pulled.',
-      ...simFailure ? [`The simulation could not run: ${simFailure}`] : [],
-      ...token === null ? ["Blockscout has no token at this address \u2014 check it is a token contract on Base."] : []
-    ],
-    sources: ["Base (eth_simulateV1)", launchpad ? "Uniswap v4 (Quoter, Universal Router)" : "Relay", "GoPlus Security", "Blockscout", "DexScreener", ...launchpad ? ["Uniswap v4 (its pool, read directly)"] : ["Base (the launchpads' own records)"]],
-    next: [
-      ...launchpad ? [{ label: "Its page here", command: `coin ${address}` }] : [],
-      { label: "Buy or sell it", command: `swap ${address}` },
-      { label: "Launch forensics", command: `forensics ${address}` },
-      { label: "Its launcher", command: `launcher ${address}` }
-    ]
-  };
-}
-var verdictSkill = {
-  id: "verdict",
-  title: "Token Verdict",
-  summary: "Before you buy: a real buy-and-sell on Base, simulated, plus the code, the holders, the launcher and the market.",
-  args: [{ name: "token address", hint: "0x\u2026" }],
-  run: ([input = ""]) => tokenVerdict(input, Date.now())
-};
-function padFromOrigin(other, origin) {
-  const via = origin?.via;
-  if (other?.kind !== "unknown" || !via?.address) return other ?? void 0;
-  const knownVia = KNOWN_LAUNCHPADS[via.address.toLowerCase()];
-  const viaPadName = via.name && /launchpad|factory|bonding|flaunch|clanker|zora|doppler|virtuals|basepad|ape\.?store|mint\.?club/i.test(via.name) ? via.name : null;
-  if (!knownVia && !viaPadName) return other;
-  return {
-    kind: "proven",
-    id: knownVia?.id ?? "other",
-    name: knownVia?.name ?? viaPadName,
-    address: via.address,
-    how: knownVia ? `${knownVia.name} created this token on Base` : `Blockscout verified ${viaPadName} as the contract that created this token`,
-    guarantees: [],
-    launcher: origin.launcher?.address ?? null
-  };
-}
-
-// src/skills/gate.ts
-function codeOf(label) {
-  return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
-function gateOf(rows) {
-  const body = rows.filter((r) => r.label !== "Token" && r.label !== "Verdict");
-  const reasons = body.flatMap((r) => r.tone === "bad" ? [`${codeOf(r.label)}:block`] : r.tone === "warn" ? [`${codeOf(r.label)}:caution`] : []);
-  const decision = body.some((r) => r.tone === "bad") ? "block" : body.some((r) => r.tone === "warn") ? "caution" : "allow";
-  return { decision, reasons };
-}
-var TONE = { allow: "ok", caution: "warn", block: "bad" };
-async function tokenGate(input, now) {
-  const verdict = await tokenVerdict(input, now);
-  const { decision, reasons } = gateOf(verdict.rows);
-  const score2 = verdict.rows.find((r) => r.label === "Verdict").value.match(/(\d+)\/100/)[1];
-  const flagged = verdict.rows.filter((r) => r.label !== "Verdict" && (r.tone === "bad" || r.tone === "warn"));
-  return {
-    title: verdict.title.replace("Token Verdict", "Token Gate"),
-    rows: [
-      row("Decision", decision, { tone: TONE[decision] }),
-      row("Score", `${score2}/100`),
-      row("Reasons", reasons.length ? reasons.join(", ") : "none"),
-      verdict.rows[0],
-      ...flagged.map((r) => row(r.label, r.value, { tone: r.tone }))
-    ],
-    notes: [
-      "allow = no red or amber line; caution = an amber line, or a check that could not run; block = a red line. A decision for a machine to branch on \u2014 not advice.",
-      ...verdict.notes.filter((n) => !n.startsWith("Red:"))
-    ],
-    sources: verdict.sources,
-    next: [{ label: "The full verdict", command: `verdict ${input.trim()}` }, ...(verdict.next ?? []).filter((s) => !s.command.startsWith("verdict"))]
-  };
-}
-var gateSkill = {
-  id: "gate",
-  title: "Token Gate",
-  summary: "Token Verdict as a decision an agent can branch on: allow, caution or block, with reason codes.",
-  args: [{ name: "token address", hint: "0x\u2026" }],
-  run: ([input = ""]) => tokenGate(input, Date.now())
-};
-
-// src/skills/forensics.ts
-var WINDOW = 1e3;
-var WINDOW_SECONDS = 3600;
-var EARLY = 20;
-var SNIPE_SECONDS = 4;
-var FRESH_NONCE = 5;
-var SPRAY = 20;
-var HOLDER_WARN = 10;
-function parseLogs(body) {
-  return listOf(body).flatMap((l) => {
-    if (!isObj(l)) return [];
-    const topics = listOf(l.topics).filter((t) => typeof t === "string");
-    const data = strOf(l.data);
-    const tx = strOf(l.transactionHash);
-    const block = parseInt(strOf(l.blockNumber) ?? "", 16);
-    if (topics[0] !== TRANSFER_TOPIC || topics.length < 3 || !data || !tx || Number.isNaN(block)) return [];
-    return [{ block, tx, from: `0x${topics[1].slice(26)}`.toLowerCase(), to: `0x${topics[2].slice(26)}`.toLowerCase(), value: BigInt(data === "0x" ? 0 : data) }];
-  });
-}
-var ZERO3 = "0x0000000000000000000000000000000000000000";
-var DEAD2 = "0x000000000000000000000000000000000000dead";
-function analyze(logs, pools, launchBlock) {
-  const byTx = /* @__PURE__ */ new Map();
-  for (const l of logs) {
-    const t = byTx.get(l.tx) ?? { block: l.block, delta: /* @__PURE__ */ new Map(), recipients: /* @__PURE__ */ new Set() };
-    byTx.set(l.tx, t);
-    t.delta.set(l.from, (t.delta.get(l.from) ?? 0n) - l.value);
-    t.delta.set(l.to, (t.delta.get(l.to) ?? 0n) + l.value);
-    t.recipients.add(l.to);
-  }
-  const buys = [];
-  const sprays = [];
-  const balance = /* @__PURE__ */ new Map();
-  for (const l of logs) {
-    balance.set(l.from, (balance.get(l.from) ?? 0n) - l.value);
-    balance.set(l.to, (balance.get(l.to) ?? 0n) + l.value);
-  }
-  for (const [tx, t] of byTx) {
-    if (t.recipients.size >= SPRAY) sprays.push({ tx, recipients: t.recipients.size });
-    const fromPool = [...t.delta].some(([who, d]) => pools.has(who) && d < 0n);
-    for (const [who, d] of t.delta) {
-      if (fromPool && d > 0n && !pools.has(who) && who !== ZERO3) buys.push({ block: t.block, tx, buyer: who, amount: d });
-    }
-  }
-  buys.sort((a, b) => a.block - b.block);
-  const minted = logs.some((l) => l.from === ZERO3);
-  const holders = minted ? [...balance].filter(([who, b]) => b > 0n && !pools.has(who) && who !== ZERO3 && who !== DEAD2).sort((a, b) => b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0).slice(0, 3).map(([address, amount]) => ({ address, amount })) : null;
-  return { launchBlock, buys, holders, sprays };
-}
-function operators(wallets) {
-  const groups = /* @__PURE__ */ new Map();
-  for (const w of wallets) {
-    const key = w.delegate ? `delegate ${w.delegate}` : w.codeTag ? `contract code ${w.codeTag}` : null;
-    if (key) groups.set(key, (groups.get(key) ?? 0) + 1);
-  }
-  const best = [...groups].sort((a, b) => b[1] - a[1])[0];
-  return best && best[1] >= 2 ? { by: best[0], count: best[1] } : null;
-}
-var pct3 = (part, whole) => {
-  const p = whole === 0n ? 0 : Number(part * 1000000n / whole) / 1e4;
-  return p === 0 && part > 0n ? 1e-6 : p;
-};
-var share = (n) => n > 0 && n < 0.01 ? "<0.01%" : `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
-function forensicRows(f, wallets, supply, symbol, token) {
-  const rows = [];
-  const early = f.buys.slice(0, EARLY);
-  const sniped = f.buys.filter((b) => timeOf(b.block) - timeOf(f.launchBlock) <= SNIPE_SECONDS).reduce((s, b) => s + b.amount, 0n);
-  const snipedPct = pct3(sniped, supply);
-  rows.push(
-    row("Sniped", f.buys.length === 0 ? "no buy through a pool in the window" : `${share(snipedPct)} of the supply bought within ${SNIPE_SECONDS} seconds of launch`, {
-      tone: snipedPct >= 20 ? "bad" : snipedPct >= 5 ? "warn" : "ok"
-    })
-  );
-  if (f.holders === null) {
-    rows.push(row("Held outside the pool", "not checked \u2014 the token was minted before its pool, so earlier balances are not in the window", { tone: "warn" }));
-  } else if (f.holders.length === 0) {
-    rows.push(row("Held outside the pool", "nothing at the hour's end \u2014 the supply is in the pool", { tone: "ok" }));
-  } else {
-    const top = f.holders[0];
-    const topPct = pct3(top.amount, supply);
-    const self = top.address === token.toLowerCase();
-    const who = self ? "the token's own contract" : short(toChecksumAddress(top.address));
-    const then = f.holders.length > 1 ? `; then ${f.holders.slice(1).map((h) => share(pct3(h.amount, supply))).join(", ")}` : "";
-    const tone = topPct < HOLDER_WARN ? "ok" : self || topPct < 2 * HOLDER_WARN ? "warn" : "bad";
-    rows.push(row("Held outside the pool", `largest ${share(topPct)} \u2014 ${who}${then} \u2014 at the hour's end`, { tone, href: explorer.address(toChecksumAddress(top.address)), next: `profile ${toChecksumAddress(top.address)}` }));
-  }
-  if (f.sprays.length) {
-    const most = [...f.sprays].sort((a, b) => b.recipients - a.recipients)[0];
-    rows.push(row("Sprayed", `${f.sprays.length} transaction${f.sprays.length === 1 ? "" : "s"} sent ${symbol} to ${SPRAY}+ addresses at once (up to ${most.recipients}) \u2014 holder-count padding`, { tone: "warn", href: explorer.tx(most.tx) }));
-  }
-  const op = operators(wallets);
-  const read4 = wallets.filter((w) => w.delegate !== void 0);
-  rows.push(
-    op ? row("One operator", `${op.count} of the first ${wallets.length} buyers share ${op.by.startsWith("delegate") ? `an EIP-7702 delegate, ${short(op.by.slice(9))}` : `the same contract code`}`, {
-      tone: op.count >= Math.max(3, Math.ceil(wallets.length / 3)) ? "bad" : "warn"
-    }) : read4.length === 0 && wallets.length > 0 ? row("One operator", "not checked \u2014 the buyers' code could not be read", { tone: "warn" }) : row("One operator", wallets.length ? "no shared delegate or contract among the first buyers" : "no buyers to compare", { tone: "ok" })
-  );
-  const nonces = wallets.filter((w) => w.nonce !== null);
-  const fresh = nonces.filter((w) => w.nonce <= FRESH_NONCE).length;
-  if (nonces.length) {
-    rows.push(row("Fresh wallets", `${fresh} of the first ${nonces.length} buyers have sent ${FRESH_NONCE} transactions or fewer`, { tone: fresh * 2 >= nonces.length ? "warn" : "ok" }));
-  }
-  const held = wallets.filter((w) => w.holds !== null);
-  if (held.length) {
-    const now = pct3(held.reduce((s, w) => s + w.holds, 0n), supply);
-    const bought = pct3(early.reduce((s, b) => s + b.amount, 0n), supply);
-    rows.push(row("Early buyers hold now", `${share(now)} of the supply (they bought ${share(bought)})`, { tone: now >= 25 ? "bad" : now >= 10 ? "warn" : "ok" }));
-  }
-  for (const [i, b] of early.slice(0, 10).entries()) {
-    const w = wallets.find((x) => x.address === b.buyer);
-    const traits = [
-      `+${b.block - f.launchBlock} blocks`,
-      share(pct3(b.amount, supply)),
-      ...w?.nonce != null && w.nonce <= FRESH_NONCE ? ["fresh"] : [],
-      ...w?.delegate ? [`delegates to ${short(w.delegate)}`] : []
-    ];
-    rows.push(row(`Buyer ${i + 1}`, `${toChecksumAddress(b.buyer)} \xB7 ${traits.join(" \xB7 ")}`, { href: explorer.address(toChecksumAddress(b.buyer)), next: `profile ${toChecksumAddress(b.buyer)}` }));
-  }
-  return rows;
-}
-function verdictOf(rows) {
-  const tone = rows.some((r) => r.tone === "bad") ? "bad" : rows.some((r) => r.tone === "warn") ? "warn" : "ok";
-  return row("Launch", tone === "bad" ? "Red flags \u2014 see the red lines" : tone === "warn" ? "Caution \u2014 see the amber lines" : "No red flags found in the first hour", { tone });
-}
-async function rangeOf(pairs, now) {
-  const created = pairs.map((p) => p.createdAt).filter((t) => t !== null).sort((a, b) => a - b)[0];
-  if (created === void 0) return null;
-  const latest = Number(quantity(await rpc("eth_blockNumber"), "the latest block"));
-  const from = Math.max(0, blocksAgo(latest, (now - created) / 6e4) - BLOCK_SLACK);
-  return { from, to: Math.min(latest, blockAt(timeOf(from) + WINDOW_SECONDS) - 1) };
-}
-async function walletOf(address, token) {
-  const [nonce, code, holds] = await Promise.all([
-    rpc("eth_getTransactionCount", [address, "latest"]).then((n) => Number(quantity(n, "a nonce")), () => null),
-    rpc("eth_getCode", [address, "latest"]).then((c) => String(c), () => void 0),
-    ethCall(token, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [address] })).then((d) => BigInt(d), () => null)
-  ]);
-  const delegate = code === void 0 ? void 0 : /^0xef0100[0-9a-f]{40}$/i.test(code) ? toChecksumAddress(`0x${code.slice(8)}`) : null;
-  const codeTag = code === void 0 ? void 0 : code === "0x" || delegate ? null : code.slice(0, 26);
-  return { address, nonce, delegate, codeTag, holds };
-}
-async function forensics(input, now) {
-  const token = toChecksumAddress(assertChecksummedAddress(input.trim(), "Token"));
-  const [info, pairs] = await Promise.all([chainToken(token), markets(token)]);
-  const supply = info.totalSupply;
-  if (supply === null || supply === 0n) throw new Error(`${token}'s supply could not be read \u2014 shares of it cannot be measured.`);
-  const range = await rangeOf(pairs, now);
-  if (range === null) throw new Error(`${token} has no pool on record \u2014 there is no launch to read.`);
-  const pages = [];
-  for (let a = range.from; a <= range.to; a += WINDOW) {
-    const b = Math.min(range.to, a + WINDOW - 1);
-    pages.push(...listOf(await rpcOn("Base", ARCHIVE_RPC, "eth_getLogs", [{ address: token, topics: [TRANSFER_TOPIC], fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }])));
-  }
-  const logs = parseLogs(pages);
-  const pools = /* @__PURE__ */ new Set([UNISWAP_V4_POOL_MANAGER.toLowerCase(), ...pairs.flatMap((p) => p.pair && p.pair.length === 42 ? [p.pair.toLowerCase()] : [])]);
-  const launchBlock = logs.find((l) => pools.has(l.from))?.block ?? logs[0]?.block ?? range.from;
-  const found = analyze(logs, pools, launchBlock);
-  const firstBuyers = [...new Set(found.buys.map((b) => b.buyer))].slice(0, EARLY);
-  const wallets = [];
-  for (let i = 0; i < firstBuyers.length; i += 5) wallets.push(...await Promise.all(firstBuyers.slice(i, i + 5).map((b) => walletOf(b, token))));
-  const body = forensicRows(found, wallets, supply, info.symbol, token);
-  const pool = deepest(pairs);
-  return {
-    title: `${info.symbol} \u2014 Launch Forensics`,
-    rows: [
-      verdictOf(body),
-      row("Token", `${info.name} (${info.symbol})`, { href: explorer.token(token) }),
-      row("Window", `${(range.to - range.from + 1).toLocaleString("en-US")} blocks (~${minutesBetween(range.from, range.to + 1)} min) from block ${launchBlock.toLocaleString("en-US")}, pool on ${pool.dex} vs ${pool.quote} \u2014 ${found.buys.length} buys`),
-      ...body
-    ],
-    notes: [
-      "A buy is a transaction in which tokens left a pool, and its buyer the address whose balance rose in it. One operator is several of the first buyers sharing an EIP-7702 delegate or the same contract code \u2014 the shape of a wallet farm, not proof of one owner.",
-      "The first hour after the pool opened, from the token's own Transfer logs. A launch older than that is read from its pool's creation time on DexScreener."
-    ],
-    sources: ["Base (Transfer logs on the archive node, wallet code and nonces, balances)", "DexScreener (the pool and its creation time)"],
-    next: [
-      { label: "Token Verdict", command: `verdict ${token}` },
-      { label: "Its launcher", command: `launcher ${token}` }
-    ]
-  };
-}
-var forensicsSkill = {
-  id: "forensics",
-  title: "Launch Forensics",
-  summary: "The first hour of a token: snipers, who holds outside the pool, holder padding, and buyers that look like one operator.",
-  args: [{ name: "token address", hint: "0x\u2026" }],
-  run: ([input = ""]) => forensics(input, Date.now())
-};
-
-// src/skills/launcher.ts
-function reputationRow(rows) {
-  if (rows.some((r) => r.tone === "bad")) return row("Reputation", "Red flags \u2014 see the red lines", { tone: "bad" });
-  if (rows.some((r) => r.tone === "warn")) return row("Reputation", "Caution \u2014 see the amber lines", { tone: "warn" });
-  return row("Reputation", "No red flags found", { tone: "ok" });
-}
-async function find(address) {
-  const ours = await launchOf(address);
-  if (ours) return { what: "token", origin: await launchpadOrigin(ours) };
-  const pairs = await markets(address).catch(() => []);
-  const isToken = pairs.length > 0 || await chainToken(address).then(() => true, () => false);
-  if (!isToken) return { what: "wallet", origin: { via: null, launcher: await launcherProfile(address, null) } };
-  const pad3 = await launchpadOf(address, Promise.resolve(null)).catch(() => null);
-  return { what: "token", origin: await originOf(address, pairs, pad3?.kind === "proven" ? pad3 : null) };
-}
-async function launcherReport(input, now) {
-  const address = toChecksumAddress(assertChecksummedAddress(input.trim(), "Token or wallet"));
-  const { what, origin } = await find(address);
-  const launcher = origin?.launcher ?? null;
-  const here = launcher ? await launchesBy(launcher.address).catch(() => null) : null;
-  const body = [
-    ...originRows(origin, now),
-    ...launcher === null ? [] : here === null ? [row(`On ${BRAND.name}'s launchpad`, "not checked \u2014 its launches could not be read", { tone: "warn" })] : [row(`On ${BRAND.name}'s launchpad`, `${here.launches.length}${here.complete ? "" : "+"} ${here.launches.length === 1 ? "launch" : "launches"}`)]
-  ];
-  return {
-    title: `Launcher \u2014 ${what === "token" ? `of ${address}` : address}`,
-    rows: [reputationRow(body), row(what === "token" ? "Token" : "Wallet", address, { href: what === "token" ? explorer.token(address) : explorer.address(address) }), ...body],
-    notes: [
-      "A launcher that has taken liquidity out of a pool before is red; a new wallet, or one that launches token after token, is amber. Read from the wallet's own history on Blockscout \u2014 the newest page when it is long.",
-      '"No red flags found" is about the record, not a promise about the next launch.'
-    ],
-    sources: ["Blockscout", "DexScreener", "Base (the launch transaction, this app's launchpad)"],
-    next: [
-      ...launcher ? [{ label: "The launcher's profile", command: `profile ${launcher.address}` }] : [],
-      ...what === "token" ? [{ label: "Token Verdict", command: `verdict ${address}` }] : []
-    ]
-  };
-}
-var launcherSkill = {
-  id: "launcher",
-  title: "Launcher",
-  summary: "Who is behind a coin and their record: wallet age, launches, liquidity pulls, funder \u2014 from a token or a wallet.",
-  args: [{ name: "token or wallet", hint: "0x\u2026" }],
-  run: ([input = ""]) => launcherReport(input, Date.now())
-};
 
 // node_modules/@adraffy/ens-normalize/dist/index.mjs
 var COMPRESSED$1 = "AEkVMQnvDV0B0wKWAQYBQgDpATQAoQDcAIUApwBsAOMAcACTAEUAigBRAHkAPgA/ACwANwAoAGIAHgAvACsAJQAXAC8AHAAhACIALwAVACsAEQAiAAsAGwARABgAFwA7ACoAKwAsADQAFgAtABIAHAAhAA4AHQAdABUAFgAZAA0ADgAXABAAGQAUABIEtAYQASIUOjfDBdMAsQCuPwFnAKUBA10jAK5/Ly8vLwE/pwUJ6/0HPwbkMQVXBVgAPSs5APa2EQbIwQuUCkEDyJ4zAsUKLwKOoQKG2D+Ob4kCxcsCg/IBH98JAPKtAUECLY0KP48A4wDiChUAF9S5yAwLPZ0EG3cA/QI5GL0P6wkGKekFBIFnDRsHLQCrAGmR76WcfwBbBpMjBukAGwA7DJMAWxVbqft7uycM2yDPCLspA7EUOwD3LWujAKF9GAAXBCXXFgEdALkZzQT6CSBMNwmXCYgeG1ZZTOODQgATAAwAFQAOa1QAIQAOAEfuFdg98zlYypXmLgoQHV9NWD3sABMADAAVAA5rIFxAlwDD6wAbADkMxQAbFVup+3EB224cHQVbBeIC0J8CxLAKTBykZRRzGm1M9QC7DWcC4QALLTSJF8mRAoF7ARMbAL0NZwLhAAstAUhQJZFMCgMt+wUyCddpF60B10MASSsSdwIxFiEC6ye5N2sAOeEB9SUAxw7LtQEbY4EAsQUABQCK00kFG8MfBxcAqCfRAaErLQObAGcBChk+7Td0BBgXAKoBxwIhANMrEnM681CwBZA6dyc1SAX6JwVZBVivuAVpO11CEjpYQZd7k2ZfofgLEwPFByXxdyMEo0sCU1MCdRurJwGPo6U1WwNFFwSDYQkA0QarPy8jBykCOV0AawFhH3EAgx0ZAJUBSbcAJ2kXAa/FAzctIUNTAW9ZBmUCZQDxSRcDKQEFAElBAKsAXQBzACu1Bgfz7xmNfwAJIQApALMbRwHRAdsHCzGXeIHoAAoAEQA0AD0AODN3edPAEF8QXAFNCUxsOhULAqwPpgvlERUM0SrL09gANKkH6wNTB+sDUwNTB+sH6wNTB+sDUwNTA1MDUxwK8BrTwBBfD0gEbQWOBYsE1giDJkkRgQcoCNJUDXQeHEcDRQD8IyVJHDuTMwslQkwMTQMH/DZCbKd9OANHMatU9ZCiA8syTzlsAR5xEqAAKg9zHDW1Tn56R3GgCktPrrV/SWJOZwK+Oqg/+AohCZNvu3dOBj0QFyehEPMMLwGxATcN6UvUBO0GNwTFH3kZFQ/JlZgIoS3ZDOkm3y6dgFYj8Sp/BelL8DzZC0lRZA9VC2EJ3zpfgUoDHQEJIocK2Q01CGkQ7wrFZw3hEUEHNQPRSZYAoQb9Cw0dMRWxJgxiqAsFOXMG9xryC4smqxMlevgFzxodBkkBJRr7AMsu44WsWi1cGE9bBf8LISPDFKRQHA0hQLN4RBoXBxElpQKNQ2xKg1EyHo8h8jw5DWIuD1F4B/E8ARlLC308mkanRQoRzj6JPUQiRUwoBDF7LCsnhwnLD4EMtXxuAVUJHQmtDG0TLRETN8EINQcVKZcgJxEIHUaRYJYE85sD7xPNAwcFOwk9Bw8DsRwpEyoVJQUJgSDTAu820S6vAotWfAETBccPIR/bEExH3A7lCJcCYQN/JecAKRUdABMilwg/XwBbj9RTAS7HCMNqaCNwA2MU410RbweNDlMHoxwvFbsc3XDEXgeGBCifqwlXAXEJlQFbBN8IBTVXjJwgPWdPi1QYlyBdQTtd+AItDGEVm0S5h3QChw9nEhcBMQFvBzUM/QJzEekRZxCRCOeGADWxM/Q6IQRLIX8gDQojA0tsygsjJvUM9GUBnxJeAwg0OXfqZ6dgsiAX+QcVMsFBXCHtC45PyQyYGr0YPlQqGeAHuwPvGu8n5kFTBfsDnw86STPqBLkLZQiHCTsARQ6fEwfTGGYKbYzMAS2HAbOVA1ONfwJriwYzBwcAYweDBXXhABkCowifAAEAywNTADUCqQeZABUAgT0BOQMjKwEd4QKLA48ILccBkSsB7yUEF78MEQDzM25GAsOtAoBmZp4F2VQCigJFMQFJIQQBSkNNA6tt3QDXAEcGD9tDARGnRscW3z8B22snAMMA9wABMQcBPQHJAe9pALMBWwstCZ6vsQFJ5SUAfwARZwHTAoUA2QAxAHvtAU8ASQVV9QXPAktFAQ0tFCdTXQG3AxsBLwEJAHUGx4mhxQMbBGkHzwIQFxXdAu8qB7EDItsTyULBAr3aUQAyEgo0CrUKtB9f81wvAi1uPUwACh+kPsM/SgVNO087VDtPO1Q7TztUO087VDtPO1QDk7veu94KaF9BYecMog3QRMQ6RRPXYE1gLhPELbMUvRXKJVIZORq4JwEl4FUFDwAtz2YsCCg0cRe4ADspZIM9Y4IeLApHHONTjVT0LRcArUueM6sNqBsRRDwFQ3XpYiYWCgoeAmR9AmI+V0mrVzccAqHzAmiUAmYFAp+AOBcHAmY3AmYiBGoEewN/DwN+jjkCOXMTOX46Hx8CbBkCMjI4BgJtwwJtquuGL2NBJwFjANoA3QBGAQeUDIkA+ge+AAmxAncrAnaeOwJ5Rz8CeLYZWNdFqkbTAnw7AnrEAn0FAnzsBVUFHEf8SHlfIAAnEUlUSlcRE0rIAtD9AtDISyMDiEsDh+JEwZEuAvKdXP8DA6pLykwpIctNSE2rAos7AorUvRcDGT9jAbMCjjMCjlg8k30CjtUCjlh0UbBTMQZS0FSBApP3ApMIAOUAGFUaVatVzAIsFymRgjLdeGJFNzUCl5sC765YHaQAVSEClosClniYAKVZqFoFfUkANwKWsQKWSlxAXM0CmccCmWBcxl0DFQKclzm+OpkCnBICn5cCnrSGABkLLSYLAp3tAp6OALE5YTBh6wKezwKgagGlAp6bGwKeSqFjxGQjIScCJ6sCJnoCoPcCoEgCotkCocACpisCpcoCp/sAeQKn7mh4aK3/RWoYas0CrN8CrKoCrWMCrP4CVxkCVdgCsd3TAx9KbJMCsrkJArLkE2zcbV9tRFsDJckCtlg3O26MAylBArhaArlDEQK5JnNwMnDdAr0VArvWcJIDMg0CvoRx/gMzbQK+FnMec0sCw8cCwwBzfnRHMUF03AM8owM8lgM9uwLFeALGQwLGDIUCyGVNAshAAslLAskqAmSZAt3OeHVdeKp5IUvMAxifZv4CYfAZ75Ugewdejl63DQLPZwLPaCtHT87vD5sAwqkCz28BJeYDTg5+RwEC3CMC24YC0ksDUlgDU1sA/QNViICFO8cS6VxBghiCz4LKg4kC2sMC2dqEDIRFpzgDhqEAKwNkCoZtVfUAUQLfYQLetG9zAuIr7RAB8ywjAfSXAfLOgwLr7wLpbHUC6vUC6uAA9UMBtQLuhQLrmJamlv8C7jsDhdyYdXDccZ0C8v8AZQOOEpmPAvcPA5FqA5KDAveUAvnVAvhimhiap7czmxoDnX8C/vYBFwA1nxifrwMFiQOmZgOm1QDNwQMGZqGEogEFAwxFAQsBGwdpBl21YwEAtwRnuw2HHq8JABNxNQAfAy8SSQOFewFfIx0AjOsAHQDmnwObjQizBhufwQCnBRG76R09PhZ4BWg3PkArQiFCtF9xEV+8AJbFBTIAkEwZm7k7JmAyEbrPDi8YxhiJyfYFVwVYBVcFWAVjBVgFVwVYBVcFWAVXBVgFVwVYRhUI14VnAgICCmRe6SsEyQOxBi+7uwC7BKe7AOdAKRayBUY+aT5wQj9Ctl91N1/oAFgRM6sAjP7Ma8v8pudGej0mIwQrFic2NX5t32rB8RnCLGkBa9duMBcFXwVqycHJuAjPSVsAAAAKfF59i74AMz+BAAMW0QblrSMFAIzDCwMBDQDlZR09JB9KQrFCvEE4I18nYDYnOCMJwT0KRD9DPng+gT5wPnECiUK8SUI7X8tOT2pNCixrVC9qC24fX+AzOhsJZ5sKYiMrPB0mQqtCvCvMAcv8X8kOHy4JCAkifp3fajotShfJq8msCWXBy8wKYEFfD+UQoxEAk40dRUIlG6ltOc44CjM/Qz5wQj8cBwodTEdsWywtWuG8Egp97R0rQj8cXQhKCQ4zVENCNwQ7Q5wsCoEbLUI/G/UIUyIjGDAxAAWPYfBeCnFkyWALYC0jbkNgGTkCGx5gswYCaxBlTmBNEQFk52AVYJVgfWCzYEtgkWgWFwa1DtxVqbxaC0MWqwG7K83BAh8VABwDHgF5AmwvMJVSgAGKCrhHGgDkI3SOCsoNpk3qAZsCh5xPBUBfAPf3BwA0FlcMC6UMJB+6r0eAgQw0ABUTnyuCCHoC0gtLZREbANhOBnUECh5aADEAtritAJQnCxZvqyQ4nxkBWwGGCfwD2e0PBqoGSga5AB3LValaCbthE4kLLT8OuwG7ASICR1ooKCggHh8hLBImBiEMjQBUAm5XkEmVAW4fD3FHAdN1D85RIBmpsE3qBxEFTF8A9/cHAHoGJGwKKwulODAtx69WDQsAX7wLAGNAlQh6AOpN7yIbvwAxALa4rQCUJy07Ds4CkBh7ULtYyHRyjsOlmw/ZFUkb7AEpEFwSBh/lAccJOhCTBQ8rDDYLABEAs+AiAQIApADhAJiCCrJrOS8AFABbG8YubHYqDcEQAjskHNPhHB4LG30CewTBCqrxbAAnLQ6mLs6hHAe7CQAQOg+7GkcczaF3HgE9Kl8cLs4RGQB9q9ocAuugCAHCAULz5B9lAb4Jtwz6CDwKPgAFwAs9AksNuwi8DTwKvAk8DrsFmAEbawouzqEqD4sa4QHDAREWOwCgCzsLuxC7BBiqe9wAO2sMPAACpgm8BRvQ9QUBvgH6bsoGewG7D00RErwBAQDqAQAAdBVbBhbLFPxvF7sYOxjbL7ZtvgNIqLsAB7sALrsC6w5WAAq7BAAeuwJVICp/FTwVuwG+J+QAsloBvSjgo7vIAAFbAAG7AAJbAALjAAg7AA67AgAbu6VbDr/EAPQAaPuoOwMBu5UnSwDn3Rm7CBp7CKEFCv9wAN+7p7sau6OLeXIG+6mbgwASuwYbCwG8AACGAG27BgALu6c7ARo7ugihnMoBuwvtB8CpOwDhewG/AADlABW7AAb7AAm7AGmLABq7GLuOaRX7AA5rAC5LHgAGuwAXuwghAA1KAcIAt68mAcAAALQADpsAHBsBv/7hCqEABcYLFRXbAAebAEK7AQIAabsAC3sAHbsACLsJoQAFygBunxnVAJEIIQAFygABOwAH2wAdmwghAAaaAAl7ABsrAG0bAOa7gAAIWwAUuwkhAAbKAOOLAAk7C6EOxPtfAAc7AG6cQEgARwADOwAJrQM3AAcbABl7Abv/Aab7AAobAAo7AAn7p+sGuwAJGwADCwAQOwAIPAAUOwARawAPiwAN6wANuwAZCwYWGwAVOwBumxm7ALobLgATOwMAaSsKAOFLAAI7AARSABd7BRsABtAAGLsAC/sAX7sAa/sA5IsBuwAXdgG8AAFyC6EABUoAbXYAB/sA5XsAHGseAXsoUgA5RQD+Bw0McgAoKnABpAUIXgG8XiMMCQdvS2xfKokfPBRiLTYDoQq0AdgAFgLRA24BdnJHUhQhA08CFT4BLAYDc0a8e1J6QAApADEB+wBTCtsAe5AsASsAduUNETJGAUoAVwUAAVABB4rMAHg7BCClAFoA1hUAlWg3H4sAzWuxAM/UFgjCdXMbGFYdCdEBiJCrIlNTTUgSPMKJ+QB/HDdAKSvgEZdPAHIBKSwwKUIZDwMwVQT3xe4AS2XcAGoCcQI/EXo6x3guNdUGBQAQGx0KCAwqBB8dKU5TTgi5ugAKEs0AJgABGgCGAIkAjjUA7gC0AOAAnTwAuwCrAKYAoQDyAJ8A0wCcAOsBDAEHAMAAeQBaAMsAzQEHANcA6wCIAKIBNQDjANgA1QMBByoz1NTU1LbA3M3QzkMyFwFNAVcvRwFVAWQBYwFWAUdLQ0VoDQFOFQcIAzI2DAcAIg0kJiksODo6PT09Pj8OQB5RUVFRU1NSUylUVVdWVhxdYWFgYmEjZmhwb3JycnJycnR0dHR0dHR0dHR0dnZ3dnVbAEDsAEUAlgB0AC4AYvIAigBTAFMAMwJz6QCH//LyAGAAj+wAmwBLAF4AYPn5qgCBAIEAZQBSAK0AHgCyAH8CPAI/APgA4wD6APoA5AD7AOUA5QDkAOIAKQJ3AU0BPAE6AVABOgE6AToBNQE0ATQBNAEYAVQPACsIAABNFwoWAxUWDgCKAJIAogBLAGQYAi0AcABpAJEDEgMkKgMeQT5HKQCLAksAwwJTAqAAugKSApICkgKSApICkgKHApICkgKSApICkgKSApECkQKUApwCkwKSApICkAKQApACkAKOApECcQHQApMCmwKSApICkRZ5CwD6BQOnAl0CNhcBUBA1At4RCisTAUo3E02RAXekPAFlWQD/Az1HAQAAkykeGI9qAClgAGkALgCJA5TMi/CuhFoFuisOwhEBndV0KgsEIzFsATNabAGyAN5+gH9+gH6BgoJ+g4aEfoWIhoCHgoiCiX6Kfot+jIqNfo5+j4KQfpF+kn6TfpSDlYiWgpd+2gLabOEC2GwAgmwkbKAAg2xsBEkERgRIBEsESQRPBEwERwRNBE8ETgRKBEwETwCWZmwAowOIbAC0ZgEFbADJUWxsAM9sAgxsAPZabAD2ARkA9gD0APQA9QD0A31ebNSEI2XAAPYA9AD0APUA9BxsbACJWmwA9gCJARkA9gCJAL4A6AAIAPYAiQN9XmzUhCNlwBxsAPdabAEZAPYA9gD0APQA9QD0APcA9AD0APUA9AN9XmzUhCNlwBxsbACJWmwBGQD2AIkA9gCJAu0A9gCJAL4CNwD3AIkDfV5s1IQjZcAcbAJDATZsAkoBOWwCS8FsbAJXbGwDnwLtA58DnwOgA6ADoAOg1IQjZcAGA31ebBxsbACJWmwBGQOfAIkDnwCJAu0DnwCJAL4CNwOfAInUhCNlwAYDfV5sHGwEPmwAiQQ/AIkGjTFtIDFs1m4DKGwDrAJsbABVWv4VMgJsbACJAmwAVAEAul5sAmxebGwAiV5sAmxebD3YAEls1gJsbEbCxxP/x5BApA0KYFA89AsjTx97EHmJQPyocItC2JnNFRCEnFU6SFTDoI0PxeRNRoNRWkpzVnWW8pTagkNmgf+jGupqZ3eu50LAFnc+OzfJwdub1AdpOy76VnijWNR/CMEevikQkFyQuLuPajxWi9chqOoMJ7qpCN4sx3LJG4Myu8kD68wC6+iAwt+pU1JEeY13rpCVkXSZfinVKn4xZpxsI3Lp8bJLrJ9ujkrIalMRBAcv/GSKEtowzcEn5XmJw2BagB8V2UWJoJHZ14SXhM7p0XeGFOuw6mlvyq99WYp5XxrO6ru9nn4RHcOkJ7hx5UqWtman7yVMLzYXQefQRUdIY70RYQE8+aAzCNSGQkXiHfnHYRMi+xczKDdZLk3AV1gzxkkSHLjBwuq8shIJ+/RAbqjqQbugFhe0rqklu432EERkM5k9y1DXzds46oLqKAx6OhPT2WiqEfhaITn7OF9Y694AmKmUvbpWp0xJqDaf3jeNJXnK6NpnGcFOmbclbARC+5+5U52ufw5b0Hh+2LrrNimvZe4eYmApRsZnJE310SqB+1xB6rSJfnV1f2D0awB18Oc0sXAFqIlgHgWiaZGdvP5CJUSsCTCQUC335+iSkwPlLJJ5lwjTSn9Lw22NbK1Tu8w+bUpHtDRDPho7Gun8aw2Jzu9i+N0Ot/kPMbLAb/rUQ82kfpk85qLDkfxLl39QPDngo72GYh/Xigbpcm1pA23D2ywt3D8GgMOao040wDqkHxOEx0OhC+ZmHiIdjK7yRbfJD2ouZbAedhD3p7s8WDmCJfNforgDYPGAXSI08fTjPZ5B37lc5VXGzc1vJmibDwBNVzXuaUzg7N5H4BxqjhJ+kz9HLUJys7bpBDYAPvbut13AwJCWd059tS8YTYgC8HwrkewBfa1LSSpmMr9uR2EekTiAMH+Mx4AGzgbquccwBDlLmRhgXL/YiLPCEb6d2k5qJ6o800qddABkpqt7NG+sc2uvHZwZs57W1AHTFM1KkMShasADAh2FvzbzJOzVDMS3ZlT2BSFKdnkZFB6JyqJbhm6XANis9TrtzJdlPVp+rl8v3nIke6Jou7m2TKu53Vounupgkz2LzrQPhhatLIG7rfF/gUKWp15X3LKt+ZvuCDSqPUigF9yJntimC1HJR7Yj/dUrLAXWrT+1tnwPJJLGKAlQ5VeNDWRKCTt2vz3rJuo4+gIt75/Mkfl/gSZblZ9r/SEeeosZXneli/xNh1WVCvkRt2RnyyjtMkMqhzXh1PVOCbILqv0r7rGYm0CHIyKdhHL90cl9E1I6eEtQTCt6RXj8M0HHrHCHLVRpNM6WIbT5BCMGVnL0o5895qSRbCJz+5I8PGMhAN/Xrj4BgIdlKqlHtBHqTJwmK169toZ2IWxNzrAbIG7zh85Q/LG2A4yBcaBel52zdunokB0lv3A7kXnTI7M6ZnfZ7nwuj5lkGhqSpW+w5CI/FmRlplBEbnZy1ZxS3DL8rf1YWhO5XivWZBSRh1gFsjjyj3qRG1cm/6ors7WsEif6WRxns1MKDZa6KrbfMQ/swIb+2nb0tqxHeii6FcgVeAjE/Xwac1owx04dJKG8R5YQgHNnEfHf0qb8WOnU0eQSjazq+IK7cSuCqYzPEUB/x+QgGZqM3dBoYvNvZVOHDkbgdilWdagqO5bkybXfLpyMPuGq8mvAAEZGbR6RwXGlW9ErOWTfnjfx6dXFJqBj0OBSGFz4lWQasNOmVJeN4SFWSLfOGB/7ehV5YuoNNROHZEG9ElVuMnqbDMMuDleOt/cN/gsWxGw128mwU8/HxkOKqdTZnI7dHka67WCTf/FmBrxpNCaKJ1GxBTCSS7MNfhNj8S4Gtotg6Z3AM9cAeVROnppUMaiV5jjudLnNqoVrKO1/FijLlAc74kxydxKX1RQuMqHR63eecYr5o6MJ+B78VsLlCrpelWh6GOrCOBIoQmIcdpJL1pwE2zzZqBkecGTdK8KMOB6r1eNRURyrz6M899TZaoS/vNOxHf+5gORU+OyYIcIW6diP25GHF6u8TNjuL/GJzCnLLXd01KrsjRa51v4+O/VIAWXESJxfxWjv628J+cWUQpoD+Yytzs3jSMRJ23/XT+vUdtUMLDQq1vnIoeg/GjWh88MT6k9dRqDaQ+vodilFgvjuNw5pJpId9mfwyYeLCGb3BmHXdfQfhfPRQaupe/f8TG4Bk3eDKlYBaEK3kZYNN2Sdxz47m/vYBxvIOKtnqplB1pebzuXmAr/MuzQCknKe653dzaWQQ7MUhWYWvzIZwLe1v0rXxImLaz+AkAu+sYikhouNF3EW6w4crZ6MuUiDbIAx8XhAfegcvW6x9BPb3/sCxGWu9YyatqExB+TSm69qIkI9IwhjrcnzME+jWBx4mNQm5WwLzUjSyY4FZ0aMF5YFlXUD4hL4XfOeYv5rDe2s2D/Cn+28fZ9UCnOQvXFMnQqfc0G+ZqOWWD9l/liqUPaNQzZjxCHpUAD8Rcc90MniQ02ugHWsUupFUvhC9usY7zNPt5F2jO7qgzhafsQSd50jgLrC6Qx6bpHbXR3WNAu1BzGmwbz+ebGmwTjdy006Y6zipP7n/OJlvSmbq+SY+nefAVKK6EBMPbce5n3IdRI8+vbxCpN53rw3TvgNds1SuMiuLGxt89L71mxPDeanGhyHvOjmO56tnVpoHalQnL6TqNuqKsHjHCIKB4pCgj4WyYPvRvYvqi5EMr7lN3MotPR/KH7JUD1lZbU0QzfbrEBJnuQiVAyAC9vwXWp2TRU1/0aapyAH2cbglEHVAdl+1rb1u147uV0td1eNoQZsqHrIMIYVPXtLk2TIU3cJE08PjoYNDpfF/IcJnYQHl6nsplczX3Rgah4NbJJHl//5scUufqsSd//kbIS406ZWoMP//+jhGUswX/5nVNz/jAj9KmXPtAmMiK+khhbn1w/mELzZMT/WxcW//y/jsHaOM/61oAW/CjYhJtY622/TtMYuP7bilBvbiT3vB9n8IcFPnwM78H0KfhYDRdY5PhWJ4jWRQzB+HT5NVZV56LG82hcQms+jOTT/c9Y9sx5rPi1/wB7f/+c5UfUCKk3iwwCuywUc2MGnAwsXf1E5hoI55x1Q/Qby+sWH8NRjavZ8VaDsdi1NUVhH86BJHX1yaFt1w1OYeL5LVmdN+5Q+KuTvXEPDzUCg6xp0HhsUhTWSe7MZMM/6rsTUb0/nbUE3YQlGGt48kT1/6cnf6yHnvHtQx9EosOXN077yyEq/jE3YTiG/5SEJmXFeocJJ1EAd6vKeK6VEdJLOZ1km/EwOnZWCQpzCLKPHxrfh4yJhGq//2dos2E/3+MOcdW5EsgIdmTQUQetzRy5fQHhDBl37XbWzsqO/cASEDjyst1/8NEROqVAxWnddQV+umJ8IrKVgKvGaTc0GsQ4s8h0Osql5QKwlddPDjJhKInyWqYUKmmlIts+FIcXZ6yM6cljbsjUG2ksSOkuIw4sYHffRNgBOLApvD6XrR6Rt0rV2Uf8IpnIUVnb9Twt91QjAaD/dStSWDxg7aYY+VXIgnuowYdOkjywa2hlgrnI6PjaU3e3UjQ5Yk5mdIJGyHnv3/P+1EkMav1yFyF+FeJE/RXnWBw+Nh0aOo6TGlKX7d+dkP9+brvr79SdtXJtcD/aXBGiMNfG6/NQniQHYQlK78FEHDqOh+bDI0o+2Ub0h53EL/vlzjrBczVEZz2bOtvIL+DIzDkk9nCWt7tlqsq3l9JMtJk3r5HG2iJ9b/X11TG6wwMAjHLQ2oasaMEsydh88QPvI+hmqIHhvalpKoKOueJR0eZ9J8G2alNOIOy98jwvbc87Ewk9d+5G/tUijTmlbjFlDKXV05HalKxaRTrucc73On7yzAPS6f2v4ogiaWyWeV73dv/MsQT5HjRrsYV9dLAcI3T+zC2qEVINyNpEhoKV+xVSuWtT4AhBfpnZ7unIM+HX3msI0HiI+P+z2PFgkjGi5PqEbG/wNIWeRUjPtDEgbbubN+I4JaDLrW9borRBDob7ZFx+JdKeFVUKVeWqb/c88Ol7DhM0suLtuEd8tkDSMTD3DFx8UphPINHMHi51hAPttXL4Ektt/lKEUG/R4qZKohHjVpAcPIMiHyWr6xR8/EWnNJvBFET76yCdk5er7ADB/1bgoImhpSiZ/omZjPKPCEeZsOwvPmXL+1vlJNeGO3TzySmGA1X6e58gLrazDM71jywM1XL8zKHN6G3kB31Y8vLtP982N975SZXk2JwDvmv7AY/aDsFFk1v+nE7/hbvuOWhBH4kuemeYozPk2K22Vx/YGiDTLU7YilpOt29u3RZMBh4UJjlTP5ItxTzWv6ebL9b+GSU1Vsm2S8LMfVfJczaBSqE8J1A4YUjpsALL7++bwCPXFhaufdpDFtBlHb9makeYbqdg9ltvK/HwF/rNE6KrtWUkEcxmTB7Iyu5TiVaIgW/YxzQhpArliIMkOoK5L7ShVtF+DYqV01mk7fwop04hQRwg4KFmr5z9nYf05VVqkSe7gfnx5bxxlQ0qEV0jiwzf064qG11iEqjHcUgDWWsDs/LEGlzX31T5KVL+7D4EoKim7HBagiqRo5JI3WfDBgpKIruWz9j/J6Hp5Q/EJbMWB8NeSMuFarNw3AEYPBJtYQO/4oD/ZgPTSQ06di0EeumX5EbrdThO+fvYEVSxLtZ3AJkee0Xn0sDwNtiiZhJjJRDuG1YRKB1vOulfd9JjHeyu+UHTmrtra/pm+8Rixh4WKiLaLOCxIbZNoWRZSyyUGLPjAaAo+SQBpfO2uruWrzFxLlpvrXJNMCWtlJDKGAnlWK5xpU2tcxXbeD+sbdfwYXt/qTwDk6UqXR/aUt099DhSNl4Nk8mXwpw+b0nvjKOG6Mg1PRXjrMUMANvNgEArv8nMJs3vj1aHi8MHz/UfJWWzkcrSpZTNBhduXlGR7i+ip/THDp5R9KRNcDKECgtwgXg4EFN5HHfikP/XvsoCkHTg+NbsD8Gl6eknk4Arwn/BWGJ0hgW0/gUKrzuGZhub7igRP3abetpIm+24xEOlWl3YKpm2qTBFvX8ddDRvm1LcwnCJuEfZx12qPY9TrntMIQsv316zvpyWnyStX8VU4j6tQk+CWlLBUCJR6MdH9Cp7g2qdn2WM9qFbREmejH09dlWEPm8hPF0L7RxwRRdiCs0DP8ewk6ApoELkKU9hckSdbnXm8UHJmaNXjxv/q0fTTpu8rnl9lN0vQCpDRbCtcz12rGRFEA7Cfg7FhZn5QFkNmv1ZURKEsiZce1nS9K7HrwpC7yJV4Xt3eAVbLJfoXHrtwG60Z8gwaSnmxoL3s2ZlRqggZN/MHo1oUS4L+GwObFI596Ld4Mvi8l+cQmF1gJpkpnDio7TuO35npaMHiWzFqPSX3qNgkIPGuX0qGYnPIVsM901Yu8oZnOZOY1TbtIdFUNKNq2dP8SJ4F/VCEzIjF0/Rh+7UrZj80tC6rognVH3mqa8eCs/lcQU1Pjj98kBmAKDbZUTwosv02UunRR3n0X6c+f73mtwB7/WbQ16gO431EtwZbNG1SM4TZPBnsQSESlsfG2JLQXx5xWf4bmQ/xcVCPISAX5897JxHKLD/Xkgu57+ABR2+MMtEbX64+MNlBHpKC7sjlWVEShf5qA+dGc59LFVlZrX/Enq9z/v+wnZ1HErmxmjJjxOA+hAjVUWgtq6ygAi/8ewJDjUMFw3zhQFtbyTLDPFd21Ji5S5QPZo9nMSxdg1+DGFSN0wlWt7XeYPbHqLfliV0J1kOhQNp0VbUPy0MS2Ms66OxtSWvaULaWHnfAA+sieVVgtjDwN3nKonWapkSKRN8BKKJQpCfqo8RQI5udhfu5s5+7vwsppmAJDgz2GNA7d43VdbV2l/SrvEu4RYslmNJmfSOVbssxAhSYy6WxpIQdDB0FVBpZ6IM8yr81QN+XLZ3n/wed/R+s6LslkxKbzzst/GkRbe6rFmtvJCwr1T44ETM+IMgOnjUO0eG6a1n2w7lwM1oFBvzMUWRkNFOvKcx3oSb5XdenZ5dXsute6nkRypBiSdAtA2fxAd8UdLOZW/MB7fZoEuFheQXijdaF8kuaRZoSeWdKOkKsGYEGaXfaDKTu0WMTcLniQs7KRCz9iK3SP+Y2xIjkfVGqFLSQ6vh+A1u6FdfwXsv1VPMfi2cxmdM+/xTgMXEyo2ZGcQ2YmPsghnYdv2+z48JpGZA4tUK1p1q2VdVxyfypXEXcrxKKtmt8UdW7sHWmKMqDuBBM3J/JUQx8eUYN4pJ5oRqvdiPHU1o/WPjiKvnlCqOdyxlxF54L9PrtLD1NejZ9aZDivVr6ZfMFK1/psVygoPIAnphcJWWb9+5IKMKmgRQULsTPZi6Bw4wP32zVEoKcHpP73CkFAqS98nSaGoWDjDJiaACJn4p5o1jq9R4Q4VcibhXF//LHP0bdf63kRVZdRbbhGe7sDQcyWS5tpkfeYHnff25WK+4FpzLlAcbaKmHdIBqOw3fImx1uqQIADH0TyHzFlqTG6nMoY81svP0T6BIyELMS8tMe+E1p6TFP6sVpZa6VNaTumufD5aj9goRa9SAmdJT4HhI2r0egj8UrgFb8L59wGLnYlzkLAiUd3m/WWIIEU61kPoEjd3gIVy/fiBcgqQqHnoXpL0SqLGdGGgn7DQeVMSYWHfjno1FngIKP9cjYaTlcRP6bZunjHP13/lbVm4awti894pTf/ZNNqr4OR+tDVie/m+rC8QpVnRbsCMPukOH87B2jM4AG6pHuXl1x9SiKdhYJVOhfo/+SCaGjUW2CoogL1FFhFGN9o+acoVLl0SXs/3vrSccmZeAF3NewFuOg/P12QYKQF+SH+KYcNnsAhIAELPBUgre/KRUJEA+KPD0MHRjv+3J/j2Z23MuJmkfy7leWcMsti8wXLSHgXFJTaksx1Woi6oljwxFVIJG12SBSZLNJDbXMYPekmiXT4FclKI35BFgqnYpKfcsr+f8HUXQoHJ9UYZ4J5YMiHHyAxg6eidhodgqJ2Htf/xYEx+G0zXchuzlt8hcAl+AT8NCQ4orFc4DerabF1enA7NTLnvtZh3FUwqIOvY7Q4DYmoDHwXTSw5UNNh6r7j0B/ezMYJMDcw4+6gCTZX4YQ+7Xs8de72vsR3cmfpxIX64/6KR1p3VX4F6vfHEzxzarh8aDH4G1DFoBBM6npXFpK+Rh+WrcFclAeAxi0PoaR9CpOxxGLSdvxKVSw8oOOanG/soKImRopN38AdcUhhM2GT/PgQeSQrG12njuJJD5Z7vWfAZmFybYLdSA91kB4aoBhoj1Z//KNIVVujqaLLRwCkbyn4vh0739C9V9iSjybeOIeSOvNs7LW1a7EUtNoKAnOGML4U8KBXpfrw73WjAszJG4Qscq+Xr3kZWR4Omm0xT6qE9y6FNSpstV4onMZSqCEJ+3VX9qjvdx5QVrM0WXxmPZxejdfnihcFAjzv5PjlTl6ickDbHe6+Lch52pjOPqk+m3RZ+bh2JSMGtFBuODbMchrpRVlt16NTQ05Ps0IDtWlUmWfP2vX8M4YDynIuOZ4Ck91+591B98Gw9fw+yQogTR8CSg0zaJu+rlBo/mr3A+1NziF+kdubz+whc857AZt6DwIBIF5+5yiaaf3ByQp1Fm3sOkZDAzwsYSQTM/Kv6idkugF63FDobDdUY3huruU+sCaBuRR+HmOowvmZoBjZHNh77SXFtmY/oOUE7ifN7nBHAo83S/xvcS6H4Ci2u/9Id62Wv6Ui+zMNLAzhfkTkVcW2BwrnYvpur0ZDlzs+ZLsmGTWvd1892t78gx1YjEJusGcxphjLkV0UfAKlekfSBVWHE2ahk4AbbRmHyL7GYdtKfdlINwrcdJuf3Cee1nfUojDQn/YmItESOFhtLzrkEv4k2XpMU9oaJQ3VUC+1INh6BE68pkHameGJm4Gvdb24Q0fXWxd9Tp3A9mzFSe4qXDGGDIV4AAGV1jIDfveknH1TwWpUT6HiQxKP3AAHJNkJeRlj/mXBmS4S1j8FK6YmpK7jyyAiRbsMCCLoJcx01fvgpMvKQRxu9IOwymconQjD56g7ksOrcOeoTbius4JnGesAS1DtgdaophYsw1wGIsMS3P7K6doE3K5czznqPQLSRRF/Ylzb5NtSKsL33SgskFNCF4khn5LWaDxI23ZRi2hzqN8uW8UzZEBYy68+VtGLSymQrXGUlr2nO2BbBIT5Vh1RmGAyDXaW0FPrpx3wv2UYdFk9tSl+906bMxCuXQaKDQP/U19UEcVGK4gmksL8lAorxQSAOwpeYX9xrZsh6yoGaL/X5O3tgQC8OM+/GvxnW9XvAtu/JxAigydfSmZfqZfg1XOcHNOpLlN8j64OZ36l5qawDBJ62YaTvxeNmm5gowCdBosgcpHOgNgwA+sknN8XmsR2IYChcafl9bGNMZ/nB5guWuvEziv6QI2bP2DtyKWG/qUjZMaxy+wASkkVGtuwGtywkTYG6MYrZBo18vYcww48G/+f+eITA/qMwbLlJC0S3+/ai2pPvkOhRRVmGTuSupaxhIk0xoXLtixCxSAn4Z3OnUS3wBqVscLI4P3GP7i/6gxYsswsVmkvDXFLhO/OKcur8flegCSKiqmVpIRvCzgbjEA0mXPn+RExXY/2OE1f/BYuWpRQY8gCDpMOYBx9Gn4tL3hihSIR1ixh2PIIT7cr2gUJbfs76EKYG52Jk0UZF/PQkBxGuFCEWXnG6ue/hTIqjTRq1sotVrKrwIGHDrITyuanUzbIYdgdEeV88K1VD82TYB2B61Ft+tB1KqHPmT9+hWoaV+iF3SuvtJqvnoLaA8wxrD56AUMULEgzO9SvBcBAfqz/dzMYzwMt/YLszDbmGe1bcHHfFMcvGql9bf/tp+Hrj4q18aNnftGjmXTfws39emn7/5IBxog9MrmftAA5Oq4awenm8HimWO72dwVlHcHmutVMdrMHw+p2vzpzT+B0iIZ+IEpplwWhClcXlxhxAsF3CHRnnaUEqq3ByQ+cqhe5SvR4SFxh/LZoQwtj8QZQGT1BzY2EMpYnUcZWQEPlwFZw+7UryK9qV8KgruYsvyMoK16KI2sN4SOblrVwhyiL8+IBZ8cpUhsJQSU7TFHAi+L2F0sn0y+FtDODlnuif2Mba8QddPZYYxjTsIgkMe3M6+7kXxUfZvbCUlyq71J1eNczGk6Vqw6rSx2K3vM+DjLxDRGzWepTO2qTT/W8S7u0QXcyFUahcB4vq8xCYTpy8iswtnyz7Kx6lgTEQJ9RqkgEIN6DOUqB0uRdeYuDa7AP7Zy9z+ZlTsmVR5vtV71m3dmdtNeWghbr5PnPJtjXAzcvZjxyV96VEx/B1TA0IEQSI50ywGuIbmAYdQg/l/rxhQLX+6uOLyFsaUt6mtjpAJkLfehnB6MlOHnNOrWLvCBqVBS07jcM+4RzLEed3f3/0Xwp92U+nataNHyEgnnuYR6PXEjRLETz0xrt3UglfK7Bn4aNlXG7cZco4lMziLv5+Mh2JCww3mz69Z9ZMRR/xv5EKJ38IFxKd9dw5CgPIXja/gzAshMbF14/qBIgNkdUQeP8YE7SrICGtiTnAKTyA9cXa3OauDHxZOdTP7yuYBzD1UcHstIO16FxF1bRUAlSkszI83YufTchU8OPnnozDl9bS0y6CnnjGwgj9M61cXcZsljjhLeT/Vq+30ScN2PcT/dOoxUDqDS38+OpCCzLDdnwHQc3ECQVIkaxmdPaZTSdfp2jjGzSdNLM5yPQsgJDl+ZnhclDQi8ltUnkqWJ323IvTZPN8rn0+EshL1cx9PiaLTzUsryn9Zp2Nt/detUAh4N/2I3dlMQqjHFxSihv0uykzflq5clMy2ZBaxoEb0/QMp03IQQus3vnZd/NOmSsmgqXqKFP3ozyDgY7RQS+npabe/hNG+5sa5FtvL8v0uYuag2NewYkcol3TOTadpuncCnDgOGpmLnTQ1PEPUN2cNsrW8LYfIv+hzfb7vod+ipXHzmbgj5Fzc6RcT/5PD7VQ8nTJBNj1urkVUx9uJvTWmqY08OC80rGDLaWXv243VB16gjt4Xtwp5H2UDR0LiKW24Ed/sOO8jl1yEU/XAb3h7ScKnCFy/V3sICrkY1D0K9fSokHIL0s5/7DLShLAPXRbV7fbv4qj6OwHC9d5PlEOX3LRpQ3P7hcSAKlIKPDM83ypz56U5+rJeo0cyUtC7wltL8wqEiNSgZsDWzACc7RFoZqhlD0+sihIBQlkQTXmvUyIOZhkQX2zqME5VRC7ms1sa3CY+odMn3mMBiTvCMKnnCxg5ZPLq4GUDB4jF8Br2K4x4sxfWjGXQatJ25I1JyrIv2Z4bP1jKw5C+B2/s0v4dGUOsaS6IPIQV3ETQ+F2fSl2BPBXHzyYN8VmwWIrKeMX9pyGWuAOVXwkxJsRBaBVzLhZDP8ONGncknL5DpTxHN32GgFWMwsc0GmL0oRDmRT8u2lvjAKUIi0MmXhIHSlFeh3Qh5pP6ap4YUd6b569ZIaHgya2AyD12cPxY0In/PBjzDctTaKJCU+xc6m9RkNLDEE8guvxtJP8sl8N9bLqw0F/qejaBlcHYqw31zYpsutQp07hsP1vhGdl4hJ1wA7OCsAHnKj9879uSHILEmuZ6vI1lT4tvnWCVKZhhYrWHW9oPKPKpbOC6FTjf/OtUvwmiXr2ykvyLzHGQeyS7BenZpL3N/CaF5T7Gkml7JXN5cj0PKaDpZVImD61FuMgFHPqSHvt4Ej4KBdAfdcoO3AjQPLwwtKsgGM+ty4lNZMBEItJSRLunG5ckrM/BeoXWoPZVvEoIzLgFQYPupMwZCXis4W2SCJ2zsefZqCj+aTfSq1FYdUj2UeJALvVTf7vuuikOE1Hit3UIAGUi/sqgMum9vw218y1FlY/9XnOji9nqhGAcMYICc7BiqLZj5N+cKEuSAuiyWbMg81ZD1lHovy/we2eaCcCv4MzEW3O0mVA/t2xdA0cxTVbXmFhn+tARDpvDz5ftLr15OAAmvo2QiAky+feVO4bGibv2nlBmBzqx0lEDfEm4UnEs11pbnwZlJ/0Y73/wBPYfTNZiJKR73TzdCW1BffiJq9bLjQmaKnU0+gN8sfe25IKSUCooQwxePDrFn3a/zUgWxvPoTYVXfobY/GV2qqTkeVDV9D8657fhY0/wiaJ5NfLxhXbE/naxs34N0hd6vxNfdm1TCnozm/NKSCThchoYgMF7Z2tzXFovRfsNVkf86JjrM60r7UIuV3bsmfrMOqzjXjN6HPBG25zCJ3QLueySbj9oFvX/HxWBqh31PBPxduCVAxMqC9HK+YL3oBZqBruoh6LKvdMqoz0PYXUBrwbiioyE8Tj5ImjJmiOOWLbAZvIZ/l9rIPljx3T5glJ2ewlfuIT5GlodQsAf/IEtmYkML5SRQGxxwW+rlZkD8belJNu09Itwx9xDULTnemVDeojdbgcd2gKGM9aO00Jivtbs7ZyOSE8IPh98GfvatD8Ud5uHcZfAfMiPSlIxd4UqeSDzuNfbKDuFepkyC/s3j9fawmhY1b9NqDi0ZS5eP35l7rL2eK5QlWLlyCmxx8AFaFiTuD2pMUxZV5mBSJuJduOaq2ZrWpu28DE8jl/hisBz7bGWH6qLF0ayWNq1Sejtcs8KQrQqJk5P9QHDYHOIolgNsMDmEaWcTelghbfFCDqWrq6YLwDWy+m68ec5nShgq2fduUBpQUuKKKgnttaUX9PRfMmxqJyU7e0RLr1bev+ge1KK0bZyhHKKDE8gQX9Vf7rNHWOxBtZcxwwGusyMpH77qWZxXsQmbgIGhtiO+gSSRCyu/ek+OFsz1HMiQH0IHV7PjJi3dszYfFp8ue9h4+AfKte4MTiehPvxNcm/T1t9vsFZx8rHN5ie77r2jzZOq/Em4Q+H9sNcZakf9HnzCc1fJixppxP8FQABmVnqa6GbJhwaka7WH7Wdoz1WxOjSNV8N9sgW5S3Ppgkut+TTCkjA+AodUOk1KIR+8G8S3WrSZG4nyqfJ6FEjXl6a/LEoRMHZUqfPRWvwqrtXYy9IUsmUGzkqi76ib4NANCe5DnyOxnFRZ9d8FdBVBjra3iNuZhJuWW5Omi/hBigqDsg0mu2AhfJDXdwyMIJ33HHHPfS2JtjegRejX11m41TbNL+Qp7mR0g9CPKTj9PIjuSycGN/YPozXI4zarXuAeLv5CHKtKcJKRbd6R2oLNiEt0T8+QIVJH7zt9ncKMgd49vV2P1AyScZ9Qzbu3m3LBnuu6dw7aE0b6r4kzVkI/GUS88mA53L/rLtntkFlZXGtIoqNP2mD3eVv08AVVPT3wJn81zpbJV9SuqZ6Pd1ge0Zz2RFHeCdV5CLPftH9V5o9+VzFu4R0QeumqDwUhXn3IyYotdJnxr1l3BqWnQVAeDBEOtPyJQx1q5+mODiClXtYeBLTWtsJ42AMBcf/IFIhpfhYO08hsg0Ik+DpQFNOKReK3o3cudkxWX0soPtI5eSFOA6yNylS+IQjrQtYQ/5s4UcixJfokumBUjpH9ofSjUTwPCapGFndfqqG5IHeMMvfg+88SXm7bNyjk6pGKzL+WxDAdqKtQ72WWVbOk3I+ueGuammmB2pvFZvqIcU/lvW3n9+r2lycnQLE4OX9R1jIgW4cDjJ3v8dAa66mVcfC7ptCr5io6mCaA9qI9T9FFWqo1ZAaMxgxAu8aXqmaOYryMND2sTUfoHvxcYK7hEiJhCLYFDx3PBhE97c2a0ub1/ePJcyJOqr7UaTAPTJ+xvZtjb/40sloY1ltRnTkWILmIP2b7S3AdXCR+YiArMUHwdncpjpyDGfzqGOUoAuaamWzAMacQtb34/M32FEgR5lUEf8fRzFrZUhzQj0fR7/6gdzdnVVvcSneLmtqJ930VCCDORY8CVdQWdo/S3PNkX3pQsPVKWIYGAMrFZoq8bQ/OJBDSXP7KSBdL3QN0Zqd393p6VFc7DnlnFiN00SY5Nux7yadeIM0Upl2rVsu8/VAI";
@@ -6835,7 +6733,7 @@ function normalize2(name) {
 }
 
 // src/skills/names.ts
-var ZERO4 = "0x0000000000000000000000000000000000000000";
+var ZERO3 = "0x0000000000000000000000000000000000000000";
 var REGISTRY_ABI = [
   { type: "function", name: "resolver", stateMutability: "view", inputs: [{ name: "node", type: "bytes32" }], outputs: [{ type: "address" }] }
 ];
@@ -6846,7 +6744,7 @@ var RESOLVER_ABI = [
 async function resolverOf(node) {
   const data = encodeFunctionData({ abi: REGISTRY_ABI, functionName: "resolver", args: [node] });
   const out = decodeFunctionResult({ abi: REGISTRY_ABI, functionName: "resolver", data: await ethCall(BASENAMES.registry, data) });
-  return out === ZERO4 ? null : out;
+  return out === ZERO3 ? null : out;
 }
 function fullName(text) {
   const trimmed = text.trim();
@@ -6858,7 +6756,7 @@ async function addressOf(name) {
   if (resolver === null) return null;
   const data = encodeFunctionData({ abi: RESOLVER_ABI, functionName: "addr", args: [node] });
   const out = decodeFunctionResult({ abi: RESOLVER_ABI, functionName: "addr", data: await ethCall(resolver, data) });
-  return out === ZERO4 ? null : out;
+  return out === ZERO3 ? null : out;
 }
 async function nameOf(address) {
   const node = namehash(`${address.toLowerCase().slice(2)}.${BASENAMES.reverseSuffix}`);
@@ -6870,6 +6768,1283 @@ async function nameOf(address) {
   const pointsTo = await addressOf(name);
   return pointsTo !== null && pointsTo.toLowerCase() === address.toLowerCase() ? { kind: "verified", name } : { kind: "unverified", name, pointsTo };
 }
+
+// src/skills/target.ts
+async function resolveTarget(text, label) {
+  const trimmed = text.trim();
+  if (trimmed === "") throw new Error(`${label}: type an address or a Basename.`);
+  if (hasAddressShape(trimmed) || trimmed.startsWith("0x")) {
+    return { address: toChecksumAddress(assertChecksummedAddress(trimmed, label)), via: null };
+  }
+  const name = fullName(trimmed);
+  const address = await addressOf(name);
+  if (address === null) throw new Error(`${label}: no Basename called ${name} points to an address.`);
+  return { address: toChecksumAddress(address), via: name };
+}
+
+// src/skills/goplus.ts
+var SERVICE4 = "GoPlus";
+function flagOf(v) {
+  return v === "1" ? "yes" : v === "0" ? "no" : "unknown";
+}
+function parseScan(body, token) {
+  const result = objAt(body, "result");
+  const r = objAt(result, token.toLowerCase());
+  if (Object.keys(r).length === 0) return null;
+  const top = listOf(r.holders)[0];
+  return {
+    honeypot: flagOf(r.is_honeypot),
+    cannotSellAll: flagOf(r.cannot_sell_all),
+    mintable: flagOf(r.is_mintable),
+    hiddenOwner: flagOf(r.hidden_owner),
+    ownerCanChangeBalance: flagOf(r.owner_change_balance),
+    takeBackOwnership: flagOf(r.can_take_back_ownership),
+    transferPausable: flagOf(r.transfer_pausable),
+    blacklist: flagOf(r.is_blacklisted),
+    slippageModifiable: flagOf(r.slippage_modifiable),
+    proxy: flagOf(r.is_proxy),
+    openSource: flagOf(r.is_open_source),
+    selfdestruct: flagOf(r.selfdestruct),
+    buyTax: numOf(r.buy_tax),
+    sellTax: numOf(r.sell_tax),
+    holders: numOf(r.holder_count),
+    topHolderShare: isObj(top) ? numOf(top.percent) : null,
+    owner: strOf(r.owner_address)
+  };
+}
+async function scan(token) {
+  const body = await getJson(
+    SERVICE4,
+    `https://api.gopluslabs.io/api/v1/token_security/8453?contract_addresses=${token}`
+  );
+  return parseScan(body, token);
+}
+
+// src/skills/chaintoken.ts
+var GETTERS2 = parseAbi([
+  "function name() view returns (string)",
+  "function symbol() view returns (string)",
+  "function decimals() view returns (uint8)",
+  "function totalSupply() view returns (uint256)"
+]);
+async function read3(token, functionName) {
+  return decodeFunctionResult({ abi: GETTERS2, functionName, data: await ethCall(token, encodeFunctionData({ abi: GETTERS2, functionName })) });
+}
+async function chainToken(address) {
+  const [name, symbol, decimals, totalSupply] = await Promise.all([read3(address, "name"), read3(address, "symbol"), read3(address, "decimals"), read3(address, "totalSupply")]);
+  return { address, name: String(name), symbol: String(symbol), decimals: Number(decimals), totalSupply, holders: null, price: null, type: "ERC-20" };
+}
+
+// src/config/uniswap.ts
+var UNISWAP_V4 = {
+  poolManager: UNISWAP_V4_POOL_MANAGER,
+  /** v4-periphery `Quoter` (named "V4Quoter" in Uniswap's SDKs) */
+  quoter: "0x0d5e0F971ED27FBfF6c2837bf31316121532048D",
+  /** the Universal Router deployed with v4 — `execute(commands, inputs, deadline)`, command V4_SWAP */
+  universalRouter: "0x6fF5693b99212Da76ad316178A184AB56D299b43",
+  /** Permit2 — the same address on every chain; the router pulls a token in through it */
+  permit2: "0x000000000022D473030F116dDEE9F6B43aC78BA3"
+};
+
+// src/lib/v4swap.ts
+var NATIVE3 = "0x0000000000000000000000000000000000000000";
+var V4_SWAP = 16;
+var ACTIONS = { SWAP_EXACT_IN_SINGLE: 6, SETTLE_ALL: 12, TAKE_ALL: 15 };
+var MAX_UINT128 = (1n << 128n) - 1n;
+var MAX_UINT48 = 2 ** 48 - 1;
+async function poolKeyOf(token) {
+  const record = await launchOf(token);
+  if (record === null) return null;
+  const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
+  const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(record.factory, data) });
+  const t = token.toLowerCase();
+  const tokenIs0 = key.currency0.toLowerCase() === t;
+  const hook = key.fee === DYNAMIC_FEE_FLAG ? await factoryHook(record.factory) : NATIVE3;
+  const feeOk = key.fee === LAUNCHPAD_EXPECTS.lpFee || key.fee === DYNAMIC_FEE_FLAG;
+  if (!feeOk || key.tickSpacing !== LAUNCHPAD_SPACING || key.hooks.toLowerCase() !== hook.toLowerCase() || !tokenIs0 && key.currency1.toLowerCase() !== t) {
+    throw new Error(
+      `This build will not trade through ${token}'s pool: the launchpad recorded fee ${key.fee}, tick spacing ${key.tickSpacing}, hook ${key.hooks} for it, not a spacing-${LAUNCHPAD_SPACING} pool of this token that is 1% and hookless or dynamic-fee through the launchpad's own hook. Nothing was sent.`
+    );
+  }
+  const c0 = toChecksumAddress(key.currency0);
+  const c1 = toChecksumAddress(key.currency1);
+  return {
+    factory: record.factory,
+    key: { currency0: c0, currency1: c1, fee: key.fee, tickSpacing: key.tickSpacing, hooks: toChecksumAddress(hook) },
+    token: tokenIs0 ? c0 : c1,
+    quote: tokenIs0 ? c1 : c0,
+    tokenIs0
+  };
+}
+async function factoryHook(factory) {
+  const data = encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "hook" });
+  return decodeFunctionResult({ abi: LAUNCHPAD_V3_ABI, functionName: "hook", data: await ethCall(factory, data) });
+}
+function uint128(value2, what) {
+  if (value2 < 1n || value2 > MAX_UINT128) throw new Error(`${what} must be more than zero and fit in 128 bits; it was ${value2}.`);
+  return value2;
+}
+var QUOTER_ABI = parseAbi([
+  "function quoteExactInputSingle(((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 exactAmount, bytes hookData) params) returns (uint256 amountOut, uint256 gasEstimate)"
+]);
+var keyArg = (key) => ({
+  currency0: key.currency0,
+  currency1: key.currency1,
+  fee: key.fee,
+  tickSpacing: key.tickSpacing,
+  hooks: key.hooks
+});
+async function quoteV4(key, zeroForOne, amountIn) {
+  const { to, data } = quoteCall(key, zeroForOne, amountIn);
+  let answer;
+  try {
+    answer = await ethCall(to, data);
+  } catch (err) {
+    if (!(err instanceof RpcRefusal)) throw err;
+    throw new Error(`Uniswap's quoter could not fill this swap from the pool (the chain said: ${err.said}). Usually the pool does not yet hold enough of the other side \u2014 try a smaller amount.`);
+  }
+  return quoteFrom(answer);
+}
+function quoteCall(key, zeroForOne, amountIn) {
+  return {
+    to: UNISWAP_V4.quoter,
+    data: encodeFunctionData({
+      abi: QUOTER_ABI,
+      functionName: "quoteExactInputSingle",
+      args: [{ poolKey: keyArg(key), zeroForOne, exactAmount: uint128(amountIn, "The amount in"), hookData: "0x" }]
+    })
+  };
+}
+function quoteFrom(answer) {
+  const [amountOut, gasEstimate] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInputSingle", data: answer });
+  return { amountOut, gasEstimate };
+}
+function minOutFor(quote2, slippageBps) {
+  if (!Number.isInteger(slippageBps) || slippageBps < 0 || slippageBps >= 1e4) {
+    throw new Error(`Slippage must be a whole number of basis points from 0 to 9999; it was ${slippageBps}.`);
+  }
+  if (quote2 < 0n) throw new Error("A quote cannot be negative.");
+  return quote2 * BigInt(1e4 - slippageBps) / 10000n;
+}
+var ROUTER_ABI2 = parseAbi(["function execute(bytes commands, bytes[] inputs, uint256 deadline) payable"]);
+var PERMIT2_ABI = parseAbi([
+  "function approve(address token, address spender, uint160 amount, uint48 expiration)",
+  "function allowance(address user, address token, address spender) view returns (uint160 amount, uint48 expiration, uint48 nonce)"
+]);
+var EXACT_IN_SINGLE = parseAbiParameters(
+  "((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 amountIn, uint128 amountOutMinimum, bytes hookData)"
+);
+var CURRENCY_AMOUNT = parseAbiParameters("address, uint256");
+function checkDeadline(deadline) {
+  if (!Number.isInteger(deadline) || deadline <= 0 || deadline > MAX_UINT48) throw new Error(`The deadline must be a time in unix seconds; it was ${deadline}.`);
+  return deadline;
+}
+var sides = (p) => p.zeroForOne ? [p.key.currency0, p.key.currency1] : [p.key.currency1, p.key.currency0];
+function buildSwap(p) {
+  const amountIn = uint128(p.amountIn, "The amount in");
+  const minOut = uint128(p.minOut, "The minimum out");
+  const deadline = checkDeadline(p.deadline);
+  const [currencyIn, currencyOut] = sides(p);
+  const actions = `0x${[ACTIONS.SWAP_EXACT_IN_SINGLE, ACTIONS.SETTLE_ALL, ACTIONS.TAKE_ALL].map((a) => a.toString(16).padStart(2, "0")).join("")}`;
+  const params = [
+    encodeAbiParameters(EXACT_IN_SINGLE, [{ poolKey: keyArg(p.key), zeroForOne: p.zeroForOne, amountIn, amountOutMinimum: minOut, hookData: "0x" }]),
+    encodeAbiParameters(CURRENCY_AMOUNT, [currencyIn, amountIn]),
+    encodeAbiParameters(CURRENCY_AMOUNT, [currencyOut, minOut])
+  ];
+  const input = encodeAbiParameters(parseAbiParameters("bytes, bytes[]"), [actions, params]);
+  const commands = `0x${V4_SWAP.toString(16).padStart(2, "0")}`;
+  return {
+    to: UNISWAP_V4.universalRouter,
+    data: encodeFunctionData({ abi: ROUTER_ABI2, functionName: "execute", args: [commands, [input], BigInt(deadline)] }),
+    value: currencyIn.toLowerCase() === NATIVE3 ? amountIn : 0n
+  };
+}
+function permit2ApproveData(token, spender, amount, expiration) {
+  return encodeFunctionData({ abi: PERMIT2_ABI, functionName: "approve", args: [token, spender, amount, checkDeadline(expiration)] });
+}
+
+// src/skills/simulate.ts
+var SIM_ACCOUNT = "0x5157000000000000000000000000000000005157";
+var PROBE_ACCOUNT = "0x5157000000000000000000000000000000000002";
+var SIM_ETH_IN = 10n ** 16n;
+var NATIVE4 = "0x0000000000000000000000000000000000000000";
+var ETH_PSEUDO = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+var TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+function stepsOf(body) {
+  return listOf(objAt({ body }, "body").steps).flatMap(
+    (s) => listOf(isObj(s) ? s.items : null).flatMap((i) => {
+      const d = objAt(i, "data");
+      const to = strOf(d.to);
+      const data = strOf(d.data);
+      return to && data ? [{ to, data, value: rawAmount(String(d.value ?? "0")) ?? 0n }] : [];
+    })
+  );
+}
+var SIM_SLIPPAGE_BPS = 500;
+var SIM_DEADLINE_S = 3600;
+function poolRouter(pool, now = Date.now) {
+  return async (sell, _buy, amount) => {
+    const zeroForOne = sell.toLowerCase() === pool.key.currency0.toLowerCase();
+    const deadline = Math.floor(now() / 1e3) + SIM_DEADLINE_S;
+    if (sell.toLowerCase() === NATIVE4) {
+      const out = (await quoteV4(pool.key, zeroForOne, amount)).amountOut;
+      return { steps: [buildSwap({ key: pool.key, zeroForOne, amountIn: amount, minOut: minOutFor(out, SIM_SLIPPAGE_BPS), deadline })], out };
+    }
+    const swap = buildSwap({ key: pool.key, zeroForOne, amountIn: amount, minOut: 1n, deadline });
+    const approvals = [
+      { to: sell, data: approveData(UNISWAP_V4.permit2, amount), value: 0n },
+      { to: UNISWAP_V4.permit2, data: permit2ApproveData(sell, UNISWAP_V4.universalRouter, amount, deadline), value: 0n }
+    ];
+    return { steps: [...approvals, swap], out: 0n };
+  };
+}
+async function relayQuote(sell, buy, amount) {
+  const body = await askQuote("Relay", `${RELAY.api}/quote`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      user: SIM_ACCOUNT,
+      recipient: SIM_ACCOUNT,
+      originChainId: BASE.id,
+      destinationChainId: BASE.id,
+      originCurrency: sell,
+      destinationCurrency: buy,
+      amount: amount.toString(),
+      tradeType: "EXACT_INPUT",
+      slippageTolerance: "1500"
+    })
+  });
+  const steps = stepsOf(body);
+  if (steps.length === 0) throw new Error("Relay: the quote carried no transaction.");
+  return { steps, out: rawAmount(objAt(objAt(body, "details"), "currencyOut").amount) ?? 0n };
+}
+function parseSimulation(result) {
+  return listOf(objAt({ r: listOf(result)[0] }, "r").calls).map((c) => {
+    const call2 = isObj(c) ? c : {};
+    const error = objAt(call2, "error");
+    return {
+      ok: call2.status === "0x1",
+      reason: strOf(error.message) ?? "reverted with no reason",
+      logs: listOf(call2.logs).flatMap((l) => {
+        if (!isObj(l)) return [];
+        const address = strOf(l.address);
+        const data = strOf(l.data);
+        const topics = listOf(l.topics).filter((t) => typeof t === "string");
+        return address && data !== null ? [{ address, topics, data }] : [];
+      })
+    };
+  });
+}
+async function simulateAt(txs, blockTag = "latest") {
+  const calls = txs.map((t) => ({ from: SIM_ACCOUNT, to: t.to, data: t.data, value: `0x${t.value.toString(16)}` }));
+  const payload = { blockStateCalls: [{ stateOverrides: { [SIM_ACCOUNT]: { balance: `0x${(10n ** 19n).toString(16)}` } }, calls }], traceTransfers: true };
+  let result;
+  try {
+    result = await rpc("eth_simulateV1", [payload, blockTag]);
+  } catch (e) {
+    if (blockTag === "latest") throw e;
+    result = await rpc("eth_simulateV1", [payload, "latest"]);
+  }
+  const parsed = parseSimulation(result);
+  if (parsed.length !== calls.length) throw new Error(`Base simulated ${parsed.length} of ${calls.length} steps.`);
+  const num = strOf(listOf(result)[0].number);
+  return { calls: parsed, block: num && /^0x[0-9a-fA-F]+$/.test(num) ? num : null };
+}
+async function simulate(txs, blockTag = "latest") {
+  return (await simulateAt(txs, blockTag)).calls;
+}
+var pad2 = (a) => `0x${a.slice(2).toLowerCase().padStart(64, "0")}`;
+function arrived(calls, asset, to) {
+  let sum = 0n;
+  for (const c of calls) {
+    for (const l of c.logs) {
+      if (l.address.toLowerCase() === asset.toLowerCase() && l.topics[0] === TRANSFER_TOPIC && l.topics[2]?.toLowerCase() === pad2(to) && /^0x[0-9a-fA-F]+$/.test(l.data)) {
+        sum += BigInt(l.data);
+      }
+    }
+  }
+  return sum;
+}
+function transferData2(to, amount) {
+  return `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, "0")}${amount.toString(16).padStart(64, "0")}`;
+}
+var failed = (calls) => calls.find((c) => !c.ok) ?? null;
+async function roundTrip(token, route = relayQuote) {
+  let buy;
+  try {
+    buy = await route(NATIVE4, token, SIM_ETH_IN);
+  } catch (e) {
+    return { kind: "no-route", side: "buy", why: e.message };
+  }
+  const buySim = await simulateAt(buy.steps);
+  const bought = buySim.calls;
+  const pin = buySim.block ?? "latest";
+  const buyFail = failed(bought);
+  if (buyFail) return { kind: "buy-reverted", reason: buyFail.reason };
+  const received = arrived(bought, token, SIM_ACCOUNT);
+  const half = received / 2n;
+  let transfer = { kind: "not-run" };
+  if (half > 0n) {
+    const moved = await simulate([...buy.steps, { to: token, data: transferData2(PROBE_ACCOUNT, half), value: 0n }], pin);
+    const last = moved[moved.length - 1];
+    transfer = last.ok ? { kind: "ok", arrived: Number(arrived([last], token, PROBE_ACCOUNT)) / Number(half) } : { kind: "reverted", reason: last.reason };
+  }
+  let sell;
+  try {
+    sell = await route(token, NATIVE4, received);
+  } catch (e) {
+    return { kind: "no-route", side: "sell", why: e.message };
+  }
+  const traded = await simulate([...buy.steps, ...sell.steps], pin);
+  const sold = traded.slice(buy.steps.length);
+  const sellFail = failed(sold);
+  if (sellFail) {
+    let halfSold = null;
+    try {
+      const part = await route(token, NATIVE4, received / 2n);
+      halfSold = failed((await simulate([...buy.steps, ...part.steps], pin)).slice(buy.steps.length)) === null;
+    } catch {
+      halfSold = null;
+    }
+    return { kind: "sell-reverted", received, reason: sellFail.reason, transfer, halfSold };
+  }
+  const ethBack = arrived(sold, ETH_PSEUDO, SIM_ACCOUNT);
+  return {
+    kind: "traded",
+    ethIn: SIM_ETH_IN,
+    quoted: buy.out,
+    received,
+    ethBack,
+    loss: 1 - Number(ethBack) / Number(SIM_ETH_IN),
+    shortfall: buy.out > 0n ? 1 - Number(received) / Number(buy.out) : 0,
+    transfer
+  };
+}
+
+// src/skills/verdict.ts
+var LOSS_WARN = 0.08;
+var LOSS_BAD = 0.25;
+var TOP = 10;
+var COST = { bad: 35, warn: 10 };
+var DAY_MS = 864e5;
+var CONCENTRATED = 0.5;
+var SERIAL = 5;
+var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
+var plural2 = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+var pct2 = (f) => `${(f * 100).toFixed(Math.abs(f) < 0.1 ? 2 : 1)}%`;
+var NO_MARKET = /impact is too high/i;
+function tradeRows(t) {
+  const label = "Buy \u2192 sell, simulated now";
+  if (t === null) return [row(label, "not checked \u2014 the simulation could not run", { tone: "warn" })];
+  switch (t.kind) {
+    case "no-route":
+      if (!NO_MARKET.test(t.why)) return [row(label, `no ${t.side} route \u2014 ${t.why}`, { tone: "warn" })];
+      return t.side === "sell" ? [row(label, `not checked \u2014 the buy went through, but Relay prices the sell before the buy, and a fresh pool holds almost nothing but the token yet: ${t.why}`, { tone: "warn" })] : [row(label, `even 0.01 ETH cannot be filled: the market is all but empty \u2014 ${t.why}`, { tone: "bad" })];
+    case "buy-reverted":
+      return [row(label, `the buy reverts right now \u2014 "${t.reason}"`, { tone: "warn" })];
+    case "sell-reverted":
+      return [
+        row(label, `bought, then the SELL reverted \u2014 "${t.reason}"`, { tone: "bad" }),
+        ...t.halfSold === true ? [row("Selling half", "went through \u2014 the token lets part out and keeps the rest", { tone: "bad" })] : [],
+        transferRow(t.transfer)
+      ];
+    case "traded":
+      return [
+        row(label, `${pct2(t.loss)} lost on the round trip (fees, impact and any tax)`, {
+          tone: t.loss > LOSS_BAD ? "bad" : t.loss > LOSS_WARN ? "warn" : "ok"
+        }),
+        ...t.shortfall > 0.01 ? [row("Tokens delivered vs quoted", `${pct2(t.shortfall)} short \u2014 a buy tax or a fee on transfer`, { tone: t.shortfall > 0.1 ? "bad" : "warn" })] : [],
+        transferRow(t.transfer)
+      ];
+  }
+}
+function transferRow(t) {
+  const label = "Wallet-to-wallet transfer";
+  if (t.kind === "not-run") return row(label, "not checked \u2014 no tokens to move", { tone: "warn" });
+  if (t.kind === "reverted") return row(label, `reverts \u2014 "${t.reason}"`, { tone: "bad" });
+  if (t.arrived >= 0.999) return row(label, "arrives in full", { tone: "ok" });
+  return row(label, `${pct2(1 - t.arrived)} taken on the way`, { tone: t.arrived < 0.9 ? "bad" : "warn" });
+}
+function checksOf(s) {
+  return [
+    { label: "Honeypot pattern", flag: s.honeypot, badWhen: "yes", severity: "bad" },
+    { label: "Owner can change balances", flag: s.ownerCanChangeBalance, badWhen: "yes", severity: "bad" },
+    { label: "Hidden owner", flag: s.hiddenOwner, badWhen: "yes", severity: "bad" },
+    { label: "Ownership can be taken back", flag: s.takeBackOwnership, badWhen: "yes", severity: "bad" },
+    { label: "Can self-destruct", flag: s.selfdestruct, badWhen: "yes", severity: "bad" },
+    { label: "Owner can mint more", flag: s.mintable, badWhen: "yes", severity: "warn" },
+    { label: "Transfers can be paused", flag: s.transferPausable, badWhen: "yes", severity: "warn" },
+    { label: "Has a blacklist", flag: s.blacklist, badWhen: "yes", severity: "warn" },
+    { label: "Tax can be changed", flag: s.slippageModifiable, badWhen: "yes", severity: "warn" },
+    { label: "Upgradeable (proxy)", flag: s.proxy, badWhen: "yes", severity: "warn" },
+    { label: "Source code verified", flag: s.openSource, badWhen: "no", severity: "warn" }
+  ];
+}
+function checkRow(c) {
+  if (c.flag === "unknown") return row(c.label, "not checked", { tone: "warn" });
+  return row(c.label, c.flag, { tone: c.flag === c.badWhen ? c.severity : "ok" });
+}
+function cleanScan(s) {
+  const tax = s.buyTax !== null && s.sellTax !== null ? `, tax ${pct2(s.buyTax)} buy / ${pct2(s.sellTax)} sell` : "";
+  return `${checksOf(s).length} checks passed \u2014 not a honeypot, no mint, no pause, no blacklist, source verified${tax}`;
+}
+function codeRows(s) {
+  if (s === void 0) return [row("Code scan", "not checked \u2014 GoPlus could not be reached", { tone: "warn" })];
+  if (s === null) return [row("Code scan", "not checked \u2014 GoPlus has no report on this token", { tone: "warn" })];
+  const all = checksOf(s);
+  const lines = all.map(checkRow).filter((r) => r.tone !== "ok");
+  if (!lines.length) return [row("Code scan", cleanScan(s), { tone: "ok" })];
+  const flags = lines.filter((r) => r.value !== "not checked");
+  const unchecked = lines.filter((r) => r.value === "not checked");
+  if (unchecked.length > 1) {
+    const summary = row(
+      "Code scan",
+      unchecked.length === all.length ? `not checked \u2014 GoPlus left all ${all.length} checks blank` : `partially checked \u2014 GoPlus left ${unchecked.length} of ${all.length} checks blank`,
+      { tone: "warn" }
+    );
+    return [...flags, summary];
+  }
+  return lines;
+}
+function concentration(holders, supply, pools) {
+  let set = 0n;
+  const people = [];
+  for (const h of holders) {
+    const a = h.holder.address.toLowerCase();
+    if (pools.has(a) || BURN.has(a)) set += h.raw;
+    else people.push(h);
+  }
+  people.sort((a, b) => b.raw > a.raw ? 1 : b.raw < a.raw ? -1 : 0);
+  const top = people.slice(0, TOP);
+  const held = top.reduce((sum, h) => sum + h.raw, 0n);
+  return { share: Number(held * 10000n / supply) / 1e4, largest: top[0] ?? null, set: Number(set * 10000n / supply) / 1e4 };
+}
+function holderRows(info, holders, pairs) {
+  const label = `Top ${TOP} holders`;
+  if (holders === null || info === null || !info.totalSupply) return [row(label, "not checked \u2014 Blockscout has no holder list or supply", { tone: "warn" })];
+  if (holders.length === 0) return [row(label, "none indexed yet \u2014 the indexer can lag a new token", { tone: "warn" })];
+  const pools = /* @__PURE__ */ new Set([UNISWAP_V4_POOL_MANAGER.toLowerCase(), ...(pairs ?? []).flatMap((p) => p.pair ? [p.pair.toLowerCase()] : [])]);
+  const c = concentration(holders, info.totalSupply, pools);
+  if (c.share === 0 && c.set === 0) {
+    return [row(label, "not indexed yet \u2014 Blockscout returned 0% across top holders", { tone: "warn" })];
+  }
+  const rows = [
+    // amber at most: concentration is a risk, not a trap — DEGEN's top ten hold 62% (MEASURED), mostly its own Safes
+    row(label, `${pct2(c.share)} of supply, pools and burns set aside`, { tone: c.share > CONCENTRATED ? "warn" : "ok" })
+  ];
+  if (c.largest) {
+    const share2 = Number(c.largest.raw * 10000n / info.totalSupply) / 1e4;
+    const who = c.largest.holder.label ?? short(c.largest.holder.address);
+    rows.push(row("Largest holder", `${who} \u2014 ${pct2(share2)}`, { href: explorer.address(c.largest.holder.address) }));
+  }
+  if (c.set > 0) rows.push(row("In pools or burned", pct2(c.set)));
+  return rows;
+}
+function age(ms) {
+  const days = ms / DAY_MS;
+  if (days < 1) return plural2(Math.max(1, Math.round(ms / 36e5)), "hour", "hours");
+  if (days < 60) return plural2(Math.round(days), "day", "days");
+  return `${(days / 365).toFixed(1)} years`;
+}
+function originRows(o, now, pad3 = null) {
+  if (o === void 0 && pad3?.admin)
+    return [
+      row("Launched by", `not read just now \u2014 ${pad3.name} recorded ${short(pad3.admin)} as the token's admin at launch (often, not always, its creator)`, {
+        tone: "warn",
+        href: explorer.address(pad3.admin)
+      })
+    ];
+  if (o === void 0) return [row("Launched by", "not checked \u2014 its launch could not be read just now (Blockscout or the Base RPC refused); try again", { tone: "warn" })];
+  if (o === null) return [row("Launched by", "not checked \u2014 no launch transaction on record", { tone: "warn" })];
+  const through = o.via ? o.via.name ?? short(o.via.address) : null;
+  const l = o.launcher;
+  if (l === null) {
+    const by = o.relay ?? "a smart wallet";
+    return [row("Launched by", `${by}${through ? `, through ${through}` : ""} \u2014 the launcher is not identified`, { tone: "warn" })];
+  }
+  const how = through ? `${short(l.address)}, through ${through}` : o.relay ? `${short(l.address)}, through ${o.relay} \u2014 the contract that created the token is not identified` : `${short(l.address)}, deployed directly`;
+  const rows = [
+    row("Launched by", how, {
+      ...through || !o.relay ? {} : { tone: "warn" },
+      href: explorer.address(l.address),
+      next: `profile ${l.address}`
+    })
+  ];
+  if (l.pulledAt !== null) {
+    rows.push(row("Launcher pulled liquidity", `${age(now - l.pulledAt.getTime())} ago \u2014 it took liquidity out of a pool`, { tone: "bad" }));
+  }
+  if (!l.complete) rows.push(row("Launcher's wallet", `${l.txCount}+ transactions \u2014 its first use was not read`));
+  else if (l.firstSeen === null) rows.push(row("Launcher's wallet", "no history on record", { tone: "warn" }));
+  else {
+    const old = now - l.firstSeen.getTime();
+    rows.push(row("Launcher's wallet", `first used ${age(old)} ago, ${plural2(l.txCount, "transaction", "transactions")}`, { tone: old < DAY_MS ? "warn" : "ok" }));
+  }
+  const more = l.complete ? "" : "+";
+  rows.push(
+    through ? row("Launcher's track record", `${l.factoryCalls}${l.callsComplete ? "" : "+"} ${l.factoryCalls === 1 ? "launch" : "launches"} through ${through}`, {
+      tone: l.factoryCalls >= SERIAL ? "warn" : "ok"
+    }) : row("Launcher's track record", `${l.deployments}${more} ${l.deployments === 1 ? "contract" : "contracts"} deployed`)
+  );
+  if (l.funder) rows.push(row("Launcher funded by", short(l.funder), { href: explorer.address(l.funder) }));
+  return rows;
+}
+function launchpadRow(pad3) {
+  const label = "Launchpad";
+  if (pad3 === void 0) return [row(label, "not checked \u2014 the launchpads' records could not be read", { tone: "warn" })];
+  if (pad3.kind === "unknown") return [row(label, "none of the known launchpads (basepad.si, Feel.cash, Doppler, Clanker v0\u2013v5, Zora, Flaunch, Virtuals, Mint Club, Ape.Store, this app's) has a record of it")];
+  if (pad3.kind === "claimed") return [row(label, `looks like ${pad3.name}, but is NOT one: ${pad3.why}`, { tone: "bad" })];
+  const what = pad3.guarantees.length ? ` \u2014 ${pad3.guarantees.join("; ")}` : "";
+  return [row(label, `${pad3.name}: ${pad3.how}${what}`, { tone: "ok", href: explorer.address(pad3.address) })];
+}
+var LAUNCHPAD_CODE = row(
+  "Code",
+  "a B20 token with no admin: nobody can mint, pause, seize or set a transfer rule, ever \u2014 created that way by the launchpad",
+  { tone: "ok" }
+);
+function referrerRows(referrer) {
+  if (referrer === null) return [];
+  if (referrer === void 0) return [row("Its referrer", "not checked \u2014 the launchpad could not be read", { tone: "warn" })];
+  return [
+    row("Its referrer", `${short(referrer)} \u2014 an approved referrer; every fee splits 80% creator / 5% referrer / ~15% ${BRAND.name}`, {
+      href: explorer.address(referrer)
+    })
+  ];
+}
+function launchpadRows(record, fee, referrer) {
+  if (record === null) return [];
+  if (record === void 0) return [row(`${BRAND.name} launchpad`, "not checked \u2014 the launchpad could not be read", { tone: "warn" })];
+  const base = "fixed supply with no admin; the liquidity is locked by the launchpad contract forever";
+  const v3 = isV3(record.factory);
+  const v3Rows = !v3 ? [] : fee ? [
+    row(
+      "Its fee",
+      `${feePercent(fee.fee)} of every trade (its creator chose 1% or 3%)${fee.opening ? `; anti-sniper opening: for the first ${fee.opening.window} seconds the fee fell from ${feePercent(fee.opening.startFee)} to ${feePercent(fee.fee)}` : ""}`,
+      { tone: "ok" }
+    )
+  ] : [row("Its fee", "not checked \u2014 the launchpad's hook could not be read", { tone: "warn" })];
+  return [
+    row(`Launched on ${BRAND.name}'s launchpad`, v3 ? `version 3 \u2014 ${base}` : base, {
+      tone: "ok",
+      href: explorer.address(record.factory)
+    }),
+    ...v3Rows,
+    ...v3 ? referrerRows(referrer) : [],
+    row("Its creator", short(record.creator), { href: explorer.address(record.creator) })
+  ];
+}
+function poolValueRows(value2) {
+  if (value2 === null) return [];
+  const label = "Market cap (its own pool)";
+  if (value2 === void 0) return [row(label, "not checked \u2014 its pool could not be read", { tone: "warn" })];
+  const supply = `${quoteWords(value2.supplyInQuote)} ${value2.quoteSymbol} for the whole supply`;
+  if (value2.quoteUsd === null) return [row(label, `${supply} \u2014 the ${value2.quoteSymbol} price in USD could not be read`, { tone: "warn" })];
+  const cap = value2.supplyInQuote * value2.quoteUsd;
+  return [
+    // a stock quote links to the stock; ETH has no token page to link
+    row(label, `\u2248 ${usd(cap)} \u2014 ${price(cap / Number(LAUNCHPAD_EXPECTS.supply / 10n ** 18n))} a token; ${supply} at ${price(value2.quoteUsd)}`, value2.quoteSymbol === "ETH" ? {} : { href: explorer.token(value2.quote) })
+  ];
+}
+function stockQuote(value2) {
+  return value2 && value2.quoteSymbol !== "ETH" ? value2.quoteSymbol : null;
+}
+function marketRows(pairs, now, stock = null) {
+  if (pairs === null) return [row("Market", "not checked \u2014 DexScreener could not be read", { tone: "warn" })];
+  const m = deepest(pairs);
+  if (m === null) {
+    const why = stock ? ` \u2014 DexScreener lists a pool paired with ${stock} only after its first trade; the value above is read from the pool itself` : "";
+    return [row("Market", `no market found on Base${why}`, stock ? {} : { tone: "warn" })];
+  }
+  const rows = [
+    row("Price", m.priceUsd === null ? "not quoted" : price(m.priceUsd)),
+    row(`Liquidity (${m.dex}, vs ${m.quote})`, m.liquidityUsd === null ? "unknown" : m.liquidityUsd < 1 ? `${usd(m.liquidityUsd)} \u2014 none left: pulled, or never added` : usd(m.liquidityUsd), {
+      tone: m.liquidityUsd === null ? "warn" : m.liquidityUsd < 1 ? "bad" : m.liquidityUsd < 1e4 ? "warn" : "ok",
+      ...m.url ? { href: m.url } : {}
+    }),
+    row("Volume 24h", m.volume24h === null ? "unknown" : usd(m.volume24h))
+  ];
+  if (m.buys24h !== null && m.sells24h !== null) rows.push(row("Trades 24h", `${plural2(m.buys24h, "buy", "buys")}, ${plural2(m.sells24h, "sell", "sells")}`));
+  if (m.createdAt !== null) rows.push(row("Pool age", age(now - m.createdAt), { tone: now - m.createdAt < DAY_MS ? "warn" : "ok" }));
+  return rows;
+}
+function score(rows) {
+  const bad = rows.filter((r) => r.tone === "bad").length;
+  const warn = rows.filter((r) => r.tone === "warn").length;
+  return Math.max(0, 100 - COST.bad * bad - COST.warn * warn);
+}
+function verdictRow(rows) {
+  const s = `${score(rows)}/100`;
+  if (rows.some((r) => r.tone === "bad")) return row("Verdict", `High risk \u2014 ${s}, see the red lines`, { tone: "bad" });
+  if (rows.some((r) => r.tone === "warn")) return row("Verdict", `Caution \u2014 ${s}, some lines raised a flag or could not be checked`, { tone: "warn" });
+  return row("Verdict", `No red flags found \u2014 ${s}`, { tone: "ok" });
+}
+var settled = (p) => p.catch(() => void 0);
+var ownPool = (pool) => pool && pool.quote.toLowerCase() === NATIVE3 ? [poolRouter(pool)] : [];
+async function tokenVerdict(input, now) {
+  const address = toChecksumAddress(assertChecksummedAddress(input, "Token"));
+  let simFailure = null;
+  const market = settled(markets(address));
+  const launch = settled(launchOf(address));
+  const pad3 = launch.then((l) => l ? null : settled(launchpadOf(address, Promise.resolve(null))));
+  const [info, security, pairs, holders, origin, trip, launchpad, value2, other] = await Promise.all([
+    settled(tokenInfo(address)).then(async (i) => i ?? await settled(chainToken(address))),
+    settled(scan(address)),
+    market,
+    settled(topHolders(address)),
+    launch.then((l) => l ? settled(launchpadOrigin(l)) : Promise.all([market, pad3]).then(([p, d]) => settled(originOf(address, p ?? [], d?.kind === "proven" ? d : null)))),
+    // a coin launched here and paired with ETH trades through its own pool: Relay routes no v3 pool
+    launch.then(async (l) => roundTrip(address, ...ownPool(l ? await poolKeyOf(address) : null))).catch((e) => {
+      simFailure = messageOf(e);
+      return null;
+    }),
+    launch,
+    launch.then((l) => l ? settled(poolValue(l.factory, address)) : null),
+    pad3
+  ]);
+  const [fee, referrer] = await Promise.all([v3FeeOf(launchpad, address), v3ReferrerOf(launchpad, address)]);
+  const token = info ?? null;
+  const resolvedPad = padFromOrigin(other ?? null, origin ?? null);
+  const body = [
+    ...launchpadRows(launchpad, fee, referrer),
+    ...launchpad ? [] : launchpadRow(resolvedPad),
+    ...tradeRows(trip),
+    ...launchpad ? [LAUNCHPAD_CODE] : codeRows(security),
+    ...holderRows(token, holders ?? null, pairs ?? null),
+    ...originRows(origin, now, other?.kind === "proven" ? other : null),
+    ...poolValueRows(value2),
+    ...marketRows(pairs ?? null, now, stockQuote(value2))
+  ];
+  const red = body.filter((r) => r.tone === "bad").map((r) => r.label);
+  return {
+    title: token ? `${token.symbol} \u2014 Token Verdict` : `Token Verdict \u2014 ${address}`,
+    rows: [row("Token", token ? `${token.name} (${token.symbol})` : address, { href: explorer.token(address) }), verdictRow(body), ...body],
+    notes: [
+      ...red.length ? [`Red: ${red.join("; ")}.`] : [],
+      "The trade is simulated on Base at this block from an address nobody holds a key to \u2014 0.01 ETH in, everything back out. Nothing was signed or sent. A token can change its rules after you buy.",
+      '"No red flags found" is not "safe": it cannot see a team leaving or liquidity about to be pulled.',
+      ...simFailure ? [`The simulation could not run: ${simFailure}`] : [],
+      ...token === null ? ["Blockscout has no token at this address \u2014 check it is a token contract on Base."] : []
+    ],
+    sources: ["Base (eth_simulateV1)", launchpad ? "Uniswap v4 (Quoter, Universal Router)" : "Relay", "GoPlus Security", "Blockscout", "DexScreener", ...launchpad ? ["Uniswap v4 (its pool, read directly)"] : ["Base (the launchpads' own records)"]],
+    next: [
+      ...launchpad ? [{ label: "Its page here", command: `coin ${address}` }] : [],
+      { label: "Buy or sell it", command: `swap ${address}` },
+      { label: "Launch forensics", command: `forensics ${address}` },
+      { label: "Its launcher", command: `launcher ${address}` }
+    ]
+  };
+}
+var verdictSkill = {
+  id: "verdict",
+  title: "Token Verdict",
+  summary: "Before you buy: a real buy-and-sell on Base, simulated, plus the code, the holders, the launcher and the market.",
+  args: [{ name: "token address", hint: "0x\u2026" }],
+  run: ([input = ""]) => tokenVerdict(input, Date.now())
+};
+function padFromOrigin(other, origin) {
+  const via = origin?.via;
+  if (other?.kind !== "unknown" || !via?.address) return other ?? void 0;
+  const knownVia = KNOWN_LAUNCHPADS[via.address.toLowerCase()];
+  const viaPadName = via.name && /launchpad|factory|bonding|flaunch|clanker|zora|doppler|virtuals|basepad|ape\.?store|mint\.?club/i.test(via.name) ? via.name : null;
+  if (!knownVia && !viaPadName) return other;
+  return {
+    kind: "proven",
+    id: knownVia?.id ?? "other",
+    name: knownVia?.name ?? viaPadName,
+    address: via.address,
+    how: knownVia ? `${knownVia.name} created this token on Base` : `Blockscout verified ${viaPadName} as the contract that created this token`,
+    guarantees: [],
+    launcher: origin.launcher?.address ?? null
+  };
+}
+
+// src/lib/botEngine.ts
+var COMPLIANCE = "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
+var BOT_SCHEMA = {
+  name: "quadra.bot",
+  version: "1.0.0",
+  chain: { id: BASE.id, name: BASE.name },
+  custody: "non-custodial (returns unsigned EVM calldata; agent signs with its own wallet)",
+  endpoint: "/api/bot",
+  method: "POST",
+  requestSchema: {
+    type: "object",
+    required: ["command"],
+    properties: {
+      command: { type: "string", description: "One-line command in English or Vietnamese." },
+      account: { type: "string", description: "0x Base wallet address (required for balance, fees, launch, swap, basket, and %-based send)." },
+      referrer: { type: "string", description: "Optional approved partner 0x address for the 5% LaunchFactoryV3 partner fee split." }
+    }
+  },
+  commands: [
+    { example: "price QUADRA", requiresAccount: false, description: "Live Base price, 24h change, liquidity, and volume via DexScreener." },
+    { example: "check QUADRA", requiresAccount: false, description: "Live Token Verdict on Base 8453 (simulation, tax, holders, contract checks)." },
+    { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, QUADRA, plus optional token." },
+    { example: "my coins", requiresAccount: true, description: "Your Quadra launches and waiting LP fees (80% creator share)." },
+    { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a Quadra launch." },
+    { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
+    { example: "swap 0.01 ETH to QUADRA", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
+    { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
+  ],
+  docs: {
+    chatUi: "https://quadracomputer.xyz/?do=chat",
+    llmsTxt: "https://quadracomputer.xyz/llms.txt",
+    skillsApi: "https://quadracomputer.xyz/api/skills"
+  },
+  compliance: COMPLIANCE
+};
+var cachedPairs = null;
+var PAIRS_TTL_MS = 6e4;
+async function loadPairs() {
+  if (cachedPairs && Date.now() - cachedPairs.at < PAIRS_TTL_MS) return cachedPairs.list;
+  const pinned = launchFactory();
+  if ("waiting" in pinned) return [ETH_FALLBACK_PAIR];
+  try {
+    const res = await launchPairs(pinned.address);
+    const list = res.pairs.length > 0 ? res.pairs : [ETH_FALLBACK_PAIR];
+    cachedPairs = { at: Date.now(), list };
+    return list;
+  } catch {
+    return cachedPairs?.list ?? [ETH_FALLBACK_PAIR];
+  }
+}
+function requireAccount(raw) {
+  const clean2 = raw?.trim() ?? "";
+  if (!/^0x[a-fA-F0-9]{40}$/.test(clean2)) {
+    throw new Error("Pass a valid 0x Base wallet address in `account` for this command.");
+  }
+  return toChecksumAddress(clean2);
+}
+var toHexWei = (v) => `0x${(v ?? 0n).toString(16)}`;
+async function executeBotCommand(req) {
+  const text = (req.command ?? "").trim();
+  if (!text) {
+    return { ok: false, kind: "error", chainId: 8453, summary: "Empty command.", error: "Pass a non-empty `command` string.", compliance: COMPLIANCE };
+  }
+  if (/^\/?(help|hi|hello)$/i.test(text)) {
+    return {
+      ok: true,
+      kind: "help",
+      chainId: 8453,
+      summary: "quadra.bot ready on Base 8453. Send one-line commands to launch, swap, buy stock baskets, send, check Token Verdict, or collect LP fees.",
+      data: { commands: BOT_SCHEMA.commands },
+      compliance: COMPLIANCE
+    };
+  }
+  try {
+    const pairs = await loadPairs();
+    const parsed = parseChatCommand(text, pairs);
+    if (parsed.problem) {
+      return { ok: false, kind: "error", chainId: 8453, summary: parsed.problem, error: parsed.problem, compliance: COMPLIANCE };
+    }
+    if (parsed.kind === "price") {
+      const asset = await resolveChatAsset(parsed.token, pairs);
+      const addr = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
+      const res = await fetch(`${DEXSCREENER}/base/${addr}`);
+      if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
+      const spot = parseSpots(await res.json()).get(addr.toLowerCase());
+      if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
+      const priceText = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
+      return {
+        ok: true,
+        kind: "price",
+        chainId: 8453,
+        summary: `${asset.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
+        data: { symbol: asset.symbol, address: addr, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "check") {
+      const asset = await resolveChatAsset(parsed.token, pairs);
+      if (asset.kind === "native") throw new Error("Token Verdict inspects ERC-20 contracts, not native ETH.");
+      const report = await verdictSkill.run([asset.address]);
+      return {
+        ok: true,
+        kind: "check",
+        chainId: 8453,
+        summary: `Token Verdict for ${asset.symbol} (${short(asset.address)}) on Base 8453.`,
+        data: { symbol: asset.symbol, address: asset.address, rows: report.rows, notes: report.notes ?? [] },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "balance") {
+      const account2 = requireAccount(req.account);
+      const assets = [ETH, USDC_ASSET2, ...QUADRA_ASSET ? [QUADRA_ASSET] : []];
+      if (parsed.token) {
+        const extra = await resolveChatAsset(parsed.token, pairs);
+        if (!assets.some((a) => a.symbol.toLowerCase() === extra.symbol.toLowerCase())) assets.push(extra);
+      }
+      const balances = await Promise.all(
+        assets.map(async (a) => {
+          const raw = await balanceOf(a, account2);
+          return { symbol: a.symbol, address: a.kind === "native" ? ETH_QUOTE_ADDRESS : a.address, decimals: a.decimals, raw: raw.toString(), formatted: tokenAmount(raw, a.decimals, 6) };
+        })
+      );
+      return {
+        ok: true,
+        kind: "balance",
+        chainId: 8453,
+        summary: `Live Base balances for ${short(account2)}: ${balances.map((b) => `${b.formatted} ${b.symbol}`).join(", ")}.`,
+        data: { account: account2, balances },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "fees") {
+      const account2 = requireAccount(req.account);
+      const { launches } = await launchesBy(account2);
+      const rows = await Promise.all(
+        launches.slice(0, 10).map(async (l) => {
+          const fee = await pendingFees(l.factory, l.token).catch(() => null);
+          const formatted = formatPendingFeeText(fee, pairs);
+          return { token: l.token, factory: l.factory, quoteWaiting: formatted.quoteText, tokenWaiting: formatted.tokenText, combined: formatted.combined };
+        })
+      );
+      return {
+        ok: true,
+        kind: "fees",
+        chainId: 8453,
+        summary: launches.length === 0 ? `No Quadra launches found for ${short(account2)}.` : `Found ${launches.length} Quadra launches for ${short(account2)} (80% creator LP fee share).`,
+        data: { account: account2, totalLaunches: launches.length, launches: rows },
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "collect") {
+      const token = toChecksumAddress(parsed.token);
+      const info = await launchOf(token);
+      if (!info) throw new Error(`${short(token)} was not launched on Quadra's launchpad.`);
+      const feeDisplay = formatPendingFeeText(await pendingFees(info.factory, token).catch(() => null), pairs);
+      const tx2 = collectTx(info.factory, token);
+      return {
+        ok: true,
+        kind: "collect",
+        chainId: 8453,
+        summary: `Unsigned collect tx ready for ${short(token)} (${feeDisplay.combined} waiting).`,
+        data: { token, factory: info.factory, quoteWaiting: feeDisplay.quoteText, tokenWaiting: feeDisplay.tokenText },
+        transactions: [{ chainId: 8453, to: tx2.to, data: tx2.data, value: toHexWei(tx2.value), description: `Collect LP fees for ${short(token)}` }],
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "send") {
+      const [asset, target] = await Promise.all([resolveChatAsset(parsed.token, pairs), resolveTarget(parsed.to, "Recipient")]);
+      const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
+      const amount = needsBal ? resolveAmountFromBalance(parsed.amountText, asset, await balanceOf(asset, requireAccount(req.account))) : parseAmount(parsed.amountText, asset.decimals);
+      if (amount <= 0n) throw new Error(`Amount must be greater than 0 ${asset.symbol}.`);
+      const tx2 = asset.kind === "native" ? { chainId: 8453, to: target.address, value: toHexWei(amount), description: `Send ${tokenAmount(amount, asset.decimals, 6)} ETH to ${target.address}` } : { chainId: 8453, to: asset.address, data: transferData(target.address, amount), value: "0x0", description: `Send ${tokenAmount(amount, asset.decimals, 6)} ${asset.symbol} to ${target.address}` };
+      return {
+        ok: true,
+        kind: "send",
+        chainId: 8453,
+        summary: `Unsigned transfer of ${tokenAmount(amount, asset.decimals, 6)} ${asset.symbol} to ${target.via ? `${target.via} (${short(target.address)})` : short(target.address)}.`,
+        data: { asset: asset.symbol, amountRaw: amount.toString(), amountFormatted: tokenAmount(amount, asset.decimals, 6), to: target.address, resolvedVia: target.via ?? null },
+        transactions: [tx2],
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "swap") {
+      const account2 = requireAccount(req.account);
+      const [sell, buy] = await Promise.all([resolveChatAsset(parsed.sellToken, pairs), resolveChatAsset(parsed.buyToken, pairs)]);
+      if (sell.kind === "native" && buy.kind === "native" || sell.kind === "erc20" && buy.kind === "erc20" && sameAddress(sell.address, buy.address)) {
+        throw new Error("Pick two different tokens to swap.");
+      }
+      const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
+      const amountIn = needsBal ? resolveAmountFromBalance(parsed.amountText, sell, await balanceOf(sell, account2)) : parseAmount(parsed.amountText, sell.decimals);
+      if (amountIn <= 0n) throw new Error(`Amount must be greater than 0 ${sell.symbol}.`);
+      const quote2 = await quoteSwap({ user: account2, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
+      const txs2 = quote2.steps.map((s) => ({
+        chainId: 8453,
+        to: s.tx.to,
+        data: s.tx.data,
+        value: toHexWei(s.tx.value),
+        description: s.label
+      }));
+      return {
+        ok: true,
+        kind: "swap",
+        chainId: 8453,
+        summary: `Unsigned Relay swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote2.out, buy.decimals, 6)} ${buy.symbol}.`,
+        data: {
+          account: account2,
+          sell: sell.symbol,
+          buy: buy.symbol,
+          amountInRaw: amountIn.toString(),
+          estimatedOutRaw: quote2.out.toString(),
+          minOutRaw: quote2.min.toString(),
+          slippageBps: parsed.slippageBps,
+          impactPct: quote2.impact ?? "0"
+        },
+        transactions: txs2,
+        compliance: COMPLIANCE
+      };
+    }
+    if (parsed.kind === "basket") {
+      const account2 = requireAccount(req.account);
+      const router = CONTRACTS.basketRouter;
+      if (!router) throw new Error("BasketRouter is not deployed in this build.");
+      const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
+      const totalUsdc = needsBal ? resolveAmountFromBalance(parsed.amountText, USDC_ASSET2, await balanceOf(USDC_ASSET2, account2)) : parseAmount(parsed.amountText, USDC_ASSET2.decimals);
+      if (totalUsdc <= 0n) throw new Error("USDC amount must be greater than 0.");
+      const preset = parsed.presetId ? PRESETS.find((p) => p.id === parsed.presetId) : null;
+      const picks = preset ? preset.picks : parsed.symbols.map((s, i) => [s, Math.floor(100 / parsed.symbols.length) + (i === 0 ? 100 % parsed.symbols.length : 0)]);
+      const resolved = await Promise.all(picks.map(async ([sym, weight]) => ({ asset: await resolveChatAsset(sym, pairs), weight })));
+      const addrs = new Set(resolved.map((r) => r.asset.kind === "native" ? "eth" : r.asset.address.toLowerCase()));
+      if (addrs.size !== resolved.length) throw new Error("Remove duplicate tokens from the basket.");
+      const parts = splitBasketAmounts(totalUsdc, resolved.map((r) => r.weight));
+      const quoted = await Promise.all(
+        resolved.map(async (r, i) => ({ ...r, amount: parts[i], ...await routerLeg(router, account2, r.asset, parts[i], parsed.slippageBps) }))
+      );
+      const total = totalOf(quoted.map((q) => q.leg));
+      const txs2 = [];
+      const current = await allowance(USDC.address, account2, router);
+      if (current < total) {
+        txs2.push({ chainId: 8453, to: USDC.address, data: approveData(router, total), value: "0x0", description: `Approve ${tokenAmount(total, USDC.decimals, 2)} USDC for BasketRouter` });
+      }
+      txs2.push({
+        chainId: 8453,
+        to: router,
+        data: buyData(quoted.map((q) => q.leg), deadlineFrom(Date.now())),
+        value: "0x0",
+        description: `Buy ${quoted.length}-asset basket in 1 tx (0% basket fee)`
+      });
+      return {
+        ok: true,
+        kind: "basket",
+        chainId: 8453,
+        summary: `Unsigned BasketRouter buy ready (${quoted.map((q) => q.asset.symbol).join(" + ")}, ${tokenAmount(total, USDC.decimals, 2)} USDC, 0% basket fee).`,
+        data: {
+          account: account2,
+          router,
+          totalUsdcRaw: total.toString(),
+          basketFeeBps: 0,
+          legs: quoted.map((q) => ({ symbol: q.asset.symbol, weightPct: q.weight, usdcIn: tokenAmount(q.amount, USDC.decimals, 2), estimatedOut: tokenAmount(q.quote.out, q.asset.decimals, 6) }))
+        },
+        transactions: txs2,
+        compliance: COMPLIANCE
+      };
+    }
+    const account = requireAccount(req.account);
+    const pinned = launchFactory();
+    if ("waiting" in pinned) throw new Error(pinned.waiting);
+    if (!parsed.pair) throw new Error(`Quote "${parsed.quoteQuery}" is not enabled on LaunchFactoryV3.`);
+    const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, parsed.pair.decimals) : 0n;
+    const [check, liveQuote] = await Promise.all([checkFactory(pinned.address, pinned.version), quoteOf(pinned.address, parsed.pair.address)]);
+    if (check.kind === "refused") throw new Error(check.why);
+    if (!liveQuote.enabled) throw new Error(`${parsed.pair.symbol} is no longer enabled on LaunchFactoryV3.`);
+    const salt = newSalt();
+    const predicted = await predictToken(pinned.address, account, salt);
+    const meta = { name: parsed.name, symbol: parsed.symbol, description: parsed.description, image: "", website: parsed.website };
+    const pair = { ...parsed.pair, startTick: liveQuote.startTick };
+    const referrer = req.referrer && /^0x[a-fA-F0-9]{40}$/.test(req.referrer) ? toChecksumAddress(req.referrer) : parsed.referrer;
+    const tx = launchTx(pinned.address, meta, salt, pair, firstBuy, pinned.version === 3 ? parsed.fee : void 0, referrer);
+    const txs = [];
+    if (pair.address !== ETH_QUOTE_ADDRESS && firstBuy > 0n) {
+      const current = await allowance(pair.address, account, pinned.address);
+      if (current < firstBuy) {
+        txs.push({ chainId: 8453, to: pair.address, data: approveData(pinned.address, firstBuy), value: "0x0", description: `Approve ${pair.symbol} for first buy` });
+      }
+    }
+    txs.push({ chainId: 8453, to: tx.to, data: tx.data, value: toHexWei(tx.value), description: `Launch ${meta.name} ($${meta.symbol}) paired with ${pair.symbol}` });
+    return {
+      ok: true,
+      kind: "launch",
+      chainId: 8453,
+      summary: `Unsigned LaunchFactoryV3 tx ready for ${meta.name} ($${meta.symbol}) paired with ${pair.symbol}. Predicted B20: ${predicted}.`,
+      data: {
+        account,
+        factory: pinned.address,
+        predictedToken: predicted,
+        salt,
+        name: meta.name,
+        symbol: meta.symbol,
+        pair: pair.symbol,
+        pairAddress: pair.address,
+        fee: feePercent(parsed.fee),
+        firstBuyRaw: firstBuy.toString(),
+        referrer
+      },
+      transactions: txs,
+      compliance: COMPLIANCE
+    };
+  } catch (err) {
+    const msg = messageOf(err);
+    return { ok: false, kind: "error", chainId: 8453, summary: msg, error: msg, compliance: COMPLIANCE };
+  }
+}
+
+// src/skills/gate.ts
+function codeOf(label) {
+  return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+function gateOf(rows) {
+  const body = rows.filter((r) => r.label !== "Token" && r.label !== "Verdict");
+  const reasons = body.flatMap((r) => r.tone === "bad" ? [`${codeOf(r.label)}:block`] : r.tone === "warn" ? [`${codeOf(r.label)}:caution`] : []);
+  const decision = body.some((r) => r.tone === "bad") ? "block" : body.some((r) => r.tone === "warn") ? "caution" : "allow";
+  return { decision, reasons };
+}
+var TONE = { allow: "ok", caution: "warn", block: "bad" };
+async function tokenGate(input, now) {
+  const verdict = await tokenVerdict(input, now);
+  const { decision, reasons } = gateOf(verdict.rows);
+  const score2 = verdict.rows.find((r) => r.label === "Verdict").value.match(/(\d+)\/100/)[1];
+  const flagged = verdict.rows.filter((r) => r.label !== "Verdict" && (r.tone === "bad" || r.tone === "warn"));
+  return {
+    title: verdict.title.replace("Token Verdict", "Token Gate"),
+    rows: [
+      row("Decision", decision, { tone: TONE[decision] }),
+      row("Score", `${score2}/100`),
+      row("Reasons", reasons.length ? reasons.join(", ") : "none"),
+      verdict.rows[0],
+      ...flagged.map((r) => row(r.label, r.value, { tone: r.tone }))
+    ],
+    notes: [
+      "allow = no red or amber line; caution = an amber line, or a check that could not run; block = a red line. A decision for a machine to branch on \u2014 not advice.",
+      ...verdict.notes.filter((n) => !n.startsWith("Red:"))
+    ],
+    sources: verdict.sources,
+    next: [{ label: "The full verdict", command: `verdict ${input.trim()}` }, ...(verdict.next ?? []).filter((s) => !s.command.startsWith("verdict"))]
+  };
+}
+var gateSkill = {
+  id: "gate",
+  title: "Token Gate",
+  summary: "Token Verdict as a decision an agent can branch on: allow, caution or block, with reason codes.",
+  args: [{ name: "token address", hint: "0x\u2026" }],
+  run: ([input = ""]) => tokenGate(input, Date.now())
+};
+
+// src/skills/forensics.ts
+var WINDOW = 1e3;
+var WINDOW_SECONDS = 3600;
+var EARLY = 20;
+var SNIPE_SECONDS = 4;
+var FRESH_NONCE = 5;
+var SPRAY = 20;
+var HOLDER_WARN = 10;
+function parseLogs(body) {
+  return listOf(body).flatMap((l) => {
+    if (!isObj(l)) return [];
+    const topics = listOf(l.topics).filter((t) => typeof t === "string");
+    const data = strOf(l.data);
+    const tx = strOf(l.transactionHash);
+    const block = parseInt(strOf(l.blockNumber) ?? "", 16);
+    if (topics[0] !== TRANSFER_TOPIC || topics.length < 3 || !data || !tx || Number.isNaN(block)) return [];
+    return [{ block, tx, from: `0x${topics[1].slice(26)}`.toLowerCase(), to: `0x${topics[2].slice(26)}`.toLowerCase(), value: BigInt(data === "0x" ? 0 : data) }];
+  });
+}
+var ZERO4 = "0x0000000000000000000000000000000000000000";
+var DEAD2 = "0x000000000000000000000000000000000000dead";
+function analyze(logs, pools, launchBlock) {
+  const byTx = /* @__PURE__ */ new Map();
+  for (const l of logs) {
+    const t = byTx.get(l.tx) ?? { block: l.block, delta: /* @__PURE__ */ new Map(), recipients: /* @__PURE__ */ new Set() };
+    byTx.set(l.tx, t);
+    t.delta.set(l.from, (t.delta.get(l.from) ?? 0n) - l.value);
+    t.delta.set(l.to, (t.delta.get(l.to) ?? 0n) + l.value);
+    t.recipients.add(l.to);
+  }
+  const buys = [];
+  const sprays = [];
+  const balance = /* @__PURE__ */ new Map();
+  for (const l of logs) {
+    balance.set(l.from, (balance.get(l.from) ?? 0n) - l.value);
+    balance.set(l.to, (balance.get(l.to) ?? 0n) + l.value);
+  }
+  for (const [tx, t] of byTx) {
+    if (t.recipients.size >= SPRAY) sprays.push({ tx, recipients: t.recipients.size });
+    const fromPool = [...t.delta].some(([who, d]) => pools.has(who) && d < 0n);
+    for (const [who, d] of t.delta) {
+      if (fromPool && d > 0n && !pools.has(who) && who !== ZERO4) buys.push({ block: t.block, tx, buyer: who, amount: d });
+    }
+  }
+  buys.sort((a, b) => a.block - b.block);
+  const minted = logs.some((l) => l.from === ZERO4);
+  const holders = minted ? [...balance].filter(([who, b]) => b > 0n && !pools.has(who) && who !== ZERO4 && who !== DEAD2).sort((a, b) => b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0).slice(0, 3).map(([address, amount]) => ({ address, amount })) : null;
+  return { launchBlock, buys, holders, sprays };
+}
+function operators(wallets) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const w of wallets) {
+    const key = w.delegate ? `delegate ${w.delegate}` : w.codeTag ? `contract code ${w.codeTag}` : null;
+    if (key) groups.set(key, (groups.get(key) ?? 0) + 1);
+  }
+  const best = [...groups].sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= 2 ? { by: best[0], count: best[1] } : null;
+}
+var pct3 = (part, whole) => {
+  const p = whole === 0n ? 0 : Number(part * 1000000n / whole) / 1e4;
+  return p === 0 && part > 0n ? 1e-6 : p;
+};
+var share = (n) => n > 0 && n < 0.01 ? "<0.01%" : `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+function forensicRows(f, wallets, supply, symbol, token) {
+  const rows = [];
+  const early = f.buys.slice(0, EARLY);
+  const sniped = f.buys.filter((b) => timeOf(b.block) - timeOf(f.launchBlock) <= SNIPE_SECONDS).reduce((s, b) => s + b.amount, 0n);
+  const snipedPct = pct3(sniped, supply);
+  rows.push(
+    row("Sniped", f.buys.length === 0 ? "no buy through a pool in the window" : `${share(snipedPct)} of the supply bought within ${SNIPE_SECONDS} seconds of launch`, {
+      tone: snipedPct >= 20 ? "bad" : snipedPct >= 5 ? "warn" : "ok"
+    })
+  );
+  if (f.holders === null) {
+    rows.push(row("Held outside the pool", "not checked \u2014 the token was minted before its pool, so earlier balances are not in the window", { tone: "warn" }));
+  } else if (f.holders.length === 0) {
+    rows.push(row("Held outside the pool", "nothing at the hour's end \u2014 the supply is in the pool", { tone: "ok" }));
+  } else {
+    const top = f.holders[0];
+    const topPct = pct3(top.amount, supply);
+    const self = top.address === token.toLowerCase();
+    const who = self ? "the token's own contract" : short(toChecksumAddress(top.address));
+    const then = f.holders.length > 1 ? `; then ${f.holders.slice(1).map((h) => share(pct3(h.amount, supply))).join(", ")}` : "";
+    const tone = topPct < HOLDER_WARN ? "ok" : self || topPct < 2 * HOLDER_WARN ? "warn" : "bad";
+    rows.push(row("Held outside the pool", `largest ${share(topPct)} \u2014 ${who}${then} \u2014 at the hour's end`, { tone, href: explorer.address(toChecksumAddress(top.address)), next: `profile ${toChecksumAddress(top.address)}` }));
+  }
+  if (f.sprays.length) {
+    const most = [...f.sprays].sort((a, b) => b.recipients - a.recipients)[0];
+    rows.push(row("Sprayed", `${f.sprays.length} transaction${f.sprays.length === 1 ? "" : "s"} sent ${symbol} to ${SPRAY}+ addresses at once (up to ${most.recipients}) \u2014 holder-count padding`, { tone: "warn", href: explorer.tx(most.tx) }));
+  }
+  const op = operators(wallets);
+  const read4 = wallets.filter((w) => w.delegate !== void 0);
+  rows.push(
+    op ? row("One operator", `${op.count} of the first ${wallets.length} buyers share ${op.by.startsWith("delegate") ? `an EIP-7702 delegate, ${short(op.by.slice(9))}` : `the same contract code`}`, {
+      tone: op.count >= Math.max(3, Math.ceil(wallets.length / 3)) ? "bad" : "warn"
+    }) : read4.length === 0 && wallets.length > 0 ? row("One operator", "not checked \u2014 the buyers' code could not be read", { tone: "warn" }) : row("One operator", wallets.length ? "no shared delegate or contract among the first buyers" : "no buyers to compare", { tone: "ok" })
+  );
+  const nonces = wallets.filter((w) => w.nonce !== null);
+  const fresh = nonces.filter((w) => w.nonce <= FRESH_NONCE).length;
+  if (nonces.length) {
+    rows.push(row("Fresh wallets", `${fresh} of the first ${nonces.length} buyers have sent ${FRESH_NONCE} transactions or fewer`, { tone: fresh * 2 >= nonces.length ? "warn" : "ok" }));
+  }
+  const held = wallets.filter((w) => w.holds !== null);
+  if (held.length) {
+    const now = pct3(held.reduce((s, w) => s + w.holds, 0n), supply);
+    const bought = pct3(early.reduce((s, b) => s + b.amount, 0n), supply);
+    rows.push(row("Early buyers hold now", `${share(now)} of the supply (they bought ${share(bought)})`, { tone: now >= 25 ? "bad" : now >= 10 ? "warn" : "ok" }));
+  }
+  for (const [i, b] of early.slice(0, 10).entries()) {
+    const w = wallets.find((x) => x.address === b.buyer);
+    const traits = [
+      `+${b.block - f.launchBlock} blocks`,
+      share(pct3(b.amount, supply)),
+      ...w?.nonce != null && w.nonce <= FRESH_NONCE ? ["fresh"] : [],
+      ...w?.delegate ? [`delegates to ${short(w.delegate)}`] : []
+    ];
+    rows.push(row(`Buyer ${i + 1}`, `${toChecksumAddress(b.buyer)} \xB7 ${traits.join(" \xB7 ")}`, { href: explorer.address(toChecksumAddress(b.buyer)), next: `profile ${toChecksumAddress(b.buyer)}` }));
+  }
+  return rows;
+}
+function verdictOf(rows) {
+  const tone = rows.some((r) => r.tone === "bad") ? "bad" : rows.some((r) => r.tone === "warn") ? "warn" : "ok";
+  return row("Launch", tone === "bad" ? "Red flags \u2014 see the red lines" : tone === "warn" ? "Caution \u2014 see the amber lines" : "No red flags found in the first hour", { tone });
+}
+async function rangeOf(pairs, now) {
+  const created = pairs.map((p) => p.createdAt).filter((t) => t !== null).sort((a, b) => a - b)[0];
+  if (created === void 0) return null;
+  const latest = Number(quantity(await rpc("eth_blockNumber"), "the latest block"));
+  const from = Math.max(0, blocksAgo(latest, (now - created) / 6e4) - BLOCK_SLACK);
+  return { from, to: Math.min(latest, blockAt(timeOf(from) + WINDOW_SECONDS) - 1) };
+}
+async function walletOf(address, token) {
+  const [nonce, code, holds] = await Promise.all([
+    rpc("eth_getTransactionCount", [address, "latest"]).then((n) => Number(quantity(n, "a nonce")), () => null),
+    rpc("eth_getCode", [address, "latest"]).then((c) => String(c), () => void 0),
+    ethCall(token, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [address] })).then((d) => BigInt(d), () => null)
+  ]);
+  const delegate = code === void 0 ? void 0 : /^0xef0100[0-9a-f]{40}$/i.test(code) ? toChecksumAddress(`0x${code.slice(8)}`) : null;
+  const codeTag = code === void 0 ? void 0 : code === "0x" || delegate ? null : code.slice(0, 26);
+  return { address, nonce, delegate, codeTag, holds };
+}
+async function forensics(input, now) {
+  const token = toChecksumAddress(assertChecksummedAddress(input.trim(), "Token"));
+  const [info, pairs] = await Promise.all([chainToken(token), markets(token)]);
+  const supply = info.totalSupply;
+  if (supply === null || supply === 0n) throw new Error(`${token}'s supply could not be read \u2014 shares of it cannot be measured.`);
+  const range = await rangeOf(pairs, now);
+  if (range === null) throw new Error(`${token} has no pool on record \u2014 there is no launch to read.`);
+  const pages = [];
+  for (let a = range.from; a <= range.to; a += WINDOW) {
+    const b = Math.min(range.to, a + WINDOW - 1);
+    pages.push(...listOf(await rpcOn("Base", ARCHIVE_RPC, "eth_getLogs", [{ address: token, topics: [TRANSFER_TOPIC], fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }])));
+  }
+  const logs = parseLogs(pages);
+  const pools = /* @__PURE__ */ new Set([UNISWAP_V4_POOL_MANAGER.toLowerCase(), ...pairs.flatMap((p) => p.pair && p.pair.length === 42 ? [p.pair.toLowerCase()] : [])]);
+  const launchBlock = logs.find((l) => pools.has(l.from))?.block ?? logs[0]?.block ?? range.from;
+  const found = analyze(logs, pools, launchBlock);
+  const firstBuyers = [...new Set(found.buys.map((b) => b.buyer))].slice(0, EARLY);
+  const wallets = [];
+  for (let i = 0; i < firstBuyers.length; i += 5) wallets.push(...await Promise.all(firstBuyers.slice(i, i + 5).map((b) => walletOf(b, token))));
+  const body = forensicRows(found, wallets, supply, info.symbol, token);
+  const pool = deepest(pairs);
+  return {
+    title: `${info.symbol} \u2014 Launch Forensics`,
+    rows: [
+      verdictOf(body),
+      row("Token", `${info.name} (${info.symbol})`, { href: explorer.token(token) }),
+      row("Window", `${(range.to - range.from + 1).toLocaleString("en-US")} blocks (~${minutesBetween(range.from, range.to + 1)} min) from block ${launchBlock.toLocaleString("en-US")}, pool on ${pool.dex} vs ${pool.quote} \u2014 ${found.buys.length} buys`),
+      ...body
+    ],
+    notes: [
+      "A buy is a transaction in which tokens left a pool, and its buyer the address whose balance rose in it. One operator is several of the first buyers sharing an EIP-7702 delegate or the same contract code \u2014 the shape of a wallet farm, not proof of one owner.",
+      "The first hour after the pool opened, from the token's own Transfer logs. A launch older than that is read from its pool's creation time on DexScreener."
+    ],
+    sources: ["Base (Transfer logs on the archive node, wallet code and nonces, balances)", "DexScreener (the pool and its creation time)"],
+    next: [
+      { label: "Token Verdict", command: `verdict ${token}` },
+      { label: "Its launcher", command: `launcher ${token}` }
+    ]
+  };
+}
+var forensicsSkill = {
+  id: "forensics",
+  title: "Launch Forensics",
+  summary: "The first hour of a token: snipers, who holds outside the pool, holder padding, and buyers that look like one operator.",
+  args: [{ name: "token address", hint: "0x\u2026" }],
+  run: ([input = ""]) => forensics(input, Date.now())
+};
+
+// src/skills/launcher.ts
+function reputationRow(rows) {
+  if (rows.some((r) => r.tone === "bad")) return row("Reputation", "Red flags \u2014 see the red lines", { tone: "bad" });
+  if (rows.some((r) => r.tone === "warn")) return row("Reputation", "Caution \u2014 see the amber lines", { tone: "warn" });
+  return row("Reputation", "No red flags found", { tone: "ok" });
+}
+async function find(address) {
+  const ours = await launchOf(address);
+  if (ours) return { what: "token", origin: await launchpadOrigin(ours) };
+  const pairs = await markets(address).catch(() => []);
+  const isToken = pairs.length > 0 || await chainToken(address).then(() => true, () => false);
+  if (!isToken) return { what: "wallet", origin: { via: null, launcher: await launcherProfile(address, null) } };
+  const pad3 = await launchpadOf(address, Promise.resolve(null)).catch(() => null);
+  return { what: "token", origin: await originOf(address, pairs, pad3?.kind === "proven" ? pad3 : null) };
+}
+async function launcherReport(input, now) {
+  const address = toChecksumAddress(assertChecksummedAddress(input.trim(), "Token or wallet"));
+  const { what, origin } = await find(address);
+  const launcher = origin?.launcher ?? null;
+  const here = launcher ? await launchesBy(launcher.address).catch(() => null) : null;
+  const body = [
+    ...originRows(origin, now),
+    ...launcher === null ? [] : here === null ? [row(`On ${BRAND.name}'s launchpad`, "not checked \u2014 its launches could not be read", { tone: "warn" })] : [row(`On ${BRAND.name}'s launchpad`, `${here.launches.length}${here.complete ? "" : "+"} ${here.launches.length === 1 ? "launch" : "launches"}`)]
+  ];
+  return {
+    title: `Launcher \u2014 ${what === "token" ? `of ${address}` : address}`,
+    rows: [reputationRow(body), row(what === "token" ? "Token" : "Wallet", address, { href: what === "token" ? explorer.token(address) : explorer.address(address) }), ...body],
+    notes: [
+      "A launcher that has taken liquidity out of a pool before is red; a new wallet, or one that launches token after token, is amber. Read from the wallet's own history on Blockscout \u2014 the newest page when it is long.",
+      '"No red flags found" is about the record, not a promise about the next launch.'
+    ],
+    sources: ["Blockscout", "DexScreener", "Base (the launch transaction, this app's launchpad)"],
+    next: [
+      ...launcher ? [{ label: "The launcher's profile", command: `profile ${launcher.address}` }] : [],
+      ...what === "token" ? [{ label: "Token Verdict", command: `verdict ${address}` }] : []
+    ]
+  };
+}
+var launcherSkill = {
+  id: "launcher",
+  title: "Launcher",
+  summary: "Who is behind a coin and their record: wallet age, launches, liquidity pulls, funder \u2014 from a token or a wallet.",
+  args: [{ name: "token or wallet", hint: "0x\u2026" }],
+  run: ([input = ""]) => launcherReport(input, Date.now())
+};
 
 // src/skills/profile.ts
 function parseTransfers(body) {
@@ -6912,19 +8087,6 @@ function lureOf(symbol, token) {
   if (real === void 0) return null;
   if (real === null) return `it calls itself ${symbol}, but ETH is not a token`;
   return real === token.toLowerCase() ? null : `it calls itself ${symbol}, but it is not ${symbol}'s contract`;
-}
-
-// src/skills/target.ts
-async function resolveTarget(text, label) {
-  const trimmed = text.trim();
-  if (trimmed === "") throw new Error(`${label}: type an address or a Basename.`);
-  if (hasAddressShape(trimmed) || trimmed.startsWith("0x")) {
-    return { address: toChecksumAddress(assertChecksummedAddress(trimmed, label)), via: null };
-  }
-  const name = fullName(trimmed);
-  const address = await addressOf(name);
-  if (address === null) throw new Error(`${label}: no Basename called ${name} points to an address.`);
-  return { address: toChecksumAddress(address), via: name };
 }
 
 // src/skills/sendcheck.ts
@@ -7035,311 +8197,6 @@ var sendCheckSkill = {
   run: ([recipient = "", sender = ""]) => sendCheck(recipient, sender)
 };
 
-// src/server/charts.ts
-var STALE_MS = 6 * 60 * 6e4;
-
-// src/server/stocks.ts
-var STOCKS_PATH = "/api/stocks";
-var COINBASE_STOCKS = "https://api.coinbase.com/v1/tokenized-stocks";
-
-// src/adapters/http/markets.ts
-var SERVER_HEADER = "x-quadra";
-function parseBaseStocks(body) {
-  const out = /* @__PURE__ */ new Map();
-  for (const t of listOf(isObj(body) ? body.tokens : null)) {
-    if (!isObj(t)) continue;
-    const symbol = strOf(t.symbol);
-    const address = strOf(t.contract_address);
-    const decimals = numOf(t.decimals);
-    const multiplier = numOf(t.multiplier);
-    if (!symbol || !address || !/^0x[0-9a-fA-F]{40}$/.test(address) || decimals === null || !Number.isInteger(decimals) || multiplier === null) continue;
-    const ticker = symbol.replace(/c$/, "");
-    const checksummed = toChecksumAddress(address.toLowerCase());
-    const navAt = new Date(strOf(t.nav_price_updated_at) ?? NaN);
-    out.set(ticker, {
-      ticker,
-      symbol,
-      name: strOf(t.name) ?? ticker,
-      address: checksummed,
-      decimals,
-      multiplier,
-      paused: listOf(t.paused_features).filter((n) => typeof n === "number"),
-      nav: numOf(t.nav_price),
-      navAt: Number.isNaN(navAt.getTime()) ? null : navAt,
-      icon: strOf(t.icon_url)
-    });
-  }
-  return out;
-}
-var catalog = null;
-var stocksUrl = () => typeof document === "undefined" ? COINBASE_STOCKS : `${STOCKS_PATH}/base`;
-var STOCK_PAGES = 10;
-function nextPageOf(body) {
-  if (!isObj(body)) return null;
-  const t = strOf(body.next_page_token);
-  return t && listOf(body.tokens).length > 0 ? t : null;
-}
-async function stockPage(token) {
-  let res;
-  try {
-    res = await fetch(token === null ? stocksUrl() : `${stocksUrl()}?page_token=${encodeURIComponent(token)}`, { headers: { [SERVER_HEADER]: "1" } });
-  } catch {
-    throw new Error("This app's server could not be reached for the list of stocks on Base.");
-  }
-  let body;
-  try {
-    body = await res.json();
-  } catch {
-    throw new Error("The list of stocks on Base needs this app's server, which is not running here.");
-  }
-  if (!res.ok) throw new Error(`Coinbase's list of stocks on Base is unavailable right now (${strOf(isObj(body) ? body.detail : null) ?? `HTTP ${res.status}`}).`);
-  return body;
-}
-function baseStocks() {
-  if (!catalog) {
-    catalog = (async () => {
-      const all = /* @__PURE__ */ new Map();
-      let token = null;
-      for (let i = 0; i < STOCK_PAGES; i++) {
-        const body = await stockPage(token);
-        for (const [k, v] of parseBaseStocks(body)) all.set(k, v);
-        token = nextPageOf(body);
-        if (token === null) break;
-      }
-      return all;
-    })();
-    catalog.catch(() => catalog = null);
-  }
-  return catalog;
-}
-
-// src/config/markets.ts
-var CBBTC = { address: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf", symbol: "cbBTC", decimals: 8 };
-var DEFAULT_WATCH = [
-  { kind: "token", address: WETH.address, label: "ETH" },
-  { kind: "token", address: CBBTC.address, label: "cbBTC" },
-  { kind: "basestock", symbol: "NVDA" },
-  { kind: "basestock", symbol: "AAPL" },
-  { kind: "stock", symbol: "TSLA" },
-  { kind: "stock", symbol: "SPY" }
-];
-var TRADE_CRYPTO = [
-  { address: USDC.address, symbol: "USDC", name: "USD Coin", decimals: USDC.decimals },
-  { address: CBBTC.address, symbol: CBBTC.symbol, name: "Coinbase Wrapped BTC", decimals: CBBTC.decimals },
-  { address: "0x2Ae3F1Ec7F1F5012CFEab0185bfc7aa3cf0DEc22", symbol: "cbETH", name: "Coinbase Wrapped Staked ETH", decimals: 18 },
-  { address: "0x940181a94A35A4569E4529A3CDfB74e38FD98631", symbol: "AERO", name: "Aerodrome Finance", decimals: 18 },
-  { address: "0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b", symbol: "VIRTUAL", name: "Virtuals Protocol", decimals: 18 },
-  { address: "0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf", symbol: "VVV", name: "Venice Token", decimals: 18 },
-  { address: "0x1bc0c42215582d5A085795f4baDbaC3ff36d1Bcb", symbol: "CLANKER", name: "tokenbot", decimals: 18 },
-  { address: "0x22aF33FE49fD1Fa80c7149773dDe5890D3c76F3b", symbol: "BNKR", name: "BankrCoin", decimals: 18 },
-  { address: "0xBAa5CC21fd487B8Fcc2F632f3F4E8D37262a0842", symbol: "MORPHO", name: "Morpho", decimals: 18 },
-  { address: "0xAC1Bd2486aAf3B5C0fc3Fd868558b082a531B2B4", symbol: "TOSHI", name: "Toshi", decimals: 18 },
-  { address: "0x60a3E35Cc302bFA44Cb288Bc5a4F316Fdb1adb42", symbol: "EURC", name: "EURC", decimals: 6 },
-  { address: "0x4ed4E862860beD51a9570b96d89aF5E1B0Efefed", symbol: "DEGEN", name: "Degen", decimals: 18 },
-  { address: "0x1111111111166b7FE7bd91427724B487980aFc69", symbol: "ZORA", name: "Zora", decimals: 18 },
-  { address: "0x532f27101965dd16442E59d40670FaF5eBB142E4", symbol: "BRETT", name: "Brett", decimals: 18 }
-];
-
-// src/adapters/http/launchpad.ts
-var LIMITS = { name: 50, symbol: /^\S{1,11}$/, description: 280 };
-var HTTPS = /^https:\/\/[^\s/]+\.[^\s]+$/;
-function metadataProblem(m) {
-  if (m.name.trim() === "") return "Enter a name";
-  if (m.name.trim().length > LIMITS.name) return `Name is over ${LIMITS.name} characters`;
-  if (!LIMITS.symbol.test(m.symbol.trim())) return "Enter a symbol (1\u201311 characters, no spaces)";
-  if (m.description.trim().length > LIMITS.description) return `Description is over ${LIMITS.description} characters`;
-  if (m.image.trim() !== "" && !HTTPS.test(m.image.trim())) return "Image must be an https:// link";
-  if (m.website.trim() !== "" && !HTTPS.test(m.website.trim())) return "Website must be an https:// link";
-  return null;
-}
-function contractUri(m) {
-  const json = { name: m.name.trim(), symbol: m.symbol.trim() };
-  if (m.description.trim()) json.description = m.description.trim();
-  if (m.image.trim()) json.image = m.image.trim();
-  if (m.website.trim()) json.external_link = m.website.trim();
-  const utf82 = new TextEncoder().encode(JSON.stringify(json));
-  return `data:application/json;base64,${btoa(String.fromCharCode(...utf82))}`;
-}
-function newSalt() {
-  return toHex2(crypto.getRandomValues(new Uint8Array(32)));
-}
-function launchFactory() {
-  const v3 = CONTRACTS.launchFactoryV3;
-  if (v3) return { address: toChecksumAddress(v3), version: 3 };
-  const address = CONTRACTS.launchFactory;
-  return address ? { address: toChecksumAddress(address), version: 2 } : {
-    waiting: "The launchpad's version 2 \u2014 ETH and stock pairs \u2014 is not deployed yet; it waits on the owner's deploy (contracts/README.md). Coins launched on version 1 are still listed below and their fees can be collected."
-  };
-}
-var LAUNCH_FEES = [LAUNCHPAD_V3_EXPECTS.feeLow, LAUNCHPAD_V3_EXPECTS.feeHigh];
-var ETH_QUOTE2 = "0x0000000000000000000000000000000000000000";
-function launchTx2(factory, m, salt, pair, firstBuy, fee, referrer = ETH_QUOTE2) {
-  const args = [m.name.trim(), m.symbol.trim(), contractUri(m), salt, pair.address, firstBuy];
-  return {
-    to: factory,
-    value: pair.address === ETH_QUOTE2 ? firstBuy : 0n,
-    data: fee === void 0 ? encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launch", args: [...args] }) : encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "launch", args: [...args, fee, referrer] })
-  };
-}
-async function quoteOf(factory, quote2) {
-  const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "quotes", args: [quote2] });
-  const [enabled, startTick] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "quotes", data: await ethCall(factory, data) });
-  return { enabled, startTick };
-}
-var ECOSYSTEM_QUOTES = CONTRACTS.token ? [{ address: toChecksumAddress(CONTRACTS.token), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }] : [];
-var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
-var MULTICALL3_ABI = [
-  {
-    type: "function",
-    name: "aggregate3",
-    stateMutability: "payable",
-    inputs: [
-      {
-        name: "calls",
-        type: "tuple[]",
-        components: [
-          { name: "target", type: "address" },
-          { name: "allowFailure", type: "bool" },
-          { name: "callData", type: "bytes" }
-        ]
-      }
-    ],
-    outputs: [
-      {
-        name: "returnData",
-        type: "tuple[]",
-        components: [
-          { name: "success", type: "bool" },
-          { name: "returnData", type: "bytes" }
-        ]
-      }
-    ]
-  }
-];
-async function quotesBatch(factory, addresses) {
-  if (addresses.length === 0) return [];
-  if (addresses.length > 20) {
-    try {
-      const calls = addresses.map((addr) => ({
-        target: factory,
-        allowFailure: true,
-        callData: encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "quotes", args: [addr] })
-      }));
-      const data = encodeFunctionData({ abi: MULTICALL3_ABI, functionName: "aggregate3", args: [calls] });
-      const raw = await ethCall(MULTICALL3, data);
-      const results = decodeFunctionResult({ abi: MULTICALL3_ABI, functionName: "aggregate3", data: raw });
-      if (results.length === addresses.length) {
-        return results.map((r) => {
-          if (!r.success || r.returnData === "0x") return { enabled: false, startTick: 0, checked: false };
-          const [enabled, startTick] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "quotes", data: r.returnData });
-          return { enabled, startTick, checked: true };
-        });
-      }
-    } catch {
-    }
-  }
-  return Promise.all(
-    addresses.map(
-      (addr) => quoteOf(factory, addr).then((q) => ({ ...q, checked: true })).catch(() => ({ enabled: false, startTick: 0, checked: false }))
-    )
-  );
-}
-async function launchPairs(factory) {
-  const eth = await quoteOf(factory, ETH_QUOTE2);
-  const pairs = eth.enabled ? [{ address: ETH_QUOTE2, symbol: "ETH", name: "Ether", decimals: 18, startTick: eth.startTick }] : [];
-  let stocks;
-  try {
-    stocks = [...(await baseStocks()).values()];
-  } catch (e) {
-    return { pairs, problem: messageOf(e) };
-  }
-  const live = stocks.filter((st) => !st.paused.includes(0));
-  const tokenQuotes = [...ECOSYSTEM_QUOTES, ...TRADE_CRYPTO];
-  const [cryptoQuotes, stockQuotes] = await Promise.all([
-    Promise.all(
-      tokenQuotes.map(async (c) => ({
-        c,
-        q: await quoteOf(factory, c.address).then((q) => ({ ...q, checked: true })).catch(() => ({ enabled: false, startTick: 0, checked: false }))
-      }))
-    ),
-    quotesBatch(factory, live.map((st) => st.address)).then((qs) => live.map((st, i) => ({ st, q: qs[i] })))
-  ]);
-  let unchecked = 0;
-  for (const { c, q } of cryptoQuotes) {
-    if (!q.checked) unchecked++;
-    else if (q.enabled) pairs.push({ address: c.address, symbol: c.symbol, name: c.name, decimals: c.decimals, startTick: q.startTick });
-  }
-  for (const { st, q } of stockQuotes) {
-    if (!q.checked) unchecked++;
-    else if (q.enabled) pairs.push({ address: st.address, symbol: st.symbol, name: st.name, decimals: st.decimals, startTick: q.startTick });
-  }
-  const problem = unchecked > 0 ? `${unchecked} pair${unchecked === 1 ? "" : "s"} not checked \u2014 Base RPC did not answer.` : null;
-  return { pairs, problem };
-}
-var GETTERS2 = LAUNCHPAD_ABI.filter(
-  (item) => item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0
-);
-async function read3(factory, functionName) {
-  const data = encodeFunctionData({ abi: GETTERS2, functionName });
-  return decodeFunctionResult({ abi: GETTERS2, functionName, data: await ethCall(factory, data) });
-}
-var refusal = (factory, why) => ({ kind: "refused", why: `This build will not sign for the launchpad at ${factory}: ${why}. Nothing was sent.` });
-async function checkFactory(factory, version3 = 2) {
-  if (version3 === 3) return checkFactoryV3(factory);
-  const [supply, fee, share2, eth, protocol] = await Promise.all([
-    read3(factory, "TOTAL_SUPPLY"),
-    read3(factory, "LP_FEE"),
-    read3(factory, "CREATOR_SHARE_BPS"),
-    quoteOf(factory, ETH_QUOTE2),
-    read3(factory, "protocolRecipient")
-  ]);
-  const tick = eth.startTick;
-  const why = supply !== LAUNCHPAD_EXPECTS.supply ? `its supply is ${supply}, not ${LAUNCHPAD_EXPECTS.supply}` : fee !== LAUNCHPAD_EXPECTS.lpFee ? `its pool fee is ${fee}, not ${LAUNCHPAD_EXPECTS.lpFee}` : share2 !== LAUNCHPAD_EXPECTS.creatorShareBps ? `its launcher share is ${share2} bps, not ${LAUNCHPAD_EXPECTS.creatorShareBps}` : tick !== LAUNCHPAD_EXPECTS.startTick ? `its ETH opening tick is ${tick}, not ${LAUNCHPAD_EXPECTS.startTick}` : String(protocol).toLowerCase() !== CONTRACTS.treasury?.toLowerCase() ? `its protocol share goes to ${protocol}, not to this app's fee address` : null;
-  return why === null ? { kind: "ok" } : refusal(factory, why);
-}
-var V3_GETTERS = LAUNCHPAD_V3_ABI.filter(
-  (item) => item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0
-);
-var HOOK_GETTERS = LAUNCH_HOOK_ABI.filter(
-  (item) => item.type === "function" && item.inputs.length === 0
-);
-async function readV3(factory, functionName) {
-  const data = encodeFunctionData({ abi: V3_GETTERS, functionName });
-  return decodeFunctionResult({ abi: V3_GETTERS, functionName, data: await ethCall(factory, data) });
-}
-async function readHook(hook, functionName) {
-  const data = encodeFunctionData({ abi: HOOK_GETTERS, functionName });
-  return decodeFunctionResult({ abi: HOOK_GETTERS, functionName, data: await ethCall(hook, data) });
-}
-function protocolOk(protocol) {
-  const ok = [CONTRACTS.treasury, CONTRACTS.feeRouter].filter((a) => a !== null).map((a) => a.toLowerCase());
-  return ok.includes(protocol.toLowerCase());
-}
-async function checkFactoryV3(factory) {
-  const [supply, low, high, share2, referrerShare, spacing, protocol, hookAt] = await Promise.all([
-    readV3(factory, "TOTAL_SUPPLY"),
-    readV3(factory, "FEE_LOW"),
-    readV3(factory, "FEE_HIGH"),
-    readV3(factory, "CREATOR_SHARE_BPS"),
-    readV3(factory, "REFERRER_SHARE_BPS"),
-    readV3(factory, "TICK_SPACING"),
-    readV3(factory, "protocolRecipient"),
-    readV3(factory, "hook")
-  ]);
-  const hook = toChecksumAddress(String(hookAt));
-  const [owner, startFee, window] = await Promise.all([readHook(hook, "factory"), readHook(hook, "startFee"), readHook(hook, "window")]);
-  const E = LAUNCHPAD_V3_EXPECTS;
-  const why = supply !== E.supply ? `its supply is ${supply}, not ${E.supply}` : low !== E.feeLow || high !== E.feeHigh ? `its fees are ${low} and ${high}, not ${E.feeLow} and ${E.feeHigh}` : share2 !== E.creatorShareBps ? `its launcher share is ${share2} bps, not ${E.creatorShareBps}` : referrerShare !== E.referrerShareBps ? `its referrer share is ${referrerShare} bps, not ${E.referrerShareBps}` : spacing !== E.tickSpacing ? `its tick spacing is ${spacing}, not ${E.tickSpacing}` : !protocolOk(String(protocol)) ? `its protocol share goes to ${protocol}, not to this app's fee address` : String(owner).toLowerCase() !== factory.toLowerCase() ? `its hook ${hook} belongs to ${owner}, not to this launchpad` : startFee !== E.startFee || window !== E.window ? `its hook opens at a fee of ${startFee} over ${window} s, not ${E.startFee} over ${E.window} s` : null;
-  return why === null ? { kind: "ok", opening: { hook, startFee: Number(startFee), window: Number(window) } } : refusal(factory, why);
-}
-async function predictToken(factory, creator, salt) {
-  const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "predictToken", args: [creator, salt] });
-  return toChecksumAddress(decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "predictToken", data: await ethCall(factory, data) }));
-}
-function openingValue(tick, decimals) {
-  return Number(LAUNCHPAD_EXPECTS.supply) / 1.0001 ** tick / 10 ** decimals;
-}
-
 // src/skills/prepare.ts
 var ETH_QUOTE3 = "0x0000000000000000000000000000000000000000";
 var ETH_PAIR = (startTick) => ({ address: ETH_QUOTE3, symbol: "ETH", name: "Ether", decimals: 18, startTick });
@@ -7430,7 +8287,7 @@ async function prepareLaunch(args) {
       held === null ? row(`Creator's ${pair.symbol}`, "not checked \u2014 the balance could not be read", { tone: "warn" }) : row(`Creator's ${pair.symbol}`, `${formatAmount(held, pair.decimals)}${held < firstBuy ? " \u2014 not enough for the first buy" : ""}`, { tone: held < firstBuy ? "bad" : "ok" })
     ] : []
   ];
-  const launch = launchTx2(factory, meta, salt, pair, firstBuy, fee, referrer ?? void 0);
+  const launch = launchTx(factory, meta, salt, pair, firstBuy, fee, referrer ?? void 0);
   const pct6 = fee === void 0 ? "1%" : feePercent(fee);
   const v3Rows = fee !== void 0 && check.opening ? [
     row("Fee", `${pct6} of every trade, chosen for this coin (1% or 3%)`),
@@ -7977,19 +8834,45 @@ function argKey(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
 var toolName = (s) => `${BRAND.slug}_${s.id}`;
+var BOT_TOOL_NAME = `${BRAND.slug}_bot`;
+var BOT_TOOL = {
+  name: BOT_TOOL_NAME,
+  description: `Run any one-line quadra.bot command on Base (8453): launch a B20 coin paired with NVDAc/TSLAc/ETH, buy a 1-tx stock basket (0% basket fee), swap, send, check price/balance/Token Verdict, or collect 80% creator LP fees. Non-custodial: returns live JSON data or ready-to-sign unsigned EVM calldata (never holds keys).`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      command: { type: "string", description: 'One-line command (e.g. "launch NVIDIA Cat $NVCAT with NVDAc 1%", "buy $20 NVDAc + TSLAc + AAPLc", "price QUADRA", "check QUADRA").' },
+      account: { type: "string", description: "Optional 0x Base wallet address (required for balance, fees, launch, swap, basket, and %-based send)." },
+      referrer: { type: "string", description: "Optional approved partner 0x address for the 5% LaunchFactoryV3 partner fee split." }
+    },
+    required: ["command"],
+    additionalProperties: false
+  }
+};
 function skillTools(skills = SKILLS) {
-  return skills.map((s) => ({
-    name: toolName(s),
-    description: `${s.title}: ${s.summary} Read live from Base (8453). Returns the same report ${BRAND.name}'s Research window and Terminal show, with every source named; a value that could not be read is said so, never omitted.`,
-    inputSchema: {
-      type: "object",
-      properties: Object.fromEntries(s.args.map((a) => [argKey(a.name), { type: "string", description: `${a.name} \u2014 ${a.hint}` }])),
-      required: s.args.filter((a) => !a.optional).map((a) => argKey(a.name)),
-      additionalProperties: false
-    }
-  }));
+  return [
+    ...skills.map((s) => ({
+      name: toolName(s),
+      description: `${s.title}: ${s.summary} Read live from Base (8453). Returns the same report ${BRAND.name}'s Research window and Terminal show, with every source named; a value that could not be read is said so, never omitted.`,
+      inputSchema: {
+        type: "object",
+        properties: Object.fromEntries(s.args.map((a) => [argKey(a.name), { type: "string", description: `${a.name} \u2014 ${a.hint}` }])),
+        required: s.args.filter((a) => !a.optional).map((a) => argKey(a.name)),
+        additionalProperties: false
+      }
+    })),
+    BOT_TOOL
+  ];
 }
 async function callSkillTool(name, input, skills = SKILLS) {
+  if (name === BOT_TOOL_NAME) {
+    const command = typeof input.command === "string" ? input.command : "";
+    const account = typeof input.account === "string" ? input.account : void 0;
+    const referrer = typeof input.referrer === "string" ? input.referrer : void 0;
+    const result = await executeBotCommand({ command, account, referrer });
+    if (!result.ok) throw new Error(result.error ?? result.summary);
+    return JSON.stringify(result, null, 2);
+  }
   const skill = skills.find((s) => toolName(s) === name);
   if (!skill) return null;
   const args = skill.args.map((a) => {

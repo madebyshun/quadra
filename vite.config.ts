@@ -10,6 +10,8 @@ import { weekendHandler, WEEKEND_PATH } from "./src/server/weekend";
 import { regionHandler, REGION_PATH } from "./src/server/region";
 import { EXPLAIN_PATH } from "./src/server/explainPath";
 import type { explainHandler } from "./src/server/explain";
+import { BOT_PATH } from "./src/server/botPath";
+import type { botHandler } from "./src/server/bot";
 import { cdpFacilitator, type CdpCredentials } from "./src/server/cdp";
 import { API_PATH } from "./src/server/apiPath";
 import type { apiHandler } from "./src/server/api";
@@ -157,6 +159,22 @@ function cdpCredentials(env: Record<string, string>): CdpCredentials | null {
  * production build has no server; where production runs `forward`, and with which
  * allowlist, is TASKS.md T3.
  */
+function devBot(): Plugin {
+  return {
+    name: "dev-bot",
+    configureServer(server) {
+      let held: { mod: unknown; handle: ReturnType<typeof botHandler> } | null = null;
+      server.middlewares.use(BOT_PATH, (req, res, next) => {
+        server.ssrLoadModule("/src/server/bot.ts").then((mod) => {
+          const make = (mod as { botHandler: typeof botHandler }).botHandler;
+          if (held?.mod !== make) held = { mod: make, handle: make() };
+          asMiddleware(BOT_PATH, held.handle)(req, res, next);
+        }, next);
+      });
+    },
+  };
+}
+
 function devForwarder(): Plugin {
   return {
     name: "dev-forwarder",
@@ -175,7 +193,7 @@ const UPSTREAM = "https://blueagent.dev";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env)],
+  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot()],
   /**
    * Tests read NO .env file. MEASURED 2026-09-30: once the owner put a WalletConnect id in
    * `.env.local`, Vitest loaded it and the suite's behaviour (and coverage) depended on whose

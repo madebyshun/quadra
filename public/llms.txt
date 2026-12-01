@@ -1,7 +1,24 @@
 # Quadra (`quadracomputer.xyz`) — Developer & AI Agent Specification (Base Mainnet 8453)
 
 > Quadra is an on-chain personal computer and Uniswap v4 launchpad on Base Mainnet (chainId 8453).
-> Anyone — including Claude Code, Codex, Cursor, or autonomous AI agents — can build a stock-paired Base B20 token launchpad, trading bot, or frontend on top of `LaunchFactoryV3` in 1 transaction with zero bond and no Solidity required.
+> Anyone — including Claude Code, Codex, Cursor, OpenClaw, or autonomous AI agents — can call `quadra.bot` over HTTP (`POST /api/bot`) or MCP (`quadra_bot`) to launch stock-paired Base B20 coins, buy 1-tx stock baskets, swap, check Token Verdict, and collect LP fees. Non-custodial: Quadra never holds private keys.
+
+## Universal Agent API: `quadra.bot` (`POST /api/bot` & MCP `quadra_bot`)
+
+Any AI agent can execute one-line commands on Base 8453 via a single HTTP call (CORS `*`, zero API key required) or via Quadra's MCP server (`quadra_bot` tool):
+
+- **Schema & command list:** `GET https://quadracomputer.xyz/api/bot`
+- **Execute command:** `POST https://quadracomputer.xyz/api/bot`
+  ```bash
+  curl -s -X POST https://quadracomputer.xyz/api/bot \
+    -H "content-type: application/json" \
+    -d '{"command":"launch NVIDIA Cat $NVCAT with NVDAc 1%","account":"0xYourBaseWallet","referrer":"0xOptionalPartner"}'
+  ```
+- **Read commands** (`price QUADRA`, `check QUADRA`, `balance NVDAc`, `my coins`): return live Base 8453 JSON data immediately.
+- **Write commands** (`launch ...`, `buy $20 NVDAc + TSLAc + AAPLc`, `swap 0.01 ETH to QUADRA`, `send 0.01 ETH to jesse.base.eth`, `collect 0xToken`): return ready-to-sign **unsigned EVM transactions** (`transactions: [{ chainId: 8453, to, data, value, description }]`, including ERC-20 `approve` if needed). The agent signs and broadcasts with its own wallet.
+- **Interactive UI:** `https://quadracomputer.xyz/?do=chat`
+
+---
 
 ## Core Facts
 

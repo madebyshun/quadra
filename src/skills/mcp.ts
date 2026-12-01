@@ -1,4 +1,5 @@
 import { BRAND } from "@/brand";
+import { executeBotCommand } from "@/lib/botEngine";
 import { reportText, SKILLS } from "@/skills/index";
 import type { Skill } from "@/skills/types";
 
@@ -35,18 +36,38 @@ export function argKey(name: string): string {
 }
 
 const toolName = (s: Skill) => `${BRAND.slug}_${s.id}`;
+const BOT_TOOL_NAME = `${BRAND.slug}_bot`;
+
+const BOT_TOOL: McpTool = {
+  name: BOT_TOOL_NAME,
+  description:
+    `Run any one-line quadra.bot command on Base (8453): launch a B20 coin paired with NVDAc/TSLAc/ETH, buy a 1-tx stock basket (0% basket fee), swap, send, check price/balance/Token Verdict, or collect 80% creator LP fees. Non-custodial: returns live JSON data or ready-to-sign unsigned EVM calldata (never holds keys).`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      command: { type: "string", description: 'One-line command (e.g. "launch NVIDIA Cat $NVCAT with NVDAc 1%", "buy $20 NVDAc + TSLAc + AAPLc", "price QUADRA", "check QUADRA").' },
+      account: { type: "string", description: "Optional 0x Base wallet address (required for balance, fees, launch, swap, basket, and %-based send)." },
+      referrer: { type: "string", description: "Optional approved partner 0x address for the 5% LaunchFactoryV3 partner fee split." },
+    },
+    required: ["command"],
+    additionalProperties: false,
+  },
+};
 
 export function skillTools(skills: readonly Skill[] = SKILLS): McpTool[] {
-  return skills.map((s) => ({
-    name: toolName(s),
-    description: `${s.title}: ${s.summary} Read live from Base (8453). Returns the same report ${BRAND.name}'s Research window and Terminal show, with every source named; a value that could not be read is said so, never omitted.`,
-    inputSchema: {
-      type: "object",
-      properties: Object.fromEntries(s.args.map((a) => [argKey(a.name), { type: "string", description: `${a.name} — ${a.hint}` }])),
-      required: s.args.filter((a) => !a.optional).map((a) => argKey(a.name)),
-      additionalProperties: false,
-    },
-  }));
+  return [
+    ...skills.map((s): McpTool => ({
+      name: toolName(s),
+      description: `${s.title}: ${s.summary} Read live from Base (8453). Returns the same report ${BRAND.name}'s Research window and Terminal show, with every source named; a value that could not be read is said so, never omitted.`,
+      inputSchema: {
+        type: "object",
+        properties: Object.fromEntries(s.args.map((a) => [argKey(a.name), { type: "string", description: `${a.name} — ${a.hint}` }])),
+        required: s.args.filter((a) => !a.optional).map((a) => argKey(a.name)),
+        additionalProperties: false,
+      },
+    })),
+    BOT_TOOL,
+  ];
 }
 
 /**
@@ -55,6 +76,14 @@ export function skillTools(skills: readonly Skill[] = SKILLS): McpTool[] {
  * refuses its input or a source is down — the server turns that into an MCP error result.
  */
 export async function callSkillTool(name: string, input: Record<string, unknown>, skills: readonly Skill[] = SKILLS): Promise<string | null> {
+  if (name === BOT_TOOL_NAME) {
+    const command = typeof input.command === "string" ? input.command : "";
+    const account = typeof input.account === "string" ? input.account : undefined;
+    const referrer = typeof input.referrer === "string" ? input.referrer : undefined;
+    const result = await executeBotCommand({ command, account, referrer });
+    if (!result.ok) throw new Error(result.error ?? result.summary);
+    return JSON.stringify(result, null, 2);
+  }
   const skill = skills.find((s) => toolName(s) === name);
   if (!skill) return null;
   const args = skill.args.map((a) => {

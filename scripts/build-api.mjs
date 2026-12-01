@@ -27,6 +27,7 @@ export const FUNCTIONS = [
   { file: "api/weekend/[...path].js", route: "weekend", methods: ["GET"] },
   { file: "api/region.js", route: "region", methods: ["GET"] },
   { file: "api/explain.js", route: "explain", methods: ["POST"] },
+  { file: "api/bot.js", route: "bot", methods: ["GET", "POST", "OPTIONS"] },
   // the list at /api/skills, and each skill at /api/skills/<id>: a catch-all needs a segment
   { file: "api/skills.js", route: "skills", methods: ["GET", "OPTIONS"] },
   { file: "api/skills/[...path].js", route: "skills", methods: ["GET", "OPTIONS"] },

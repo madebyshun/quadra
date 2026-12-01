@@ -1,0 +1,46 @@
+import { BOT_SCHEMA, executeBotCommand } from "@/lib/botEngine";
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, OPTIONS",
+  "access-control-allow-headers": "content-type",
+};
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body, null, 2), {
+    status,
+    headers: { "content-type": "application/json; charset=utf-8", ...CORS },
+  });
+}
+
+/**
+ * Universal agent HTTP endpoint for `quadra.bot` (`GET` & `POST /api/bot`).
+ *
+ * - `GET  /api/bot` -> self-describing JSON schema and command catalog for any AI agent.
+ * - `POST /api/bot` -> `{ command, account?, referrer? }` -> live Base 8453 read data or
+ *   ready-to-sign unsigned EVM calldata (`transactions[]`). Never holds keys.
+ */
+export function botHandler() {
+  return async (request: Request): Promise<Response> => {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    if (request.method === "GET") return json(200, BOT_SCHEMA);
+    if (request.method !== "POST") return json(405, { ok: false, error: "Use GET for schema or POST with { command, account?, referrer? }." });
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json(400, { ok: false, error: "Request body must be valid JSON: { command: string, account?: string, referrer?: string }." });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return json(400, { ok: false, error: "Request body must be a JSON object with a `command` string." });
+    }
+    const rec = body as Record<string, unknown>;
+    const command = typeof rec.command === "string" ? rec.command : "";
+    const account = typeof rec.account === "string" ? rec.account : undefined;
+    const referrer = typeof rec.referrer === "string" ? rec.referrer : undefined;
+
+    const result = await executeBotCommand({ command, account, referrer });
+    return json(result.ok ? 200 : 400, result);
+  };
+}
