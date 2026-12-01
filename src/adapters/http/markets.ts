@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { type Venue } from "@/config/markets";
 import { toChecksumAddress } from "@/lib/address";
 import { isObj, listOf, numOf, objAt, strOf } from "@/skills/json";
@@ -376,10 +377,10 @@ export function nextPageOf(body: unknown): string | null {
   return t && listOf(body.tokens).length > 0 ? t : null;
 }
 
-async function stockPage(token: string | null): Promise<unknown> {
+async function readStockPage(url: string, headers: Record<string, string>): Promise<unknown> {
   let res: Response;
   try {
-    res = await fetch(token === null ? stocksUrl() : `${stocksUrl()}?page_token=${encodeURIComponent(token)}`, { headers: { [SERVER_HEADER]: "1" } });
+    res = await fetch(url, { headers });
   } catch {
     throw new Error("This app's server could not be reached for the list of stocks on Base.");
   }
@@ -391,6 +392,23 @@ async function stockPage(token: string | null): Promise<unknown> {
   }
   if (!res.ok) throw new Error(`Coinbase's list of stocks on Base is unavailable right now (${strOf(isObj(body) ? body.detail : null) ?? `HTTP ${res.status}`}).`);
   return body;
+}
+
+/**
+ * One page of the list. In a browser, through this app's server (Coinbase sends no CORS header). With no
+ * page (the bot's function, MCP, scripts), from Coinbase directly with a plain `accept` header — this app's
+ * `x-quadra` header is for its own server only — and, when that fails, through the public site's route.
+ * 🔴 MEASURED 2026-12-02: on Vercel the bot's direct read failed (every stock off the launch pairs was an
+ * "unknown token") while the same deployment's /api/stocks/base read Coinbase fine.
+ */
+async function stockPage(token: string | null): Promise<unknown> {
+  const query = token === null ? "" : `?page_token=${encodeURIComponent(token)}`;
+  if (typeof document !== "undefined") return readStockPage(`${stocksUrl()}${query}`, { [SERVER_HEADER]: "1" });
+  try {
+    return await readStockPage(`${COINBASE_STOCKS}${query}`, { accept: "application/json" });
+  } catch {
+    return readStockPage(`https://${BRAND.domain}${STOCKS_PATH}/base${query}`, { [SERVER_HEADER]: "1" });
+  }
 }
 
 /**

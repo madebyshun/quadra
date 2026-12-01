@@ -7382,10 +7382,10 @@ function nextPageOf(body) {
   const t = strOf(body.next_page_token);
   return t && listOf(body.tokens).length > 0 ? t : null;
 }
-async function stockPage(token) {
+async function readStockPage(url, headers) {
   let res;
   try {
-    res = await fetch(token === null ? stocksUrl() : `${stocksUrl()}?page_token=${encodeURIComponent(token)}`, { headers: { [SERVER_HEADER]: "1" } });
+    res = await fetch(url, { headers });
   } catch {
     throw new Error("This app's server could not be reached for the list of stocks on Base.");
   }
@@ -7397,6 +7397,15 @@ async function stockPage(token) {
   }
   if (!res.ok) throw new Error(`Coinbase's list of stocks on Base is unavailable right now (${strOf(isObj(body) ? body.detail : null) ?? `HTTP ${res.status}`}).`);
   return body;
+}
+async function stockPage(token) {
+  const query = token === null ? "" : `?page_token=${encodeURIComponent(token)}`;
+  if (typeof document !== "undefined") return readStockPage(`${stocksUrl()}${query}`, { [SERVER_HEADER]: "1" });
+  try {
+    return await readStockPage(`${COINBASE_STOCKS}${query}`, { accept: "application/json" });
+  } catch {
+    return readStockPage(`https://${BRAND.domain}${STOCKS_PATH}/base${query}`, { [SERVER_HEADER]: "1" });
+  }
 }
 function baseStocks() {
   if (!catalog) {
