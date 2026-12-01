@@ -28,7 +28,13 @@ const S = vi.hoisted(() => ({
   running: false,
   built: [] as unknown[],
   noRouter: false,
+  price: null as null | ((a: unknown) => Promise<unknown>),
 }));
+
+vi.mock("@/lib/chatPrice", async (orig) => {
+  const real = await orig<typeof import("@/lib/chatPrice")>();
+  return { ...real, readPrice: (a: Parameters<typeof real.readPrice>[0]) => (S.price ? S.price(a) : real.readPrice(a)) };
+});
 
 vi.mock("@/config/chain", async (orig) => {
   const real = await orig<typeof import("@/config/chain")>();
@@ -444,5 +450,20 @@ describe("an empty line", () => {
     await mount();
     fireEvent.submit(screen.getByLabelText("Message quadra.bot").closest("form")!);
     expect(screen.queryByText("you")).toBeNull();
+  });
+});
+
+describe("a stock with no pool, in the chat", () => {
+  it("shows Chainlink's reference per share and per token, and says why when there is nothing", async () => {
+    await mount();
+    S.price = async () => ({ kind: "reference", symbol: "RKTc", address: "0xb20000000000000000000000000000000000bbb2", ticker: "RKT", perShare: 10, multiplier: 1.5, updatedAt: 1_764_600_000 }) as never;
+    await send("price nvdac");
+    expect(await said(/no pool on Base trades RKTc/)).toBeInTheDocument();
+    expect(screen.getByText("RKT a share")).toBeInTheDocument();
+    expect(screen.getByText("$15.00")).toBeInTheDocument();
+    S.price = async () => ({ kind: "none", symbol: "RKTc", address: "0xb20000000000000000000000000000000000bbb2", why: "no price to show" }) as never;
+    await send("price nvdac");
+    expect(await said(/no price to show/)).toBeInTheDocument();
+    S.price = null;
   });
 });

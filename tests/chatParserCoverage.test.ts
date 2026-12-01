@@ -93,7 +93,7 @@ describe("resolveChatAsset", () => {
   it("reads an unknown address from the chain, refuses a blank and a stranger", async () => {
     const addr = "0x4444444444444444444444444444444444444444";
     const calls = ethCalls({ [addr]: contractAt(parseAbi(["function symbol() view returns (string)", "function decimals() view returns (uint8)"]), { symbol: "ZZZ", decimals: 6 }) });
-    net({ rpc: (m, p) => calls(m, p) });
+    net({ rpc: (m, p) => calls(m, p), get: (u) => (u.startsWith("/api/") ? new Response("{}", { status: 404 }) : undefined) });
     expect(await resolveChatAsset(addr, PAIRS)).toMatchObject({ symbol: "ZZZ", decimals: 6 });
     await expect(resolveChatAsset("  ", PAIRS)).rejects.toThrow(/Enter a token/);
     await expect(resolveChatAsset("zzzzzz", PAIRS)).rejects.toThrow(/Unknown token/);

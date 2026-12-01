@@ -8,6 +8,9 @@ import { toChecksumAddress } from "@/lib/address";
 import { parseAmount } from "@/lib/amount";
 import { ETH, ETH_GAS_RESERVE, readToken, type Asset } from "@/lib/erc20";
 import { tokenAmount } from "@/skills/format";
+import { parseIndex } from "@/adapters/http/indexer";
+import { baseStocks } from "@/adapters/http/markets";
+import { INDEXER_PATH } from "@/server/indexerPath";
 
 /** The ticker without its "$", from the one brand file. */
 const TK = BRAND.ticker.slice(1);
@@ -175,7 +178,49 @@ export async function resolveChatAsset(query: string, pairs: readonly Pair[]): P
   const crypto = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
   if (crypto) return { kind: "erc20", address: crypto.address, symbol: crypto.symbol, decimals: crypto.decimals };
   if (/^0x[a-fA-F0-9]{40}$/.test(clean)) return readToken(toChecksumAddress(clean));
+  const stock = await coinbaseStock(lower);
+  if (stock) return stock;
+  const launched = await launchedCoin(lower);
+  if (launched) return launched;
   throw new Error(`Unknown token "${clean}". Use ETH, USDC, ${TK}, a stock ticker (NVDAc), or a 0x address.`);
+}
+
+/**
+ * Any of Coinbase's tokenized stocks by ticker, with or without its trailing "c" — the whole list (435 on
+ * 2026-12-02), not only the ones enabled as launch pairs. The address comes from Coinbase's own list, so a
+ * ticker here names the issuer's token, never a look-alike. An unreachable list is simply not a match.
+ */
+async function coinbaseStock(lower: string): Promise<Asset | null> {
+  const list = await baseStocks().catch(() => null);
+  if (!list) return null;
+  const stripped = lower.endsWith("c") ? lower.slice(0, -1) : lower;
+  const all = [...list.values()];
+  // the exact ticker first ("spc" is SPC, not SP with a "c"), then the symbol, then the ticker without its "c"
+  const s = all.find((x) => x.ticker.toLowerCase() === lower) ?? all.find((x) => x.symbol.toLowerCase() === lower) ?? all.find((x) => x.ticker.toLowerCase() === stripped);
+  return s ? { kind: "erc20", address: s.address, symbol: s.symbol, decimals: s.decimals } : null;
+}
+
+/**
+ * A coin launched on this app's launchpad, by its ticker — read from the launchpad's own index. A ticker
+ * is not an identity (hard rule 2): when two launches share one, the answer is to name both and ask for the
+ * address, never to pick one.
+ */
+async function launchedCoin(lower: string): Promise<Asset | null> {
+  const base = typeof document === "undefined" ? `https://${BRAND.domain}` : "";
+  let index: ReturnType<typeof parseIndex> | null = null;
+  try {
+    const res = await fetch(`${base}${INDEXER_PATH}/coins`, { headers: { "x-quadra": "1" } });
+    if (res.ok) index = parseIndex(await res.json());
+  } catch {
+    // an unreachable index is simply not a match
+  }
+  if (!index) return null;
+  const hits = index.coins.filter((c) => c.symbol?.toLowerCase() === lower);
+  if (hits.length > 1) {
+    throw new Error(`${hits.length} coins launched here use the ticker ${hits[0]!.symbol}: ${hits.map((c) => c.token).join(", ")}. Use the address.`);
+  }
+  const c = hits[0];
+  return c ? { kind: "erc20", address: c.token, symbol: c.symbol!, decimals: 18 } : null;
 }
 
 function extractSlippage(text: string, fallbackBps: number): { readonly text: string; readonly slippageBps: number } {

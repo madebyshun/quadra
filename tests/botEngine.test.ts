@@ -16,7 +16,13 @@ const S = vi.hoisted(() => ({
   resolveTarget: vi.fn(),
   verdict: vi.fn(),
   spots: vi.fn(),
+  price: null as null | ((a: unknown) => Promise<unknown>),
 }));
+
+vi.mock("@/lib/chatPrice", async (orig) => {
+  const real = await orig<typeof import("@/lib/chatPrice")>();
+  return { ...real, readPrice: (a: Parameters<typeof real.readPrice>[0]) => (S.price ? S.price(a) : real.readPrice(a)) };
+});
 
 vi.mock("@/config/chain", async (orig) => {
   const real = await orig<typeof import("@/config/chain")>();
@@ -330,5 +336,18 @@ describe("the builder code", () => {
     expect(token.transactions![0]!.data!.endsWith(SUFFIX)).toBe(true);
     const eth = await run("send 0.5 ETH to " + TOKEN);
     expect(eth.transactions![0]!.data).toBeUndefined();
+  });
+});
+
+describe("a stock with no pool", () => {
+  it("is Chainlink's per-share reference, said to be one; and nothing at all is an error naming why", async () => {
+    S.price = async () => ({ kind: "reference", symbol: "RKTc", address: "0xb20000000000000000000000000000000000bbb2", ticker: "RKT", perShare: 10, multiplier: 1.5, updatedAt: 1_764_600_000 }) as never;
+    const r = await run("price nvdac");
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/no pool on Base trades it\. Chainlink's reference for RKT is \$10\.00 a share .* one token is 1\.5 shares, about \$15\.00\. A reference, not a trade price\./);
+    expect(r.data).toMatchObject({ source: "chainlink-reference", referencePerTokenUsd: 15 });
+    S.price = async () => ({ kind: "none", symbol: "RKTc", address: "0xb20000000000000000000000000000000000bbb2", why: "no price to show" }) as never;
+    expect((await run("price nvdac")).error).toBe("no price to show");
+    S.price = null;
   });
 });

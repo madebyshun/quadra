@@ -8600,6 +8600,77 @@ function buyData(legs, deadline) {
   return encodeFunctionData({ abi: ROUTER_ABI2, functionName: "buy", args: [legs, deadline] });
 }
 
+// src/server/indexerPath.ts
+var INDEXER_PATH = "/api/launchpad";
+
+// src/adapters/http/indexer.ts
+var addr = (v) => {
+  const s = strOf(v);
+  return s !== null && hasAddressShape(s) ? toChecksumAddress(s) : null;
+};
+var count = (v) => Math.max(0, numOf(v) ?? 0);
+function openingOf(v) {
+  const fromBps = isObj(v) ? numOf(v.fromBps) : null;
+  const seconds = isObj(v) ? numOf(v.seconds) : null;
+  return fromBps === null || seconds === null ? null : { fromBps, seconds };
+}
+function coinOf(v) {
+  if (!isObj(v)) return null;
+  const token = addr(v.token);
+  const factory = addr(v.factory);
+  const creator = addr(v.creator);
+  const launchBlock = numOf(v.launchBlock);
+  const launchedAt = numOf(v.launchedAt);
+  if (!token || !factory || !creator || launchBlock === null || launchedAt === null) return null;
+  return {
+    token,
+    factory,
+    creator,
+    poolId: strOf(v.poolId) ?? "",
+    launchBlock,
+    launchedAt,
+    launchTx: strOf(v.launchTx) ?? "",
+    name: strOf(v.name),
+    symbol: strOf(v.symbol),
+    quote: addr(v.quote),
+    quoteSymbol: strOf(v.quoteSymbol),
+    quoteDecimals: numOf(v.quoteDecimals),
+    feeBps: numOf(v.feeBps),
+    opening: openingOf(v.opening),
+    referrer: addr(v.referrer),
+    price: numOf(v.price),
+    mcapInQuote: numOf(v.mcapInQuote),
+    trades: count(v.trades),
+    buys: numOf(v.buys),
+    sells: numOf(v.sells),
+    volume: numOf(v.volume),
+    trades24h: count(v.trades24h),
+    buys24h: numOf(v.buys24h),
+    sells24h: numOf(v.sells24h),
+    volume24h: numOf(v.volume24h),
+    traders24h: count(v.traders24h),
+    tradersPending24h: count(v.tradersPending24h),
+    firstTradeAt: numOf(v.firstTradeAt),
+    lastTradeAt: numOf(v.lastTradeAt)
+  };
+}
+function creatorOf(v) {
+  const creator = isObj(v) ? addr(v.creator) : null;
+  if (!creator) return null;
+  const tokens = listOf(v.tokens).flatMap((t) => addr(t) ?? []);
+  return { creator, launches: count(v.launches), tokens };
+}
+function parseIndex(body) {
+  const b = isObj(body) ? body : {};
+  return {
+    syncedTo: numOf(b.syncedTo) ?? 0,
+    behind: numOf(b.behind),
+    error: strOf(b.error),
+    coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
+    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? [])
+  };
+}
+
 // src/lib/chatLaunchParser.ts
 var TK = BRAND.ticker.slice(1);
 var ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
@@ -8678,7 +8749,35 @@ async function resolveChatAsset(query, pairs) {
   const crypto2 = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
   if (crypto2) return { kind: "erc20", address: crypto2.address, symbol: crypto2.symbol, decimals: crypto2.decimals };
   if (/^0x[a-fA-F0-9]{40}$/.test(clean2)) return readToken(toChecksumAddress(clean2));
+  const stock = await coinbaseStock(lower);
+  if (stock) return stock;
+  const launched = await launchedCoin(lower);
+  if (launched) return launched;
   throw new Error(`Unknown token "${clean2}". Use ETH, USDC, ${TK}, a stock ticker (NVDAc), or a 0x address.`);
+}
+async function coinbaseStock(lower) {
+  const list2 = await baseStocks().catch(() => null);
+  if (!list2) return null;
+  const stripped = lower.endsWith("c") ? lower.slice(0, -1) : lower;
+  const all = [...list2.values()];
+  const s = all.find((x) => x.ticker.toLowerCase() === lower) ?? all.find((x) => x.symbol.toLowerCase() === lower) ?? all.find((x) => x.ticker.toLowerCase() === stripped);
+  return s ? { kind: "erc20", address: s.address, symbol: s.symbol, decimals: s.decimals } : null;
+}
+async function launchedCoin(lower) {
+  const base = typeof document === "undefined" ? `https://${BRAND.domain}` : "";
+  let index = null;
+  try {
+    const res = await fetch(`${base}${INDEXER_PATH}/coins`, { headers: { "x-quadra": "1" } });
+    if (res.ok) index = parseIndex(await res.json());
+  } catch {
+  }
+  if (!index) return null;
+  const hits = index.coins.filter((c2) => c2.symbol?.toLowerCase() === lower);
+  if (hits.length > 1) {
+    throw new Error(`${hits.length} coins launched here use the ticker ${hits[0].symbol}: ${hits.map((c2) => c2.token).join(", ")}. Use the address.`);
+  }
+  const c = hits[0];
+  return c ? { kind: "erc20", address: c.token, symbol: c.symbol, decimals: 18 } : null;
 }
 function extractSlippage(text, fallbackBps) {
   const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
@@ -8850,77 +8949,6 @@ function parseChatCommand(input, pairs) {
   };
 }
 
-// src/server/indexerPath.ts
-var INDEXER_PATH = "/api/launchpad";
-
-// src/adapters/http/indexer.ts
-var addr = (v) => {
-  const s = strOf(v);
-  return s !== null && hasAddressShape(s) ? toChecksumAddress(s) : null;
-};
-var count = (v) => Math.max(0, numOf(v) ?? 0);
-function openingOf(v) {
-  const fromBps = isObj(v) ? numOf(v.fromBps) : null;
-  const seconds = isObj(v) ? numOf(v.seconds) : null;
-  return fromBps === null || seconds === null ? null : { fromBps, seconds };
-}
-function coinOf(v) {
-  if (!isObj(v)) return null;
-  const token = addr(v.token);
-  const factory = addr(v.factory);
-  const creator = addr(v.creator);
-  const launchBlock = numOf(v.launchBlock);
-  const launchedAt = numOf(v.launchedAt);
-  if (!token || !factory || !creator || launchBlock === null || launchedAt === null) return null;
-  return {
-    token,
-    factory,
-    creator,
-    poolId: strOf(v.poolId) ?? "",
-    launchBlock,
-    launchedAt,
-    launchTx: strOf(v.launchTx) ?? "",
-    name: strOf(v.name),
-    symbol: strOf(v.symbol),
-    quote: addr(v.quote),
-    quoteSymbol: strOf(v.quoteSymbol),
-    quoteDecimals: numOf(v.quoteDecimals),
-    feeBps: numOf(v.feeBps),
-    opening: openingOf(v.opening),
-    referrer: addr(v.referrer),
-    price: numOf(v.price),
-    mcapInQuote: numOf(v.mcapInQuote),
-    trades: count(v.trades),
-    buys: numOf(v.buys),
-    sells: numOf(v.sells),
-    volume: numOf(v.volume),
-    trades24h: count(v.trades24h),
-    buys24h: numOf(v.buys24h),
-    sells24h: numOf(v.sells24h),
-    volume24h: numOf(v.volume24h),
-    traders24h: count(v.traders24h),
-    tradersPending24h: count(v.tradersPending24h),
-    firstTradeAt: numOf(v.firstTradeAt),
-    lastTradeAt: numOf(v.lastTradeAt)
-  };
-}
-function creatorOf(v) {
-  const creator = isObj(v) ? addr(v.creator) : null;
-  if (!creator) return null;
-  const tokens = listOf(v.tokens).flatMap((t) => addr(t) ?? []);
-  return { creator, launches: count(v.launches), tokens };
-}
-function parseIndex(body) {
-  const b = isObj(body) ? body : {};
-  return {
-    syncedTo: numOf(b.syncedTo) ?? 0,
-    behind: numOf(b.behind),
-    error: strOf(b.error),
-    coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
-    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? [])
-  };
-}
-
 // src/lib/wallet.ts
 var BASE_CHAIN_ID = BigInt(BASE.id);
 var NO_WALLET_HERE = `No browser wallet is injected here, so there is nothing on this device to ask. You can still sign in: WalletConnect pairs a wallet on your phone, and Coinbase Smart Wallet needs no extension at all. Install a browser wallet and reload if you would rather use one, or open ${BRAND.name} inside a wallet's own browser. Free tools need no wallet.`;
@@ -8935,9 +8963,66 @@ function withBuilderCode(data) {
   return `${data}${suffix}`;
 }
 
+// src/config/stockFeeds.ts
+var STOCK_FEED_DECIMALS = 8;
+var STOCK_FEEDS = {
+  AAPL: "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+  AMZN: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
+  COIN: "0x408e44f504A7371a345F03a73dDC96A4b48e8aa7",
+  CRCL: "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33",
+  GOOGL: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+  INTC: "0xAB657C39bac0D5886250D70849e2E3E008F2EECB",
+  META: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D",
+  MSFT: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
+  MSTR: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a",
+  NVDA: "0x04689a41629776563E6822F76f2e57D148d28513",
+  SNDK: "0x388b0dC46C0Fb05A74BeE0994fa5b02c6Fcca2eA",
+  SPCX: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68",
+  TSLA: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4"
+};
+
+// src/lib/chatPrice.ts
+var SITE = `https://${BRAND.domain}`;
+var WETH_ON_BASE = "0x4200000000000000000000000000000000000006";
+var FEED_ABI2 = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"]);
+async function stockAt(address2) {
+  const list2 = await baseStocks().catch(() => null);
+  if (!list2) return null;
+  return [...list2.values()].find((s) => s.address.toLowerCase() === address2.toLowerCase()) ?? null;
+}
+async function feedRead(feed) {
+  try {
+    const data = await ethCall(feed, encodeFunctionData({ abi: FEED_ABI2, functionName: "latestRoundData" }));
+    const [, answer2, , updatedAt] = decodeFunctionResult({ abi: FEED_ABI2, functionName: "latestRoundData", data });
+    if (answer2 <= 0n) return null;
+    return { answer: Number(answer2) / 10 ** STOCK_FEED_DECIMALS, updatedAt: Number(updatedAt) };
+  } catch {
+    return null;
+  }
+}
+async function readPrice(asset) {
+  const address2 = asset.kind === "native" ? WETH_ON_BASE : asset.address;
+  const res = await fetch(`${DEXSCREENER}/base/${address2}`);
+  if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
+  const spot = parseSpots(await res.json()).get(address2.toLowerCase());
+  if (spot && spot.price !== null) return { kind: "market", symbol: asset.symbol, address: address2, spot: { ...spot, price: spot.price } };
+  const stock = asset.kind === "erc20" ? await stockAt(address2) : null;
+  if (!stock) return { kind: "none", symbol: asset.symbol, address: address2, why: `No live DexScreener market found for ${asset.symbol} on Base.` };
+  const feed = STOCK_FEEDS[stock.ticker];
+  const read4 = feed ? await feedRead(feed) : null;
+  if (!read4) {
+    return {
+      kind: "none",
+      symbol: stock.symbol,
+      address: address2,
+      why: `${stock.symbol} (${stock.name}) is on Coinbase's list, but no pool on Base trades it${feed ? " and its Chainlink feed could not be read" : " and Chainlink publishes no feed for it"}, so there is no price to show.`
+    };
+  }
+  return { kind: "reference", symbol: stock.symbol, address: address2, ticker: stock.ticker, perShare: read4.answer, multiplier: stock.multiplier, updatedAt: read4.updatedAt };
+}
+
 // src/lib/botEngine.ts
 var TK2 = BRAND.ticker.slice(1);
-var SITE = "https://quadracomputer.xyz";
 var COMPLIANCE = "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
 var BOT_SCHEMA = {
   name: "quadra.bot",
@@ -9033,18 +9118,27 @@ async function runBotCommand(req) {
     }
     if (parsed.kind === "price") {
       const asset = await resolveChatAsset(parsed.token, pairs);
-      const addr2 = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
-      const res = await fetch(`${DEXSCREENER}/base/${addr2}`);
-      if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
-      const spot = parseSpots(await res.json()).get(addr2.toLowerCase());
-      if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
+      const read4 = await readPrice(asset);
+      if (read4.kind === "none") throw new Error(read4.why);
+      if (read4.kind === "reference") {
+        const perToken = read4.perShare * read4.multiplier;
+        return {
+          ok: true,
+          kind: "price",
+          chainId: 8453,
+          summary: `${read4.symbol}: no pool on Base trades it. Chainlink's reference for ${read4.ticker} is ${usd(read4.perShare)} a share (${new Date(read4.updatedAt * 1e3).toISOString()}); one token is ${read4.multiplier} shares, about ${usd(perToken)}. A reference, not a trade price.`,
+          data: { symbol: read4.symbol, address: read4.address, source: "chainlink-reference", referencePerShareUsd: read4.perShare, sharesPerToken: read4.multiplier, referencePerTokenUsd: perToken, updatedAt: read4.updatedAt },
+          compliance: COMPLIANCE
+        };
+      }
+      const spot = read4.spot;
       const priceText = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
       return {
         ok: true,
         kind: "price",
         chainId: 8453,
-        summary: `${asset.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
-        data: { symbol: asset.symbol, address: addr2, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
+        summary: `${read4.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
+        data: { symbol: read4.symbol, address: read4.address, source: "dexscreener", priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
         compliance: COMPLIANCE
       };
     }

@@ -15,6 +15,8 @@ Any AI agent can execute one-line commands on Base 8453 via a single HTTP call (
     -d '{"command":"launch NVIDIA Cat $NVCAT with NVDAc 1%","account":"0xYourBaseWallet","referrer":"0xOptionalPartner"}'
   ```
 - **Read commands** (`price QUADRA`, `check QUADRA`, `balance NVDAc`, `my coins`): return live Base 8453 JSON data immediately.
+  - `price` and `check` take ETH, USDC, QUADRA, cbBTC, any of Coinbase's tokenized stocks by ticker (`price RKT`, `price NVDAc` — the whole list, 435 on 2026-12-02), a coin launched on Quadra by its ticker (refused when two launches share one), or any `0x` token address on Base.
+  - A price is DexScreener's deepest Base pair. A Coinbase stock with no pool gets Chainlink's per-share reference (`source: "chainlink-reference"`, never a trade price) where Chainlink publishes a feed; otherwise the bot says there is no price, and why.
 - **Write commands** (`launch ...`, `buy $20 NVDAc + TSLAc + AAPLc`, `swap 0.01 ETH to QUADRA`, `send 0.01 ETH to jesse.base.eth`, `collect 0xToken`): return ready-to-sign **unsigned EVM transactions** (`transactions: [{ chainId: 8453, to, data, value, description }]`, including ERC-20 `approve` if needed). The agent signs and broadcasts with its own wallet.
 - **Interactive UI:** `https://quadracomputer.xyz/?do=chat`
 

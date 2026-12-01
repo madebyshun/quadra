@@ -4628,256 +4628,6 @@ var explorer = {
   tx: (h) => `${BASE.explorer}/tx/${h}`
 };
 
-// src/lib/chatLaunchParser.ts
-var TK = BRAND.ticker.slice(1);
-var ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
-var ETH_FALLBACK_PAIR = {
-  address: ETH_QUOTE_ADDRESS,
-  symbol: "ETH",
-  name: "Ether",
-  decimals: 18,
-  startTick: LAUNCHPAD_EXPECTS.startTick
-};
-var USDC_ASSET2 = { kind: "erc20", address: USDC.address, symbol: "USDC", decimals: USDC.decimals };
-var BRAND_ASSET = CONTRACTS.token ? { kind: "erc20", address: CONTRACTS.token, symbol: TK, decimals: 18 } : null;
-var BALANCE_ASSETS = [ETH, USDC_ASSET2, ...BRAND_ASSET ? [BRAND_ASSET] : []];
-var AMT = "(all|max|half|\\d+(?:\\.\\d+)?%?)";
-var TOK = "(\\$?[A-Za-z0-9_.-]+|0x[a-fA-F0-9]{40})";
-var cleanTok = (s) => s.trim().replace(/^\$/, "");
-function resolveAmountFromBalance(amountText, asset, balance) {
-  const clean2 = amountText.trim().toLowerCase();
-  const spendable = asset.kind === "native" ? balance > ETH_GAS_RESERVE ? balance - ETH_GAS_RESERVE : 0n : balance;
-  if (clean2 === "all" || clean2 === "max" || clean2 === "100%") return spendable;
-  if (clean2 === "half") return spendable / 2n;
-  if (clean2.endsWith("%")) {
-    const pct6 = Number(clean2.slice(0, -1));
-    if (!Number.isFinite(pct6) || pct6 <= 0 || pct6 > 100) throw new Error(`Invalid percentage "${amountText}".`);
-    return spendable * BigInt(Math.round(pct6 * 100)) / 10000n;
-  }
-  return parseAmount(clean2, asset.decimals);
-}
-function splitBasketAmounts(total, weights) {
-  if (weights.length === 0 || weights.reduce((a, b) => a + b, 0) !== 100 || weights.some((w) => !Number.isInteger(w) || w <= 0)) {
-    throw new Error("Basket weights must be positive integers summing to 100.");
-  }
-  if (total < BigInt(weights.length)) {
-    throw new Error(`Amount too small to split across ${weights.length} legs.`);
-  }
-  const parts = weights.map((w) => total * BigInt(w) / 100n);
-  let rem = total - parts.reduce((a, b) => a + b, 0n);
-  for (let i = 0; i < parts.length && rem > 0n; i++) {
-    if (parts[i] === 0n) {
-      parts[i] = 1n;
-      rem -= 1n;
-    }
-  }
-  let maxIdx = 0;
-  for (let i = 1; i < weights.length; i++) if (weights[i] > weights[maxIdx]) maxIdx = i;
-  parts[maxIdx] = parts[maxIdx] + rem;
-  return parts;
-}
-function formatPendingFeeText(fees, pairs) {
-  const qPair = fees ? fees.quote === ETH_QUOTE_ADDRESS ? ETH_FALLBACK_PAIR : pairs.find((p) => p.address.toLowerCase() === fees.quote.toLowerCase()) : null;
-  const qSym = qPair?.symbol ?? "ETH";
-  const qDec = qPair?.decimals ?? 18;
-  const quoteText = fees ? `${tokenAmount(fees.inQuote, qDec, 6)} ${qSym}` : `0 ${qSym}`;
-  const tokenText = fees ? `${tokenAmount(fees.inToken, 18, 2)} tokens` : "0 tokens";
-  return { quoteText, tokenText, combined: `${quoteText} + ${tokenText}` };
-}
-function matchPair(query, pairs) {
-  const clean2 = query.trim();
-  if (!clean2) return pairs[0] ?? ETH_FALLBACK_PAIR;
-  const lower = clean2.toLowerCase();
-  if (lower === "eth" || lower === "ether" || lower === ETH_QUOTE_ADDRESS) {
-    return pairs.find((p) => p.address === ETH_QUOTE_ADDRESS) ?? ETH_FALLBACK_PAIR;
-  }
-  return pairs.find((p) => p.symbol.toLowerCase() === lower || p.address.toLowerCase() === lower) ?? pairs.find((p) => p.symbol.toLowerCase() === `${lower}c`) ?? null;
-}
-async function resolveChatAsset(query, pairs) {
-  const clean2 = cleanTok(query);
-  const lower = clean2.toLowerCase();
-  if (!clean2) throw new Error("Enter a token symbol or address.");
-  if (lower === "eth" || lower === "ether") return ETH;
-  if (lower === "usdc") return USDC_ASSET2;
-  if (lower === "quadra" && BRAND_ASSET) return BRAND_ASSET;
-  if (lower === "cbbtc" || lower === "btc") return { kind: "erc20", address: CBBTC.address, symbol: CBBTC.symbol, decimals: CBBTC.decimals };
-  const pair = matchPair(clean2, pairs);
-  if (pair) return pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: pair.address, symbol: pair.symbol, decimals: pair.decimals };
-  const crypto2 = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
-  if (crypto2) return { kind: "erc20", address: crypto2.address, symbol: crypto2.symbol, decimals: crypto2.decimals };
-  if (/^0x[a-fA-F0-9]{40}$/.test(clean2)) return readToken(toChecksumAddress(clean2));
-  throw new Error(`Unknown token "${clean2}". Use ETH, USDC, ${TK}, a stock ticker (NVDAc), or a 0x address.`);
-}
-function extractSlippage(text, fallbackBps) {
-  const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
-  if (!m) return { text, slippageBps: fallbackBps };
-  const pct6 = Number(m[1]);
-  const slippageBps = Number.isFinite(pct6) && pct6 > 0 && pct6 <= 20 ? Math.round(pct6 * 100) : fallbackBps;
-  return { text: text.replace(m[0], " ").trim(), slippageBps };
-}
-function normalizeNaturalInput(raw) {
-  return raw.trim().replace(/^\//, "").replace(/^(?:hey\s+|hi\s+|ơi\s+)?(?:quadra(?:\.bot)?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|giúp\s+(?:mình|tôi)\s+)?/i, "").replace(/^(?:mua\s+rổ|mua\s+ro)(?=\s|$)/i, "buy basket").replace(/^mua(?=\s|$)/i, "buy").replace(/^(?:bán|ban)(?=\s|$)/i, "sell").replace(/^(?:đổi|doi)(?=\s|$)/i, "swap").replace(/^(?:gửi|gui|chuyển|chuyen)(?=\s|$)/i, "send").replace(/^(?:số\s*dư|so\s*du|ví|vi)(?=\s|$)/i, "balance").replace(/^(?:kiểm\s*tra|kiem\s*tra)(?=\s|$)/i, "check").replace(/^(?:giá|gia)(?=\s|$)/i, "price").replace(/^(?:phí|phi)(?=\s|$)/i, "fees").replace(/^(buy|swap|sell|launch|create|deploy|check|price)\s+(?:me|giúp|cho\s+(?:mình|tôi))\s+/i, "$1 ").replace(/(?:^|\s)(?:hết|het|tất\s*cả|tat\s*ca|toàn\s*bộ|toan\s*bo)(?=\s|$)/gi, " all").replace(/(?:^|\s)(?:sang|ra|cho|đến|den|về|ve)(?=\s|$)/gi, " to").replace(/(?:^|\s)(?:bằng|bang|với|voi)(?=\s|$)/gi, " with").trim();
-}
-function parseChatLaunchCommand(input, pairs) {
-  const raw = input.trim();
-  let work = raw;
-  const pull = (re) => {
-    const m = work.match(re);
-    if (m) work = work.replace(m[0], " ");
-    return m;
-  };
-  const website = pull(/https:\/\/[^\s]+/i)?.[0] ?? "";
-  const refM = pull(/\b(?:ref|referrer)\s+(0x[a-fA-F0-9]{40})\b/i);
-  let referrer = ETH_QUOTE_ADDRESS;
-  if (refM) referrer = toChecksumAddress(refM[1]);
-  const description = pull(/(?:\bdesc\s+)?"([^"]{1,280})"/i)?.[1]?.trim() ?? "";
-  const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
-  const fee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
-  let symbol = pull(/\$([A-Za-z0-9_.-]{1,11})\b/)?.[1]?.toUpperCase() ?? "";
-  let quoteQuery = pull(/\b(?:paired\s+with|pair(?:ed)?|with|on)\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i)?.[1] ?? "";
-  const buyM = pull(/\b(?:buy|first\s*buy|dev\s*buy|in)\s+(\d+(?:\.\d+)?)\b/i);
-  let firstBuyText = buyM?.[1] ?? "";
-  if (!firstBuyText) {
-    const numTrailing = work.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s*$)/);
-    if (numTrailing) {
-      firstBuyText = numTrailing[1];
-      work = work.slice(0, work.length - numTrailing[0].length);
-    }
-  }
-  const tokens = work.replace(/^\s*(?:\/)?(?:launch|create|deploy|new|mint)\b\s*/i, "").trim().split(/\s+/).filter(Boolean);
-  if (!quoteQuery && tokens.length >= 2 && matchPair(tokens.at(-1), pairs) !== null) quoteQuery = tokens.pop();
-  if (!symbol && tokens.length >= 2 && /^[A-Z0-9]{2,11}$/.test(tokens.at(-1))) symbol = tokens.pop();
-  const name = tokens.join(" ").trim();
-  if (!symbol && name) symbol = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
-  const pair = quoteQuery ? matchPair(quoteQuery, pairs) : pairs[0] ?? ETH_FALLBACK_PAIR;
-  const meta = { name, symbol, description, image: "", website };
-  const pairErr = quoteQuery && pair === null ? `Quote "${quoteQuery}" is not enabled on LaunchFactoryV3. Try ETH, NVDAc, TSLAc, AAPLc, or COINc.` : null;
-  return {
-    kind: "launch",
-    raw,
-    name,
-    symbol,
-    quoteQuery: quoteQuery || pair.symbol,
-    pair,
-    fee,
-    firstBuyText,
-    referrer,
-    website,
-    description,
-    problem: raw === "" ? "Type a command: launch, swap, buy, sell, send, balance, price, fees, collect, or check." : metadataProblem(meta) ?? pairErr
-  };
-}
-function parseBasket(raw, stripped) {
-  const { text: work, slippageBps } = extractSlippage(stripped.replace(/^(?:buy\s+)?(?:basket\b\s*)?/i, "").trim(), 150);
-  const m = work.match(new RegExp(`^\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i"));
-  if (!m) {
-    return { kind: "basket", raw, amountText: "", presetId: null, symbols: [], slippageBps, problem: "Usage: buy $20 NVDAc + TSLAc + AAPLc  |  buy $20 MAG7" };
-  }
-  const amountText = m[1].toLowerCase();
-  const rest = m[2].trim();
-  const norm = rest.toLowerCase().replace(/\s+/g, "-");
-  const preset = PRESETS.find((p) => p.id === norm || p.id === rest.toLowerCase());
-  if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
-  const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
-  const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
-  const problem = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
-  return { kind: "basket", raw, amountText, presetId: null, symbols, slippageBps, problem };
-}
-function parseTrade(raw, stripped, verb) {
-  const { text: work, slippageBps } = extractSlippage(stripped, 100);
-  const ok = (amountText, sellToken, buyToken) => ({
-    kind: "swap",
-    raw,
-    verb,
-    amountText: amountText.toLowerCase(),
-    sellToken: cleanTok(sellToken),
-    buyToken: cleanTok(buyToken),
-    slippageBps,
-    problem: null
-  });
-  const fail = (problem) => ({ kind: "swap", raw, verb, amountText: "", sellToken: "", buyToken: "", slippageBps, problem });
-  if (verb === "buy") {
-    let m2 = work.match(new RegExp(`^buy\\s+\\$(\\d+(?:\\.\\d+)?)\\s+(?:of\\s+|worth\\s+of\\s+)?${TOK}$`, "i"));
-    if (m2) return ok(m2[1], "USDC", m2[2]);
-    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+\\$(\\d+(?:\\.\\d+)?)$`, "i"));
-    if (m2) return ok(m2[2], "USDC", m2[1]);
-    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+${AMT}\\s+${TOK}$`, "i"));
-    if (m2) return ok(m2[2], m2[3], m2[1]);
-    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:of|for|to|into)\\s+${TOK}$`, "i"));
-    if (m2) return ok(m2[1], m2[2], m2[3]);
-    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?${TOK}(?:\\s+with\\s+${TOK})?$`, "i"));
-    if (m2) return ok(m2[1], m2[3] ?? "ETH", m2[2]);
-    return fail("Usage: buy $10 NVDAc  |  buy 0.01 " + TK + "  |  buy " + TK + " with 0.01 ETH");
-  }
-  if (verb === "sell") {
-    let m2 = work.match(new RegExp(`^sell\\s+my\\s+${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
-    if (m2) return ok("all", m2[1], m2[2] ?? "ETH");
-    m2 = work.match(new RegExp(`^sell\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
-    if (m2) return ok(m2[1], m2[2], m2[3] ?? "ETH");
-    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 " + TK + " for USDC");
-  }
-  const m = work.match(new RegExp(`^(?:swap|trade)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to|for|into|->)?\\s*${TOK}$`, "i"));
-  return m ? ok(m[1], m[2], m[3]) : fail("Usage: swap 0.01 ETH to " + TK + "  |  swap all NVDAc to ETH");
-}
-function parseChatCommand(input, pairs) {
-  const raw = input.trim();
-  const stripped = normalizeNaturalInput(raw);
-  const first = stripped.split(/\s+/)[0].toLowerCase();
-  if (first === "fees" || /^(?:my\s+(?:coins?|launches|fees|tokens?)|pending\s+fees)\b/i.test(stripped)) {
-    return { kind: "fees", raw, problem: null };
-  }
-  if (first === "price" || first === "p" || first === "chart") {
-    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0]);
-    return { kind: "price", raw, token, problem: token ? null : "Usage: price " + TK + "  |  price NVDAc" };
-  }
-  if (first === "balance" || first === "bal" || first === "wallet") {
-    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
-    return { kind: "balance", raw, token: tok ? cleanTok(tok) : null, problem: null };
-  }
-  if (first === "collect" || first === "claim") {
-    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
-    const resolved = tok.toLowerCase() === "quadra" && CONTRACTS.token ? CONTRACTS.token : tok;
-    const valid = /^0x[a-fA-F0-9]{40}$/.test(resolved);
-    return { kind: "collect", raw, token: resolved, problem: !tok ? "Usage: collect 0x<tokenAddress>" : valid ? null : "Enter a valid 0x token address." };
-  }
-  if (first === "check" || first === "verdict" || first === "audit") {
-    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0]);
-    return { kind: "check", raw, token, problem: token ? null : "Usage: check " + TK + "  |  check 0x..." };
-  }
-  if (first === "send" || first === "transfer") {
-    const m = stripped.match(new RegExp(`^(?:send|transfer)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to\\s+)?(\\S+)$`, "i"));
-    if (!m) return { kind: "send", raw, amountText: "", token: "", to: "", problem: "Usage: send <amount|all> <ETH|USDC|token> to <0x... or name.base.eth>" };
-    const [amt, tok, target] = [m[1].toLowerCase(), cleanTok(m[2]), cleanTok(m[3])];
-    const isWallet = /^0x[a-fA-F0-9]{40}$/.test(target) || target.includes(".");
-    const isToken = ["eth", "usdc", "quadra"].includes(target.toLowerCase()) || matchPair(target, pairs) !== null;
-    if (!isWallet && isToken) return { kind: "swap", raw, verb: "sell", amountText: amt, sellToken: tok, buyToken: target, slippageBps: 100, problem: null };
-    return { kind: "send", raw, amountText: amt, token: tok, to: target, problem: null };
-  }
-  const natBasket = first === "buy" ? stripped.match(new RegExp(`^buy\\s+\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i")) : null;
-  const natRest = natBasket?.[2]?.trim() ?? "";
-  const isBasket = first === "basket" || /^buy\s+basket\b/i.test(stripped) || natBasket !== null && (PRESETS.some((p) => p.id === natRest.toLowerCase().replace(/\s+/g, "-")) || /[+,]/.test(natRest) && !/\bwith\b/i.test(natRest));
-  if (isBasket) return parseBasket(raw, stripped);
-  if (first === "swap" || first === "trade" || first === "buy" || first === "sell") {
-    return parseTrade(raw, stripped, first === "trade" ? "swap" : first);
-  }
-  const isExplicitLaunch = /^(?:launch|create|deploy|new|mint)$/.test(first) || /(?:^|\s)\$[A-Za-z][A-Za-z0-9_.-]{0,10}(?=\s|$)/.test(stripped);
-  if (isExplicitLaunch || !stripped) return parseChatLaunchCommand(stripped, pairs);
-  return {
-    kind: "launch",
-    raw,
-    name: "",
-    symbol: "",
-    quoteQuery: "",
-    pair: null,
-    fee: LAUNCH_FEES[0],
-    firstBuyText: "",
-    referrer: ETH_QUOTE_ADDRESS,
-    website: "",
-    description: "",
-    problem: `Unknown command "${first}". Try: launch, swap, buy, sell, send, price, balance, fees, collect, check, or help.`
-  };
-}
-
 // src/skills/blockscout.ts
 var BLOCKSCOUT = "https://base.blockscout.com/api/v2";
 var SERVICE = "Blockscout";
@@ -5933,6 +5683,355 @@ async function poolValue(factory, token, usdOf = quoteUsd) {
 }
 async function quoteUsd(quote2) {
   return quote2.toLowerCase() === ETH_QUOTE2 ? ethUsd() : markets(quote2).then((m) => deepest(m)?.priceUsd ?? null, () => null);
+}
+
+// src/server/indexerPath.ts
+var INDEXER_PATH = "/api/launchpad";
+
+// src/adapters/http/indexer.ts
+var addr = (v) => {
+  const s = strOf(v);
+  return s !== null && hasAddressShape(s) ? toChecksumAddress(s) : null;
+};
+var count = (v) => Math.max(0, numOf(v) ?? 0);
+function openingOf(v) {
+  const fromBps = isObj(v) ? numOf(v.fromBps) : null;
+  const seconds = isObj(v) ? numOf(v.seconds) : null;
+  return fromBps === null || seconds === null ? null : { fromBps, seconds };
+}
+function coinOf(v) {
+  if (!isObj(v)) return null;
+  const token = addr(v.token);
+  const factory = addr(v.factory);
+  const creator = addr(v.creator);
+  const launchBlock = numOf(v.launchBlock);
+  const launchedAt = numOf(v.launchedAt);
+  if (!token || !factory || !creator || launchBlock === null || launchedAt === null) return null;
+  return {
+    token,
+    factory,
+    creator,
+    poolId: strOf(v.poolId) ?? "",
+    launchBlock,
+    launchedAt,
+    launchTx: strOf(v.launchTx) ?? "",
+    name: strOf(v.name),
+    symbol: strOf(v.symbol),
+    quote: addr(v.quote),
+    quoteSymbol: strOf(v.quoteSymbol),
+    quoteDecimals: numOf(v.quoteDecimals),
+    feeBps: numOf(v.feeBps),
+    opening: openingOf(v.opening),
+    referrer: addr(v.referrer),
+    price: numOf(v.price),
+    mcapInQuote: numOf(v.mcapInQuote),
+    trades: count(v.trades),
+    buys: numOf(v.buys),
+    sells: numOf(v.sells),
+    volume: numOf(v.volume),
+    trades24h: count(v.trades24h),
+    buys24h: numOf(v.buys24h),
+    sells24h: numOf(v.sells24h),
+    volume24h: numOf(v.volume24h),
+    traders24h: count(v.traders24h),
+    tradersPending24h: count(v.tradersPending24h),
+    firstTradeAt: numOf(v.firstTradeAt),
+    lastTradeAt: numOf(v.lastTradeAt)
+  };
+}
+function creatorOf(v) {
+  const creator = isObj(v) ? addr(v.creator) : null;
+  if (!creator) return null;
+  const tokens = listOf(v.tokens).flatMap((t) => addr(t) ?? []);
+  return { creator, launches: count(v.launches), tokens };
+}
+function parseIndex(body) {
+  const b = isObj(body) ? body : {};
+  return {
+    syncedTo: numOf(b.syncedTo) ?? 0,
+    behind: numOf(b.behind),
+    error: strOf(b.error),
+    coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
+    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? [])
+  };
+}
+
+// src/lib/chatLaunchParser.ts
+var TK = BRAND.ticker.slice(1);
+var ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
+var ETH_FALLBACK_PAIR = {
+  address: ETH_QUOTE_ADDRESS,
+  symbol: "ETH",
+  name: "Ether",
+  decimals: 18,
+  startTick: LAUNCHPAD_EXPECTS.startTick
+};
+var USDC_ASSET2 = { kind: "erc20", address: USDC.address, symbol: "USDC", decimals: USDC.decimals };
+var BRAND_ASSET = CONTRACTS.token ? { kind: "erc20", address: CONTRACTS.token, symbol: TK, decimals: 18 } : null;
+var BALANCE_ASSETS = [ETH, USDC_ASSET2, ...BRAND_ASSET ? [BRAND_ASSET] : []];
+var AMT = "(all|max|half|\\d+(?:\\.\\d+)?%?)";
+var TOK = "(\\$?[A-Za-z0-9_.-]+|0x[a-fA-F0-9]{40})";
+var cleanTok = (s) => s.trim().replace(/^\$/, "");
+function resolveAmountFromBalance(amountText, asset, balance) {
+  const clean2 = amountText.trim().toLowerCase();
+  const spendable = asset.kind === "native" ? balance > ETH_GAS_RESERVE ? balance - ETH_GAS_RESERVE : 0n : balance;
+  if (clean2 === "all" || clean2 === "max" || clean2 === "100%") return spendable;
+  if (clean2 === "half") return spendable / 2n;
+  if (clean2.endsWith("%")) {
+    const pct6 = Number(clean2.slice(0, -1));
+    if (!Number.isFinite(pct6) || pct6 <= 0 || pct6 > 100) throw new Error(`Invalid percentage "${amountText}".`);
+    return spendable * BigInt(Math.round(pct6 * 100)) / 10000n;
+  }
+  return parseAmount(clean2, asset.decimals);
+}
+function splitBasketAmounts(total, weights) {
+  if (weights.length === 0 || weights.reduce((a, b) => a + b, 0) !== 100 || weights.some((w) => !Number.isInteger(w) || w <= 0)) {
+    throw new Error("Basket weights must be positive integers summing to 100.");
+  }
+  if (total < BigInt(weights.length)) {
+    throw new Error(`Amount too small to split across ${weights.length} legs.`);
+  }
+  const parts = weights.map((w) => total * BigInt(w) / 100n);
+  let rem = total - parts.reduce((a, b) => a + b, 0n);
+  for (let i = 0; i < parts.length && rem > 0n; i++) {
+    if (parts[i] === 0n) {
+      parts[i] = 1n;
+      rem -= 1n;
+    }
+  }
+  let maxIdx = 0;
+  for (let i = 1; i < weights.length; i++) if (weights[i] > weights[maxIdx]) maxIdx = i;
+  parts[maxIdx] = parts[maxIdx] + rem;
+  return parts;
+}
+function formatPendingFeeText(fees, pairs) {
+  const qPair = fees ? fees.quote === ETH_QUOTE_ADDRESS ? ETH_FALLBACK_PAIR : pairs.find((p) => p.address.toLowerCase() === fees.quote.toLowerCase()) : null;
+  const qSym = qPair?.symbol ?? "ETH";
+  const qDec = qPair?.decimals ?? 18;
+  const quoteText = fees ? `${tokenAmount(fees.inQuote, qDec, 6)} ${qSym}` : `0 ${qSym}`;
+  const tokenText = fees ? `${tokenAmount(fees.inToken, 18, 2)} tokens` : "0 tokens";
+  return { quoteText, tokenText, combined: `${quoteText} + ${tokenText}` };
+}
+function matchPair(query, pairs) {
+  const clean2 = query.trim();
+  if (!clean2) return pairs[0] ?? ETH_FALLBACK_PAIR;
+  const lower = clean2.toLowerCase();
+  if (lower === "eth" || lower === "ether" || lower === ETH_QUOTE_ADDRESS) {
+    return pairs.find((p) => p.address === ETH_QUOTE_ADDRESS) ?? ETH_FALLBACK_PAIR;
+  }
+  return pairs.find((p) => p.symbol.toLowerCase() === lower || p.address.toLowerCase() === lower) ?? pairs.find((p) => p.symbol.toLowerCase() === `${lower}c`) ?? null;
+}
+async function resolveChatAsset(query, pairs) {
+  const clean2 = cleanTok(query);
+  const lower = clean2.toLowerCase();
+  if (!clean2) throw new Error("Enter a token symbol or address.");
+  if (lower === "eth" || lower === "ether") return ETH;
+  if (lower === "usdc") return USDC_ASSET2;
+  if (lower === "quadra" && BRAND_ASSET) return BRAND_ASSET;
+  if (lower === "cbbtc" || lower === "btc") return { kind: "erc20", address: CBBTC.address, symbol: CBBTC.symbol, decimals: CBBTC.decimals };
+  const pair = matchPair(clean2, pairs);
+  if (pair) return pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: pair.address, symbol: pair.symbol, decimals: pair.decimals };
+  const crypto2 = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
+  if (crypto2) return { kind: "erc20", address: crypto2.address, symbol: crypto2.symbol, decimals: crypto2.decimals };
+  if (/^0x[a-fA-F0-9]{40}$/.test(clean2)) return readToken(toChecksumAddress(clean2));
+  const stock = await coinbaseStock(lower);
+  if (stock) return stock;
+  const launched = await launchedCoin(lower);
+  if (launched) return launched;
+  throw new Error(`Unknown token "${clean2}". Use ETH, USDC, ${TK}, a stock ticker (NVDAc), or a 0x address.`);
+}
+async function coinbaseStock(lower) {
+  const list = await baseStocks().catch(() => null);
+  if (!list) return null;
+  const stripped = lower.endsWith("c") ? lower.slice(0, -1) : lower;
+  const all = [...list.values()];
+  const s = all.find((x) => x.ticker.toLowerCase() === lower) ?? all.find((x) => x.symbol.toLowerCase() === lower) ?? all.find((x) => x.ticker.toLowerCase() === stripped);
+  return s ? { kind: "erc20", address: s.address, symbol: s.symbol, decimals: s.decimals } : null;
+}
+async function launchedCoin(lower) {
+  const base = typeof document === "undefined" ? `https://${BRAND.domain}` : "";
+  let index = null;
+  try {
+    const res = await fetch(`${base}${INDEXER_PATH}/coins`, { headers: { "x-quadra": "1" } });
+    if (res.ok) index = parseIndex(await res.json());
+  } catch {
+  }
+  if (!index) return null;
+  const hits = index.coins.filter((c2) => c2.symbol?.toLowerCase() === lower);
+  if (hits.length > 1) {
+    throw new Error(`${hits.length} coins launched here use the ticker ${hits[0].symbol}: ${hits.map((c2) => c2.token).join(", ")}. Use the address.`);
+  }
+  const c = hits[0];
+  return c ? { kind: "erc20", address: c.token, symbol: c.symbol, decimals: 18 } : null;
+}
+function extractSlippage(text, fallbackBps) {
+  const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
+  if (!m) return { text, slippageBps: fallbackBps };
+  const pct6 = Number(m[1]);
+  const slippageBps = Number.isFinite(pct6) && pct6 > 0 && pct6 <= 20 ? Math.round(pct6 * 100) : fallbackBps;
+  return { text: text.replace(m[0], " ").trim(), slippageBps };
+}
+function normalizeNaturalInput(raw) {
+  return raw.trim().replace(/^\//, "").replace(/^(?:hey\s+|hi\s+|ơi\s+)?(?:quadra(?:\.bot)?\s+)?(?:please\s+|can\s+you\s+|could\s+you\s+|giúp\s+(?:mình|tôi)\s+)?/i, "").replace(/^(?:mua\s+rổ|mua\s+ro)(?=\s|$)/i, "buy basket").replace(/^mua(?=\s|$)/i, "buy").replace(/^(?:bán|ban)(?=\s|$)/i, "sell").replace(/^(?:đổi|doi)(?=\s|$)/i, "swap").replace(/^(?:gửi|gui|chuyển|chuyen)(?=\s|$)/i, "send").replace(/^(?:số\s*dư|so\s*du|ví|vi)(?=\s|$)/i, "balance").replace(/^(?:kiểm\s*tra|kiem\s*tra)(?=\s|$)/i, "check").replace(/^(?:giá|gia)(?=\s|$)/i, "price").replace(/^(?:phí|phi)(?=\s|$)/i, "fees").replace(/^(buy|swap|sell|launch|create|deploy|check|price)\s+(?:me|giúp|cho\s+(?:mình|tôi))\s+/i, "$1 ").replace(/(?:^|\s)(?:hết|het|tất\s*cả|tat\s*ca|toàn\s*bộ|toan\s*bo)(?=\s|$)/gi, " all").replace(/(?:^|\s)(?:sang|ra|cho|đến|den|về|ve)(?=\s|$)/gi, " to").replace(/(?:^|\s)(?:bằng|bang|với|voi)(?=\s|$)/gi, " with").trim();
+}
+function parseChatLaunchCommand(input, pairs) {
+  const raw = input.trim();
+  let work = raw;
+  const pull = (re) => {
+    const m = work.match(re);
+    if (m) work = work.replace(m[0], " ");
+    return m;
+  };
+  const website = pull(/https:\/\/[^\s]+/i)?.[0] ?? "";
+  const refM = pull(/\b(?:ref|referrer)\s+(0x[a-fA-F0-9]{40})\b/i);
+  let referrer = ETH_QUOTE_ADDRESS;
+  if (refM) referrer = toChecksumAddress(refM[1]);
+  const description = pull(/(?:\bdesc\s+)?"([^"]{1,280})"/i)?.[1]?.trim() ?? "";
+  const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
+  const fee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
+  let symbol = pull(/\$([A-Za-z0-9_.-]{1,11})\b/)?.[1]?.toUpperCase() ?? "";
+  let quoteQuery = pull(/\b(?:paired\s+with|pair(?:ed)?|with|on)\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i)?.[1] ?? "";
+  const buyM = pull(/\b(?:buy|first\s*buy|dev\s*buy|in)\s+(\d+(?:\.\d+)?)\b/i);
+  let firstBuyText = buyM?.[1] ?? "";
+  if (!firstBuyText) {
+    const numTrailing = work.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s*$)/);
+    if (numTrailing) {
+      firstBuyText = numTrailing[1];
+      work = work.slice(0, work.length - numTrailing[0].length);
+    }
+  }
+  const tokens = work.replace(/^\s*(?:\/)?(?:launch|create|deploy|new|mint)\b\s*/i, "").trim().split(/\s+/).filter(Boolean);
+  if (!quoteQuery && tokens.length >= 2 && matchPair(tokens.at(-1), pairs) !== null) quoteQuery = tokens.pop();
+  if (!symbol && tokens.length >= 2 && /^[A-Z0-9]{2,11}$/.test(tokens.at(-1))) symbol = tokens.pop();
+  const name = tokens.join(" ").trim();
+  if (!symbol && name) symbol = name.replace(/[^A-Za-z0-9]/g, "").slice(0, 8).toUpperCase();
+  const pair = quoteQuery ? matchPair(quoteQuery, pairs) : pairs[0] ?? ETH_FALLBACK_PAIR;
+  const meta = { name, symbol, description, image: "", website };
+  const pairErr = quoteQuery && pair === null ? `Quote "${quoteQuery}" is not enabled on LaunchFactoryV3. Try ETH, NVDAc, TSLAc, AAPLc, or COINc.` : null;
+  return {
+    kind: "launch",
+    raw,
+    name,
+    symbol,
+    quoteQuery: quoteQuery || pair.symbol,
+    pair,
+    fee,
+    firstBuyText,
+    referrer,
+    website,
+    description,
+    problem: raw === "" ? "Type a command: launch, swap, buy, sell, send, balance, price, fees, collect, or check." : metadataProblem(meta) ?? pairErr
+  };
+}
+function parseBasket(raw, stripped) {
+  const { text: work, slippageBps } = extractSlippage(stripped.replace(/^(?:buy\s+)?(?:basket\b\s*)?/i, "").trim(), 150);
+  const m = work.match(new RegExp(`^\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i"));
+  if (!m) {
+    return { kind: "basket", raw, amountText: "", presetId: null, symbols: [], slippageBps, problem: "Usage: buy $20 NVDAc + TSLAc + AAPLc  |  buy $20 MAG7" };
+  }
+  const amountText = m[1].toLowerCase();
+  const rest = m[2].trim();
+  const norm = rest.toLowerCase().replace(/\s+/g, "-");
+  const preset = PRESETS.find((p) => p.id === norm || p.id === rest.toLowerCase());
+  if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
+  const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
+  const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
+  const problem = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
+  return { kind: "basket", raw, amountText, presetId: null, symbols, slippageBps, problem };
+}
+function parseTrade(raw, stripped, verb) {
+  const { text: work, slippageBps } = extractSlippage(stripped, 100);
+  const ok = (amountText, sellToken, buyToken) => ({
+    kind: "swap",
+    raw,
+    verb,
+    amountText: amountText.toLowerCase(),
+    sellToken: cleanTok(sellToken),
+    buyToken: cleanTok(buyToken),
+    slippageBps,
+    problem: null
+  });
+  const fail = (problem) => ({ kind: "swap", raw, verb, amountText: "", sellToken: "", buyToken: "", slippageBps, problem });
+  if (verb === "buy") {
+    let m2 = work.match(new RegExp(`^buy\\s+\\$(\\d+(?:\\.\\d+)?)\\s+(?:of\\s+|worth\\s+of\\s+)?${TOK}$`, "i"));
+    if (m2) return ok(m2[1], "USDC", m2[2]);
+    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+\\$(\\d+(?:\\.\\d+)?)$`, "i"));
+    if (m2) return ok(m2[2], "USDC", m2[1]);
+    m2 = work.match(new RegExp(`^buy\\s+${TOK}\\s+(?:with|for)\\s+${AMT}\\s+${TOK}$`, "i"));
+    if (m2) return ok(m2[2], m2[3], m2[1]);
+    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:of|for|to|into)\\s+${TOK}$`, "i"));
+    if (m2) return ok(m2[1], m2[2], m2[3]);
+    m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?${TOK}(?:\\s+with\\s+${TOK})?$`, "i"));
+    if (m2) return ok(m2[1], m2[3] ?? "ETH", m2[2]);
+    return fail("Usage: buy $10 NVDAc  |  buy 0.01 " + TK + "  |  buy " + TK + " with 0.01 ETH");
+  }
+  if (verb === "sell") {
+    let m2 = work.match(new RegExp(`^sell\\s+my\\s+${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
+    if (m2) return ok("all", m2[1], m2[2] ?? "ETH");
+    m2 = work.match(new RegExp(`^sell\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
+    if (m2) return ok(m2[1], m2[2], m2[3] ?? "ETH");
+    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 " + TK + " for USDC");
+  }
+  const m = work.match(new RegExp(`^(?:swap|trade)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to|for|into|->)?\\s*${TOK}$`, "i"));
+  return m ? ok(m[1], m[2], m[3]) : fail("Usage: swap 0.01 ETH to " + TK + "  |  swap all NVDAc to ETH");
+}
+function parseChatCommand(input, pairs) {
+  const raw = input.trim();
+  const stripped = normalizeNaturalInput(raw);
+  const first = stripped.split(/\s+/)[0].toLowerCase();
+  if (first === "fees" || /^(?:my\s+(?:coins?|launches|fees|tokens?)|pending\s+fees)\b/i.test(stripped)) {
+    return { kind: "fees", raw, problem: null };
+  }
+  if (first === "price" || first === "p" || first === "chart") {
+    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0]);
+    return { kind: "price", raw, token, problem: token ? null : "Usage: price " + TK + "  |  price NVDAc" };
+  }
+  if (first === "balance" || first === "bal" || first === "wallet") {
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
+    return { kind: "balance", raw, token: tok ? cleanTok(tok) : null, problem: null };
+  }
+  if (first === "collect" || first === "claim") {
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
+    const resolved = tok.toLowerCase() === "quadra" && CONTRACTS.token ? CONTRACTS.token : tok;
+    const valid = /^0x[a-fA-F0-9]{40}$/.test(resolved);
+    return { kind: "collect", raw, token: resolved, problem: !tok ? "Usage: collect 0x<tokenAddress>" : valid ? null : "Enter a valid 0x token address." };
+  }
+  if (first === "check" || first === "verdict" || first === "audit") {
+    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0]);
+    return { kind: "check", raw, token, problem: token ? null : "Usage: check " + TK + "  |  check 0x..." };
+  }
+  if (first === "send" || first === "transfer") {
+    const m = stripped.match(new RegExp(`^(?:send|transfer)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to\\s+)?(\\S+)$`, "i"));
+    if (!m) return { kind: "send", raw, amountText: "", token: "", to: "", problem: "Usage: send <amount|all> <ETH|USDC|token> to <0x... or name.base.eth>" };
+    const [amt, tok, target] = [m[1].toLowerCase(), cleanTok(m[2]), cleanTok(m[3])];
+    const isWallet = /^0x[a-fA-F0-9]{40}$/.test(target) || target.includes(".");
+    const isToken = ["eth", "usdc", "quadra"].includes(target.toLowerCase()) || matchPair(target, pairs) !== null;
+    if (!isWallet && isToken) return { kind: "swap", raw, verb: "sell", amountText: amt, sellToken: tok, buyToken: target, slippageBps: 100, problem: null };
+    return { kind: "send", raw, amountText: amt, token: tok, to: target, problem: null };
+  }
+  const natBasket = first === "buy" ? stripped.match(new RegExp(`^buy\\s+\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i")) : null;
+  const natRest = natBasket?.[2]?.trim() ?? "";
+  const isBasket = first === "basket" || /^buy\s+basket\b/i.test(stripped) || natBasket !== null && (PRESETS.some((p) => p.id === natRest.toLowerCase().replace(/\s+/g, "-")) || /[+,]/.test(natRest) && !/\bwith\b/i.test(natRest));
+  if (isBasket) return parseBasket(raw, stripped);
+  if (first === "swap" || first === "trade" || first === "buy" || first === "sell") {
+    return parseTrade(raw, stripped, first === "trade" ? "swap" : first);
+  }
+  const isExplicitLaunch = /^(?:launch|create|deploy|new|mint)$/.test(first) || /(?:^|\s)\$[A-Za-z][A-Za-z0-9_.-]{0,10}(?=\s|$)/.test(stripped);
+  if (isExplicitLaunch || !stripped) return parseChatLaunchCommand(stripped, pairs);
+  return {
+    kind: "launch",
+    raw,
+    name: "",
+    symbol: "",
+    quoteQuery: "",
+    pair: null,
+    fee: LAUNCH_FEES[0],
+    firstBuyText: "",
+    referrer: ETH_QUOTE_ADDRESS,
+    website: "",
+    description: "",
+    problem: `Unknown command "${first}". Try: launch, swap, buy, sell, send, price, balance, fees, collect, check, or help.`
+  };
 }
 
 // node_modules/@adraffy/ens-normalize/dist/index.mjs
@@ -7455,77 +7554,6 @@ function padFromOrigin(other, origin) {
   };
 }
 
-// src/server/indexerPath.ts
-var INDEXER_PATH = "/api/launchpad";
-
-// src/adapters/http/indexer.ts
-var addr = (v) => {
-  const s = strOf(v);
-  return s !== null && hasAddressShape(s) ? toChecksumAddress(s) : null;
-};
-var count = (v) => Math.max(0, numOf(v) ?? 0);
-function openingOf(v) {
-  const fromBps = isObj(v) ? numOf(v.fromBps) : null;
-  const seconds = isObj(v) ? numOf(v.seconds) : null;
-  return fromBps === null || seconds === null ? null : { fromBps, seconds };
-}
-function coinOf(v) {
-  if (!isObj(v)) return null;
-  const token = addr(v.token);
-  const factory = addr(v.factory);
-  const creator = addr(v.creator);
-  const launchBlock = numOf(v.launchBlock);
-  const launchedAt = numOf(v.launchedAt);
-  if (!token || !factory || !creator || launchBlock === null || launchedAt === null) return null;
-  return {
-    token,
-    factory,
-    creator,
-    poolId: strOf(v.poolId) ?? "",
-    launchBlock,
-    launchedAt,
-    launchTx: strOf(v.launchTx) ?? "",
-    name: strOf(v.name),
-    symbol: strOf(v.symbol),
-    quote: addr(v.quote),
-    quoteSymbol: strOf(v.quoteSymbol),
-    quoteDecimals: numOf(v.quoteDecimals),
-    feeBps: numOf(v.feeBps),
-    opening: openingOf(v.opening),
-    referrer: addr(v.referrer),
-    price: numOf(v.price),
-    mcapInQuote: numOf(v.mcapInQuote),
-    trades: count(v.trades),
-    buys: numOf(v.buys),
-    sells: numOf(v.sells),
-    volume: numOf(v.volume),
-    trades24h: count(v.trades24h),
-    buys24h: numOf(v.buys24h),
-    sells24h: numOf(v.sells24h),
-    volume24h: numOf(v.volume24h),
-    traders24h: count(v.traders24h),
-    tradersPending24h: count(v.tradersPending24h),
-    firstTradeAt: numOf(v.firstTradeAt),
-    lastTradeAt: numOf(v.lastTradeAt)
-  };
-}
-function creatorOf(v) {
-  const creator = isObj(v) ? addr(v.creator) : null;
-  if (!creator) return null;
-  const tokens = listOf(v.tokens).flatMap((t) => addr(t) ?? []);
-  return { creator, launches: count(v.launches), tokens };
-}
-function parseIndex(body) {
-  const b = isObj(body) ? body : {};
-  return {
-    syncedTo: numOf(b.syncedTo) ?? 0,
-    behind: numOf(b.behind),
-    error: strOf(b.error),
-    coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
-    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? [])
-  };
-}
-
 // src/lib/wallet.ts
 var BASE_CHAIN_ID = BigInt(BASE.id);
 var NO_WALLET_HERE = `No browser wallet is injected here, so there is nothing on this device to ask. You can still sign in: WalletConnect pairs a wallet on your phone, and Coinbase Smart Wallet needs no extension at all. Install a browser wallet and reload if you would rather use one, or open ${BRAND.name} inside a wallet's own browser. Free tools need no wallet.`;
@@ -7540,9 +7568,66 @@ function withBuilderCode(data) {
   return `${data}${suffix}`;
 }
 
+// src/config/stockFeeds.ts
+var STOCK_FEED_DECIMALS = 8;
+var STOCK_FEEDS = {
+  AAPL: "0x787f13dEa48Db0897CbCDD985de77809D837F988",
+  AMZN: "0x06A8E4b3aBB3B7543d8396FB2B763d22820cB295",
+  COIN: "0x408e44f504A7371a345F03a73dDC96A4b48e8aa7",
+  CRCL: "0x0231cF2635D1E17bB5c2462cc7504Ba1fBd61f33",
+  GOOGL: "0x5bF49E0ffA937CE2FfF033c739aD7C634c4D34F2",
+  INTC: "0xAB657C39bac0D5886250D70849e2E3E008F2EECB",
+  META: "0x6526aE6797A76123638b863AeE4dD27Ba4E4b27D",
+  MSFT: "0xeB10A6c9aa7E537aEd766C08c35Dae35B321b18c",
+  MSTR: "0xB3cE282CD188b35DA0E38D8Bc7d58e33173D202a",
+  NVDA: "0x04689a41629776563E6822F76f2e57D148d28513",
+  SNDK: "0x388b0dC46C0Fb05A74BeE0994fa5b02c6Fcca2eA",
+  SPCX: "0x6A634B235903C4ad6376892180d6fF8612e3Fa68",
+  TSLA: "0xFaf869185383a24F8cb00e27BdA6b63B9905DCb4"
+};
+
+// src/lib/chatPrice.ts
+var SITE = `https://${BRAND.domain}`;
+var WETH_ON_BASE = "0x4200000000000000000000000000000000000006";
+var FEED_ABI = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)"]);
+async function stockAt(address) {
+  const list = await baseStocks().catch(() => null);
+  if (!list) return null;
+  return [...list.values()].find((s) => s.address.toLowerCase() === address.toLowerCase()) ?? null;
+}
+async function feedRead(feed) {
+  try {
+    const data = await ethCall(feed, encodeFunctionData({ abi: FEED_ABI, functionName: "latestRoundData" }));
+    const [, answer, , updatedAt] = decodeFunctionResult({ abi: FEED_ABI, functionName: "latestRoundData", data });
+    if (answer <= 0n) return null;
+    return { answer: Number(answer) / 10 ** STOCK_FEED_DECIMALS, updatedAt: Number(updatedAt) };
+  } catch {
+    return null;
+  }
+}
+async function readPrice(asset) {
+  const address = asset.kind === "native" ? WETH_ON_BASE : asset.address;
+  const res = await fetch(`${DEXSCREENER}/base/${address}`);
+  if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
+  const spot = parseSpots(await res.json()).get(address.toLowerCase());
+  if (spot && spot.price !== null) return { kind: "market", symbol: asset.symbol, address, spot: { ...spot, price: spot.price } };
+  const stock = asset.kind === "erc20" ? await stockAt(address) : null;
+  if (!stock) return { kind: "none", symbol: asset.symbol, address, why: `No live DexScreener market found for ${asset.symbol} on Base.` };
+  const feed = STOCK_FEEDS[stock.ticker];
+  const read4 = feed ? await feedRead(feed) : null;
+  if (!read4) {
+    return {
+      kind: "none",
+      symbol: stock.symbol,
+      address,
+      why: `${stock.symbol} (${stock.name}) is on Coinbase's list, but no pool on Base trades it${feed ? " and its Chainlink feed could not be read" : " and Chainlink publishes no feed for it"}, so there is no price to show.`
+    };
+  }
+  return { kind: "reference", symbol: stock.symbol, address, ticker: stock.ticker, perShare: read4.answer, multiplier: stock.multiplier, updatedAt: read4.updatedAt };
+}
+
 // src/lib/botEngine.ts
 var TK2 = BRAND.ticker.slice(1);
-var SITE = "https://quadracomputer.xyz";
 var COMPLIANCE = "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
 var BOT_SCHEMA = {
   name: "quadra.bot",
@@ -7638,18 +7723,27 @@ async function runBotCommand(req) {
     }
     if (parsed.kind === "price") {
       const asset = await resolveChatAsset(parsed.token, pairs);
-      const addr2 = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
-      const res = await fetch(`${DEXSCREENER}/base/${addr2}`);
-      if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
-      const spot = parseSpots(await res.json()).get(addr2.toLowerCase());
-      if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
+      const read4 = await readPrice(asset);
+      if (read4.kind === "none") throw new Error(read4.why);
+      if (read4.kind === "reference") {
+        const perToken = read4.perShare * read4.multiplier;
+        return {
+          ok: true,
+          kind: "price",
+          chainId: 8453,
+          summary: `${read4.symbol}: no pool on Base trades it. Chainlink's reference for ${read4.ticker} is ${usd(read4.perShare)} a share (${new Date(read4.updatedAt * 1e3).toISOString()}); one token is ${read4.multiplier} shares, about ${usd(perToken)}. A reference, not a trade price.`,
+          data: { symbol: read4.symbol, address: read4.address, source: "chainlink-reference", referencePerShareUsd: read4.perShare, sharesPerToken: read4.multiplier, referencePerTokenUsd: perToken, updatedAt: read4.updatedAt },
+          compliance: COMPLIANCE
+        };
+      }
+      const spot = read4.spot;
       const priceText = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
       return {
         ok: true,
         kind: "price",
         chainId: 8453,
-        summary: `${asset.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
-        data: { symbol: asset.symbol, address: addr2, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
+        summary: `${read4.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
+        data: { symbol: read4.symbol, address: read4.address, source: "dexscreener", priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
         compliance: COMPLIANCE
       };
     }
@@ -8468,7 +8562,7 @@ var ORACLE_ABI = parseAbi([
   "function getReservesPrices(uint256[] reserveIds) view returns (uint256[])",
   "function getReserveSource(uint256 reserveId) view returns (address)"
 ]);
-var FEED_ABI = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)", "function description() view returns (string)"]);
+var FEED_ABI2 = parseAbi(["function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)", "function description() view returns (string)"]);
 var BPS = 10000n;
 var WAD = 10n ** 18n;
 var PRICE_DECIMALS = 8;
@@ -8625,8 +8719,8 @@ async function feedOf(id) {
       (data) => decodeFunctionResult({ abi: ORACLE_ABI, functionName: "getReserveSource", data })
     );
     const [name, round] = await Promise.all([
-      call(address, encodeFunctionData({ abi: FEED_ABI, functionName: "description" }), (data) => decodeFunctionResult({ abi: FEED_ABI, functionName: "description", data })).catch(() => null),
-      call(address, encodeFunctionData({ abi: FEED_ABI, functionName: "latestRoundData" }), (data) => decodeFunctionResult({ abi: FEED_ABI, functionName: "latestRoundData", data })).catch(() => null)
+      call(address, encodeFunctionData({ abi: FEED_ABI2, functionName: "description" }), (data) => decodeFunctionResult({ abi: FEED_ABI2, functionName: "description", data })).catch(() => null),
+      call(address, encodeFunctionData({ abi: FEED_ABI2, functionName: "latestRoundData" }), (data) => decodeFunctionResult({ abi: FEED_ABI2, functionName: "latestRoundData", data })).catch(() => null)
     ]);
     return { address, name, updatedAt: round === null ? null : Number(round[3]) };
   } catch {

@@ -3,7 +3,6 @@ import {
   checkFactory, collectTx, launchFactory, launchPairs, launchTx, newSalt, predictToken, quoteOf,
   type Metadata, type Pair,
 } from "@/adapters/http/launchpad";
-import { DEXSCREENER, parseSpots } from "@/adapters/http/markets";
 import { quoteSwap } from "@/adapters/http/relay";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
 import { feePercent } from "@/config/launchpad";
@@ -23,6 +22,7 @@ import { resolveTarget } from "@/skills/target";
 import { verdictSkill } from "@/skills/verdict";
 import { parseIndex } from "@/adapters/http/indexer";
 import { withBuilderCode } from "@/lib/transact";
+import { readPrice, SITE } from "@/lib/chatPrice";
 import { INDEXER_PATH } from "@/server/indexerPath";
 
 /** The ticker without its "$", from the one brand file. */
@@ -52,9 +52,6 @@ export type BotResult = {
   readonly error?: string;
   readonly compliance: string;
 };
-
-/** The public site: the bot's links, and the launchpad index it reads when Blockscout refuses. */
-const SITE = "https://quadracomputer.xyz";
 
 const COMPLIANCE =
   "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
@@ -175,18 +172,27 @@ async function runBotCommand(req: BotRequest): Promise<BotResult> {
 
     if (parsed.kind === "price") {
       const asset = await resolveChatAsset(parsed.token, pairs);
-      const addr = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
-      const res = await fetch(`${DEXSCREENER}/base/${addr}`);
-      if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
-      const spot = parseSpots(await res.json()).get(addr.toLowerCase());
-      if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
+      const read = await readPrice(asset);
+      if (read.kind === "none") throw new Error(read.why);
+      if (read.kind === "reference") {
+        const perToken = read.perShare * read.multiplier;
+        return {
+          ok: true,
+          kind: "price",
+          chainId: 8453,
+          summary: `${read.symbol}: no pool on Base trades it. Chainlink's reference for ${read.ticker} is ${usd(read.perShare)} a share (${new Date(read.updatedAt * 1000).toISOString()}); one token is ${read.multiplier} shares, about ${usd(perToken)}. A reference, not a trade price.`,
+          data: { symbol: read.symbol, address: read.address, source: "chainlink-reference", referencePerShareUsd: read.perShare, sharesPerToken: read.multiplier, referencePerTokenUsd: perToken, updatedAt: read.updatedAt },
+          compliance: COMPLIANCE,
+        };
+      }
+      const spot = read.spot;
       const priceText = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
       return {
         ok: true,
         kind: "price",
         chainId: 8453,
-        summary: `${asset.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
-        data: { symbol: asset.symbol, address: addr, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
+        summary: `${read.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
+        data: { symbol: read.symbol, address: read.address, source: "dexscreener", priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
         compliance: COMPLIANCE,
       };
     }

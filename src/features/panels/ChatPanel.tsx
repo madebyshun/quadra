@@ -4,7 +4,6 @@ import {
   checkFactory, collectTx, launchedIn, launchFactory, launchPairs, launchTx, newSalt, predictToken, quoteOf,
   type LaunchFee, type Launched, type Metadata, type Pair,
 } from "@/adapters/http/launchpad";
-import { DEXSCREENER, parseSpots } from "@/adapters/http/markets";
 import { quoteSwap, type SwapQuote } from "@/adapters/http/relay";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
 import { feePercent } from "@/config/launchpad";
@@ -20,6 +19,7 @@ import {
   resolveAmountFromBalance, resolveChatAsset, splitBasketAmounts, USDC_ASSET,
 } from "@/lib/chatLaunchParser";
 import { allowance, approveData, balanceOf, ETH, ETH_GAS_RESERVE, transferData, type Asset } from "@/lib/erc20";
+import { readPrice } from "@/lib/chatPrice";
 import { messageOf } from "@/lib/errors";
 import { RESTRICTED_TEXT, useStocksClosed } from "@/lib/region";
 import type { TxRequest } from "@/lib/transact";
@@ -177,23 +177,35 @@ export function ChatPanel() {
       try {
         const asset = await resolveChatAsset(parsed.token, activePairs);
         if (parsed.kind === "price") {
-          const addr = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
-          const res = await fetch(`${DEXSCREENER}/base/${addr}`);
-          if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
-          const spot = parseSpots(await res.json()).get(addr.toLowerCase());
-          if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
-          const priceStr = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
-          pushMsg({
-            role: "bot",
-            text: `live Base market for ${asset.symbol} (via DexScreener):`,
-            kvs: [
-              { k: "Price", v: priceStr },
-              { k: "24h change", v: spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}%` : "—" },
-              { k: "Liquidity", v: spot.depth !== null ? usd(spot.depth) : "—" },
-              { k: "24h volume", v: spot.volume24h != null ? usd(spot.volume24h) : "—" },
-            ],
-            chips: [`buy $10 ${asset.symbol}`, `check ${asset.symbol}`],
-          });
+          const read = await readPrice(asset);
+          if (read.kind === "none") throw new Error(read.why);
+          if (read.kind === "reference") {
+            pushMsg({
+              role: "bot",
+              text: `no pool on Base trades ${read.symbol}. Chainlink's reference value, not a trade price:`,
+              kvs: [
+                { k: `${read.ticker} a share`, v: usd(read.perShare) },
+                { k: "Shares per token", v: String(read.multiplier) },
+                { k: "About a token", v: usd(read.perShare * read.multiplier) },
+                { k: "Published", v: new Date(read.updatedAt * 1000).toUTCString() },
+              ],
+              checkAddr: read.address,
+            });
+          } else {
+            const spot = read.spot;
+            const priceStr = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
+            pushMsg({
+              role: "bot",
+              text: `live Base market for ${read.symbol} (via DexScreener):`,
+              kvs: [
+                { k: "Price", v: priceStr },
+                { k: "24h change", v: spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}%` : "—" },
+                { k: "Liquidity", v: spot.depth !== null ? usd(spot.depth) : "—" },
+                { k: "24h volume", v: spot.volume24h != null ? usd(spot.volume24h) : "—" },
+              ],
+              chips: [`buy $10 ${read.symbol}`, `check ${read.symbol}`],
+            });
+          }
         } else {
           if (asset.kind === "native") throw new Error("Token Verdict inspects ERC-20 contracts, not native ETH.");
           const report = await verdictSkill.run([asset.address]);
