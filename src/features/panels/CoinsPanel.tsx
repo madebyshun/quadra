@@ -2,7 +2,7 @@ import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { collectTx } from "@/adapters/http/launchpad";
-import { launchpadCoins, type IndexedCoin, type IndexedCoinPage } from "@/adapters/http/indexer";
+import { launchpadCoins, type IndexedCoin } from "@/adapters/http/indexer";
 import { BASE, CONTRACTS } from "@/config/chain";
 import { TRADE_CRYPTO } from "@/config/markets";
 import { checkAddress, toChecksumAddress } from "@/lib/address";
@@ -274,7 +274,7 @@ export function coinReport(
   };
 }
 
-function seededValueOf(c: IndexedCoin): PoolValue | null {
+export function seededValueOf(c: IndexedCoin): PoolValue | null {
   if (c.quote === null || c.quoteSymbol === null || c.quoteDecimals === null || c.mcapInQuote === null) return null;
   return {
     quote: c.quote,
@@ -289,39 +289,34 @@ export function CoinPage({
   token,
   listed = null,
   initialRecord = null,
-  initialPage = null,
   onBack,
 }: {
   token: string;
   listed?: Listed | null | undefined;
   initialRecord?: LaunchRecord | null | undefined;
-  initialPage?: IndexedCoinPage | null | undefined;
   onBack: () => void;
 }) {
   const { wallet, signingProvider, connectInjected, busy } = useWalletSession();
   const openWindow = useOpenWindow();
   const ready = wallet?.kind === "ready" ? wallet : null;
-  const seedCoin = initialPage?.coin ?? null;
   const [record, setRecord] = useState<LaunchRecord | null | "reading" | { readonly problem: string }>(() =>
     initialRecord
       ? initialRecord
-      : seedCoin
-        ? { factory: seedCoin.factory, creator: seedCoin.creator, creatorRecipient: seedCoin.creator }
-        : listed
+      : listed
           ? { factory: listed.factory, creator: listed.creator, creatorRecipient: listed.creator }
           : "reading",
   );
   const [facts, setFacts] = useState<Facts>(() =>
-    listed?.facts ?? (seedCoin?.name && seedCoin?.symbol ? { name: seedCoin.name, symbol: seedCoin.symbol } : null),
+    listed?.facts ?? null,
   );
-  const [value, setValue] = useState<PoolValue | null>(() => listed?.value ?? (seedCoin ? seededValueOf(seedCoin) : null));
+  const [value, setValue] = useState<PoolValue | null>(() => listed?.value ?? null);
   const [fees, setFees] = useState<Awaited<ReturnType<typeof pendingFees>> | null>(null);
   const [side, setSide] = useState<"buy" | "sell">("buy");
   const [shareOpen, setShareOpen] = useState(false);
   const [verdict, setVerdict] = useState<Report | "running" | { readonly problem: string } | null>(null);
   const [fresh, setFresh] = useState(0);
   const collecting = useTxSteps();
-  const page = useCoinPage(token, fresh, initialPage);
+  const page = useCoinPage(token, fresh);
   const factoryAddr = record !== null && typeof record === "object" && "factory" in record ? record.factory : null;
   const fee = useCoinFee(factoryAddr ?? "", token);
   const referrer = useCoinReferrer(factoryAddr ?? "", token);
@@ -366,7 +361,7 @@ export function CoinPage({
 
   useEffect(() => {
     let live = true;
-    const seeded = Boolean(initialRecord || seedCoin || listed);
+    const seeded = Boolean(initialRecord || listed);
     if (!seeded && fresh === 0) setRecord("reading");
     const recordTask = initialRecord && fresh === 0 ? Promise.resolve(initialRecord) : launchOf(token);
     recordTask.then(
@@ -394,7 +389,7 @@ export function CoinPage({
     return () => {
       live = false;
     };
-  }, [token, fresh, initialRecord, seedCoin, listed]);
+  }, [token, fresh, initialRecord, listed]);
 
   const back = (
     <div className="coin__topbar-back">

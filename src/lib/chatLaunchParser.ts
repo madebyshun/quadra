@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { LAUNCH_FEES, metadataProblem, type LaunchFee, type Metadata, type Pair } from "@/adapters/http/launchpad";
 import { CONTRACTS, USDC } from "@/config/chain";
 import { LAUNCHPAD_EXPECTS } from "@/config/launchpad";
@@ -8,6 +9,9 @@ import { parseAmount } from "@/lib/amount";
 import { ETH, ETH_GAS_RESERVE, readToken, type Asset } from "@/lib/erc20";
 import { tokenAmount } from "@/skills/format";
 
+/** The ticker without its "$", from the one brand file. */
+const TK = BRAND.ticker.slice(1);
+
 export const ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
 export const ETH_FALLBACK_PAIR: Pair = {
   address: ETH_QUOTE_ADDRESS,
@@ -17,9 +21,11 @@ export const ETH_FALLBACK_PAIR: Pair = {
   startTick: LAUNCHPAD_EXPECTS.startTick,
 };
 export const USDC_ASSET: Asset = { kind: "erc20", address: USDC.address, symbol: "USDC", decimals: USDC.decimals };
-export const QUADRA_ASSET: Asset | null = CONTRACTS.token
-  ? { kind: "erc20", address: CONTRACTS.token, symbol: "QUADRA", decimals: 18 }
+export const BRAND_ASSET: Asset | null = CONTRACTS.token
+  ? { kind: "erc20", address: CONTRACTS.token, symbol: TK, decimals: 18 }
   : null;
+/** What `balance` always lists: ETH, USDC and, once it is set, the brand token. */
+export const BALANCE_ASSETS: readonly Asset[] = [ETH, USDC_ASSET, ...(BRAND_ASSET ? [BRAND_ASSET] : [])];
 
 export type ParsedChatLaunch = {
   readonly kind: "launch";
@@ -162,14 +168,14 @@ export async function resolveChatAsset(query: string, pairs: readonly Pair[]): P
   if (!clean) throw new Error("Enter a token symbol or address.");
   if (lower === "eth" || lower === "ether") return ETH;
   if (lower === "usdc") return USDC_ASSET;
-  if (lower === "quadra" && QUADRA_ASSET) return QUADRA_ASSET;
+  if (lower === "quadra" && BRAND_ASSET) return BRAND_ASSET;
   if (lower === "cbbtc" || lower === "btc") return { kind: "erc20", address: CBBTC.address, symbol: CBBTC.symbol, decimals: CBBTC.decimals };
   const pair = matchPair(clean, pairs);
   if (pair) return pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: pair.address, symbol: pair.symbol, decimals: pair.decimals };
   const crypto = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
   if (crypto) return { kind: "erc20", address: crypto.address, symbol: crypto.symbol, decimals: crypto.decimals };
   if (/^0x[a-fA-F0-9]{40}$/.test(clean)) return readToken(toChecksumAddress(clean));
-  throw new Error(`Unknown token "${clean}". Use ETH, USDC, QUADRA, a stock ticker (NVDAc), or a 0x address.`);
+  throw new Error(`Unknown token "${clean}". Use ETH, USDC, ${TK}, a stock ticker (NVDAc), or a 0x address.`);
 }
 
 function extractSlippage(text: string, fallbackBps: number): { readonly text: string; readonly slippageBps: number } {
@@ -212,7 +218,7 @@ export function parseChatLaunchCommand(input: string, pairs: readonly Pair[]): P
   const website = pull(/https:\/\/[^\s]+/i)?.[0] ?? "";
   const refM = pull(/\b(?:ref|referrer)\s+(0x[a-fA-F0-9]{40})\b/i);
   let referrer = ETH_QUOTE_ADDRESS;
-  if (refM) try { referrer = toChecksumAddress(refM[1]!); } catch { referrer = ETH_QUOTE_ADDRESS; }
+  if (refM) referrer = toChecksumAddress(refM[1]!);
   const description = pull(/(?:\bdesc\s+)?"([^"]{1,280})"/i)?.[1]?.trim() ?? "";
   const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
   const fee: LaunchFee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
@@ -236,7 +242,7 @@ export function parseChatLaunchCommand(input: string, pairs: readonly Pair[]): P
   const meta: Metadata = { name, symbol, description, image: "", website };
   const pairErr = quoteQuery && pair === null ? `Quote "${quoteQuery}" is not enabled on LaunchFactoryV3. Try ETH, NVDAc, TSLAc, AAPLc, or COINc.` : null;
   return {
-    kind: "launch", raw, name, symbol, quoteQuery: quoteQuery || (pair?.symbol ?? "ETH"), pair, fee, firstBuyText, referrer, website, description,
+    kind: "launch", raw, name, symbol, quoteQuery: quoteQuery || pair!.symbol, pair, fee, firstBuyText, referrer, website, description,
     problem: raw === "" ? "Type a command: launch, swap, buy, sell, send, balance, price, fees, collect, or check." : (metadataProblem(meta) ?? pairErr),
   };
 }
@@ -283,45 +289,45 @@ function parseTrade(raw: string, stripped: string, verb: "swap" | "buy" | "sell"
     if (m) return ok(m[1]!, m[2]!, m[3]!);
     m = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?${TOK}(?:\\s+with\\s+${TOK})?$`, "i"));
     if (m) return ok(m[1]!, m[3] ?? "ETH", m[2]!);
-    return fail("Usage: buy $10 NVDAc  |  buy 0.01 QUADRA  |  buy QUADRA with 0.01 ETH");
+    return fail("Usage: buy $10 NVDAc  |  buy 0.01 " + TK + "  |  buy " + TK + " with 0.01 ETH");
   }
   if (verb === "sell") {
     let m = work.match(new RegExp(`^sell\\s+my\\s+${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
     if (m) return ok("all", m[1]!, m[2] ?? "ETH");
     m = work.match(new RegExp(`^sell\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
     if (m) return ok(m[1]!, m[2]!, m[3] ?? "ETH");
-    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 QUADRA for USDC");
+    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 " + TK + " for USDC");
   }
   const m = work.match(new RegExp(`^(?:swap|trade)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to|for|into|->)?\\s*${TOK}$`, "i"));
-  return m ? ok(m[1]!, m[2]!, m[3]!) : fail("Usage: swap 0.01 ETH to QUADRA  |  swap all NVDAc to ETH");
+  return m ? ok(m[1]!, m[2]!, m[3]!) : fail("Usage: swap 0.01 ETH to " + TK + "  |  swap all NVDAc to ETH");
 }
 
 /** Unified 1-line command parser for `quadra.bot` (EN + VI, total/never throws). */
 export function parseChatCommand(input: string, pairs: readonly Pair[]): ParsedChatCommand {
   const raw = input.trim();
   const stripped = normalizeNaturalInput(raw);
-  const first = stripped.split(/\s+/)[0]?.toLowerCase() ?? "";
+  const first = stripped.split(/\s+/)[0]!.toLowerCase();
 
   if (first === "fees" || /^(?:my\s+(?:coins?|launches|fees|tokens?)|pending\s+fees)\b/i.test(stripped)) {
     return { kind: "fees", raw, problem: null };
   }
   if (first === "price" || first === "p" || first === "chart") {
-    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0] ?? "");
-    return { kind: "price", raw, token, problem: token ? null : "Usage: price QUADRA  |  price NVDAc" };
+    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0]!);
+    return { kind: "price", raw, token, problem: token ? null : "Usage: price " + TK + "  |  price NVDAc" };
   }
   if (first === "balance" || first === "bal" || first === "wallet") {
     const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
     return { kind: "balance", raw, token: tok ? cleanTok(tok) : null, problem: null };
   }
   if (first === "collect" || first === "claim") {
-    const tok = stripped.slice(first.length).trim().split(/\s+/)[0] ?? "";
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0]!;
     const resolved = tok.toLowerCase() === "quadra" && CONTRACTS.token ? CONTRACTS.token : tok;
     const valid = /^0x[a-fA-F0-9]{40}$/.test(resolved);
     return { kind: "collect", raw, token: resolved, problem: !tok ? "Usage: collect 0x<tokenAddress>" : valid ? null : "Enter a valid 0x token address." };
   }
   if (first === "check" || first === "verdict" || first === "audit") {
-    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0] ?? "");
-    return { kind: "check", raw, token, problem: token ? null : "Usage: check QUADRA  |  check 0x..." };
+    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0]!);
+    return { kind: "check", raw, token, problem: token ? null : "Usage: check " + TK + "  |  check 0x..." };
   }
   if (first === "send" || first === "transfer") {
     const m = stripped.match(new RegExp(`^(?:send|transfer)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to\\s+)?(\\S+)$`, "i"));

@@ -31,6 +31,7 @@ const mockWallet: { current: WalletSession } = {
   current: {
     wallet: null,
     busy: false,
+    connectedWith: { name: "Test wallet", icon: null },
     connectInjected: vi.fn(async () => {}),
     connectWalletConnect: vi.fn(async () => {}),
     disconnect: vi.fn(),
@@ -75,6 +76,10 @@ vi.mock("@/features/panels/CoinsPanel", () => ({
       </div>
     );
   },
+}));
+
+vi.mock("@/features/panels/WalletPanel", () => ({
+  WalletPanel: () => <div data-testid="mock-wallet-panel">Wallet picker</div>,
 }));
 
 vi.mock("@/features/panels/BaseLaunch", () => ({
@@ -276,8 +281,13 @@ describe("Pons-inspired LaunchpadApp surface", () => {
     fireEvent.click(screen.getByText("trigger-coins"));
     expect(screen.getByTestId("mock-coins")).toBeInTheDocument();
 
+    // a wallet window opens the full picker (every installed wallet), never one hard-wired extension
     fireEvent.click(screen.getByText("trigger-wallet"));
-    expect(connectInjected).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { name: "Connect wallet" })).toBeInTheDocument();
+    expect(screen.getByTestId("mock-wallet-panel")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Connect wallet" })).toBeNull();
+    expect(connectInjected).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText("trigger-profile"));
     expect(external).toHaveBeenCalledWith(`${MAIN_ORIGIN}/?do=profile&a=${SAMPLE_CHECKSUM}`);
@@ -290,7 +300,12 @@ describe("Pons-inspired LaunchpadApp surface", () => {
     expect(screen.getByTestId("mock-create")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
-    expect(connectInjected).toHaveBeenCalledTimes(2);
+    const dialog = screen.getByRole("dialog", { name: "Connect wallet" });
+    fireEvent.click(dialog); // a click on the backdrop closes it
+    expect(screen.queryByRole("dialog", { name: "Connect wallet" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Connect wallet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Connect wallet" })).toBeNull();
 
     mockWallet.current = { ...mockWallet.current, busy: true };
     rerender(
@@ -310,8 +325,10 @@ describe("Pons-inspired LaunchpadApp surface", () => {
         <LaunchpadApp basePath="" onExternalNavigate={external} />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-    expect(disconnect).toHaveBeenCalledTimes(1);
+    // a connected wallet shows its address; it opens the same picker, where Disconnect lives
+    fireEvent.click(screen.getByRole("button", { name: /0x/ }));
+    expect(screen.getByRole("dialog", { name: "Connect wallet" })).toBeInTheDocument();
+    expect(disconnect).not.toHaveBeenCalled();
   });
 
   it("falls back to window.location.assign on subdomain external links and renders LaunchpadApp on ?surface=launch", () => {

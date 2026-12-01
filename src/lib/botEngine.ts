@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import {
   checkFactory, collectTx, launchFactory, launchPairs, launchTx, newSalt, predictToken, quoteOf,
   type Metadata, type Pair,
@@ -11,15 +12,18 @@ import { parseAmount } from "@/lib/amount";
 import { PRESETS } from "@/lib/basket";
 import { buyData, deadlineFrom, routerLeg, totalOf } from "@/lib/basketRouter";
 import {
-  ETH_FALLBACK_PAIR, ETH_QUOTE_ADDRESS, formatPendingFeeText, parseChatCommand, QUADRA_ASSET,
+  ETH_FALLBACK_PAIR, ETH_QUOTE_ADDRESS, formatPendingFeeText, parseChatCommand, BALANCE_ASSETS,
   resolveAmountFromBalance, resolveChatAsset, splitBasketAmounts, USDC_ASSET,
 } from "@/lib/chatLaunchParser";
-import { allowance, approveData, balanceOf, ETH, transferData, type Asset } from "@/lib/erc20";
+import { allowance, approveData, balanceOf, transferData, type Asset } from "@/lib/erc20";
 import { messageOf } from "@/lib/errors";
 import { short, tokenAmount, usd } from "@/skills/format";
 import { launchesBy, launchOf, pendingFees } from "@/skills/launchpad";
 import { resolveTarget } from "@/skills/target";
 import { verdictSkill } from "@/skills/verdict";
+
+/** The ticker without its "$", from the one brand file. */
+const TK = BRAND.ticker.slice(1);
 
 export type UnsignedTx = {
   readonly chainId: 8453;
@@ -66,13 +70,13 @@ export const BOT_SCHEMA = {
     },
   },
   commands: [
-    { example: "price QUADRA", requiresAccount: false, description: "Live Base price, 24h change, liquidity, and volume via DexScreener." },
-    { example: "check QUADRA", requiresAccount: false, description: "Live Token Verdict on Base 8453 (simulation, tax, holders, contract checks)." },
-    { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, QUADRA, plus optional token." },
-    { example: "my coins", requiresAccount: true, description: "Your Quadra launches and waiting LP fees (80% creator share)." },
-    { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a Quadra launch." },
+    { example: "price " + TK + "", requiresAccount: false, description: "Live Base price, 24h change, liquidity, and volume via DexScreener." },
+    { example: "check " + TK + "", requiresAccount: false, description: "Live Token Verdict on Base 8453 (simulation, tax, holders, contract checks)." },
+    { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, " + TK + ", plus optional token." },
+    { example: "my coins", requiresAccount: true, description: "Your " + BRAND.name + " launches and waiting LP fees (80% creator share)." },
+    { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
-    { example: "swap 0.01 ETH to QUADRA", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "swap 0.01 ETH to " + TK + "", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
     { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." },
   ],
@@ -169,7 +173,7 @@ export async function executeBotCommand(req: BotRequest): Promise<BotResult> {
 
     if (parsed.kind === "balance") {
       const account = requireAccount(req.account);
-      const assets: Asset[] = [ETH, USDC_ASSET, ...(QUADRA_ASSET ? [QUADRA_ASSET] : [])];
+      const assets: Asset[] = [...BALANCE_ASSETS];
       if (parsed.token) {
         const extra = await resolveChatAsset(parsed.token, pairs);
         if (!assets.some((a) => a.symbol.toLowerCase() === extra.symbol.toLowerCase())) assets.push(extra);
@@ -204,7 +208,7 @@ export async function executeBotCommand(req: BotRequest): Promise<BotResult> {
         ok: true,
         kind: "fees",
         chainId: 8453,
-        summary: launches.length === 0 ? `No Quadra launches found for ${short(account)}.` : `Found ${launches.length} Quadra launches for ${short(account)} (80% creator LP fee share).`,
+        summary: launches.length === 0 ? `No ${BRAND.name} launches found for ${short(account)}.` : `Found ${launches.length} ${BRAND.name} launches for ${short(account)} (80% creator LP fee share).`,
         data: { account, totalLaunches: launches.length, launches: rows },
         compliance: COMPLIANCE,
       };
@@ -213,7 +217,7 @@ export async function executeBotCommand(req: BotRequest): Promise<BotResult> {
     if (parsed.kind === "collect") {
       const token = toChecksumAddress(parsed.token);
       const info = await launchOf(token);
-      if (!info) throw new Error(`${short(token)} was not launched on Quadra's launchpad.`);
+      if (!info) throw new Error(`${short(token)} was not launched on ${BRAND.name}'s launchpad.`);
       const feeDisplay = formatPendingFeeText(await pendingFees(info.factory, token).catch(() => null), pairs);
       const tx = collectTx(info.factory, token);
       return {
@@ -341,15 +345,16 @@ export async function executeBotCommand(req: BotRequest): Promise<BotResult> {
     const account = requireAccount(req.account);
     const pinned = launchFactory();
     if ("waiting" in pinned) throw new Error(pinned.waiting);
-    if (!parsed.pair) throw new Error(`Quote "${parsed.quoteQuery}" is not enabled on LaunchFactoryV3.`);
-    const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, parsed.pair.decimals) : 0n;
-    const [check, liveQuote] = await Promise.all([checkFactory(pinned.address, pinned.version), quoteOf(pinned.address, parsed.pair.address)]);
+    // the parser already refused a quote that is not enabled (its `problem`), so a launch here has its pair
+    const chosen = parsed.pair!;
+    const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, chosen.decimals) : 0n;
+    const [check, liveQuote] = await Promise.all([checkFactory(pinned.address, pinned.version), quoteOf(pinned.address, chosen.address)]);
     if (check.kind === "refused") throw new Error(check.why);
-    if (!liveQuote.enabled) throw new Error(`${parsed.pair.symbol} is no longer enabled on LaunchFactoryV3.`);
+    if (!liveQuote.enabled) throw new Error(`${chosen.symbol} is no longer enabled on LaunchFactoryV3.`);
     const salt = newSalt();
     const predicted = await predictToken(pinned.address, account, salt);
     const meta: Metadata = { name: parsed.name, symbol: parsed.symbol, description: parsed.description, image: "", website: parsed.website };
-    const pair: Pair = { ...parsed.pair, startTick: liveQuote.startTick };
+    const pair: Pair = { ...chosen, startTick: liveQuote.startTick };
     const referrer = req.referrer && /^0x[a-fA-F0-9]{40}$/.test(req.referrer) ? toChecksumAddress(req.referrer) : parsed.referrer;
     const tx = launchTx(pinned.address, meta, salt, pair, firstBuy, pinned.version === 3 ? parsed.fee : undefined, referrer);
     const txs: UnsignedTx[] = [];

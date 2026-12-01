@@ -73,6 +73,27 @@ describe("useCoinPage", () => {
   });
 });
 
+function PageWith({ token, fresh, initial }: { token: string; fresh: number; initial: IndexedCoinPage }) {
+  const p = useCoinPage(token, fresh, initial);
+  return <output aria-label="page">{p === "reading" ? "reading" : "problem" in p ? p.problem : p.coin.token}</output>;
+}
+
+describe("useCoinPage with a page the server already sent", () => {
+  it("shows it at once, reads afresh when asked, and reads from scratch for another coin", async () => {
+    const initial = pageOf();
+    net({ get: (u) => (u.startsWith("/api/launchpad/coin") ? served() : undefined) });
+    const a = render(<PageWith token={COINS.eth} fresh={0} initial={initial} />);
+    expect(screen.getByLabelText("page")).toHaveTextContent(COINS.eth);
+    a.rerender(<PageWith token={COINS.eth} fresh={1} initial={initial} />);
+    expect(screen.getByLabelText("page")).toHaveTextContent(COINS.eth); // never back to "reading"
+    await act(async () => {});
+    a.unmount();
+    render(<PageWith token={COINS.stock} fresh={0} initial={initial} />);
+    expect(screen.getByLabelText("page")).toHaveTextContent("reading");
+    await act(async () => {});
+  });
+});
+
 describe("NewLaunches", () => {
   it("shows the newest launches and opens one; nothing at all when the index is absent", async () => {
     const index = { coins: [JSON.parse(JSON.stringify(pageOf().coin)), { ...JSON.parse(JSON.stringify(pageOf().coin)), token: COINS.stock, symbol: null }] };
@@ -1114,6 +1135,10 @@ describe("TokenWindow", () => {
     const st5b = render(<TokenStats page={{ ...behindPage, coin: { ...behindPage.coin, volume24h: null } }} value={val} holders={null} market={null} live={liveReached} />);
     expect(screen.getByLabelText("Numbers")).toHaveTextContent("2 trades");
     st5b.unmount();
+    // DexScreener's volume with no trade count and nothing read live: the volume, and no trade line under it
+    const st5bb = render(<TokenStats page={behindPage} value={null} holders={null} market={{ ...mkt, buys24h: null, sells24h: null }} live={null} />);
+    expect(screen.getByLabelText("Numbers")).toHaveTextContent("$100,000.00");
+    st5bb.unmount();
     const st5c = render(<TokenStats page={{ problem: "down" }} value={null} holders={null} market={{ ...mkt, volume24h: null }} live={null} />);
     expect(screen.getByLabelText("Numbers")).toHaveTextContent("550 trades · DexScreener");
     st5c.unmount();
@@ -1210,5 +1235,28 @@ describe("TokenWindow", () => {
     const tb2 = render(<TokenTabs token={COINS.eth} page={behindPage} now={AT + 600} quoteUsd={2000} live={liveGap} />);
     await waitFor(() => expect(screen.getByText("Live swaps · Base")).toBeInTheDocument());
     tb2.unmount();
+  });
+
+  it("stops quietly when closed while the stock list is still being read", async () => {
+    let close = () => {};
+    net({
+      rpc: () => DOWN,
+      get: (u) => {
+        if (u === `${STOCKS_PATH}/base`) {
+          close();
+          return DOWN;
+        }
+        return undefined;
+      },
+    });
+    const w = render(
+      <MemoryRouter>
+        <TokenWindow address="0x9999999999999999999999999999999999999999" />
+      </MemoryRouter>,
+    );
+    close = () => w.unmount();
+    await act(async () => {});
+    await act(async () => {});
+    expect(w.container).toBeEmptyDOMElement();
   });
 });

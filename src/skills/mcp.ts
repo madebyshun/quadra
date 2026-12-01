@@ -3,6 +3,9 @@ import { executeBotCommand } from "@/lib/botEngine";
 import { reportText, SKILLS } from "@/skills/index";
 import type { Skill } from "@/skills/types";
 
+/** The ticker without its "$", from the one brand file. */
+const TK = BRAND.ticker.slice(1);
+
 /**
  * Every skill as an MCP tool — the owner's decision of 2026-09-30: the MCP server offers all
  * the read-only skills, free, running on the user's own machine and reading the chain itself.
@@ -45,7 +48,7 @@ const BOT_TOOL: McpTool = {
   inputSchema: {
     type: "object",
     properties: {
-      command: { type: "string", description: 'One-line command (e.g. "launch NVIDIA Cat $NVCAT with NVDAc 1%", "buy $20 NVDAc + TSLAc + AAPLc", "price QUADRA", "check QUADRA").' },
+      command: { type: "string", description: 'One-line command (e.g. "launch NVIDIA Cat $NVCAT with NVDAc 1%", "buy $20 NVDAc + TSLAc + AAPLc", "price ' + TK + '", "check ' + TK + '").' },
       account: { type: "string", description: "Optional 0x Base wallet address (required for balance, fees, launch, swap, basket, and %-based send)." },
       referrer: { type: "string", description: "Optional approved partner 0x address for the 5% LaunchFactoryV3 partner fee split." },
     },

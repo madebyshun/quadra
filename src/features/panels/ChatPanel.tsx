@@ -1,3 +1,4 @@
+import { BRAND } from "@/brand";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   checkFactory, collectTx, launchedIn, launchFactory, launchPairs, launchTx, newSalt, predictToken, quoteOf,
@@ -15,7 +16,7 @@ import { formatAmount, parseAmount } from "@/lib/amount";
 import { PRESETS } from "@/lib/basket";
 import { buyData, buyWithPermitData, deadlineFrom, routerLeg, signPermit, totalOf, type RouterLeg } from "@/lib/basketRouter";
 import {
-  ETH_FALLBACK_PAIR, ETH_QUOTE_ADDRESS, formatPendingFeeText, parseChatCommand, QUADRA_ASSET,
+  ETH_FALLBACK_PAIR, ETH_QUOTE_ADDRESS, formatPendingFeeText, parseChatCommand, BALANCE_ASSETS,
   resolveAmountFromBalance, resolveChatAsset, splitBasketAmounts, USDC_ASSET,
 } from "@/lib/chatLaunchParser";
 import { allowance, approveData, balanceOf, ETH, ETH_GAS_RESERVE, transferData, type Asset } from "@/lib/erc20";
@@ -27,15 +28,18 @@ import { launchesBy, launchOf, pendingFees } from "@/skills/launchpad";
 import { resolveTarget } from "@/skills/target";
 import { verdictSkill } from "@/skills/verdict";
 import { useWalletSession } from "@/ui/WalletProvider";
+
+/** The ticker without its "$", from the one brand file. */
+const TK = BRAND.ticker.slice(1);
 import "@/pages/ChatLaunch.css";
 
 const QUICK_PROMPTS: readonly string[] = [
   "launch NVIDIA Cat $NVCAT with NVDAc 1%",
-  "swap 0.01 ETH to QUADRA",
+  "swap 0.01 ETH to " + TK + "",
   "buy $10 NVDAc",
   "buy $20 NVDAc + TSLAc + AAPLc",
   "balance",
-  "check QUADRA",
+  "check " + TK + "",
   "help",
 ];
 
@@ -141,7 +145,7 @@ export function ChatPanel() {
 
   const handleCommand = async (rawText: string) => {
     const text = rawText.trim();
-    if (!text || busy) return;
+    if (!text) return;
     pushMsg({ role: "user", text });
     setInput("");
     steps.reset();
@@ -152,7 +156,7 @@ export function ChatPanel() {
     if (/^\/?(help|hi|hello)$/.test(lower)) {
       return pushMsg({
         role: "bot",
-        text: "commands i run on Base 8453 (EN / VI):\n- launch <Name> $<TICKER> with <ETH|NVDAc|TSLAc> [1%|3%] [firstBuy]\n- swap <amt|all> <from> to <to>  |  buy $10 NVDAc  |  buy QUADRA with 0.01 ETH  |  sell my NVDAc\n- buy $<usdc> NVDAc + TSLAc + AAPLc  (1-tx basket, 0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)\n- send <amt|all> <ETH|USDC|token> to <0x... or name.base.eth>\n- price <QUADRA|NVDAc|ETH|0x...>  |  check <QUADRA|0x...>\n- balance [token]  |  fees (my launches)  |  collect <0xTokenAddress>",
+        text: "commands i run on Base 8453 (EN / VI):\n- launch <Name> $<TICKER> with <ETH|NVDAc|TSLAc> [1%|3%] [firstBuy]\n- swap <amt|all> <from> to <to>  |  buy $10 NVDAc  |  buy " + TK + " with 0.01 ETH  |  sell my NVDAc\n- buy $<usdc> NVDAc + TSLAc + AAPLc  (1-tx basket, 0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)\n- send <amt|all> <ETH|USDC|token> to <0x... or name.base.eth>\n- price <" + TK + "|NVDAc|ETH|0x...>  |  check <" + TK + "|0x...>\n- balance [token]  |  fees (my launches)  |  collect <0xTokenAddress>",
         chips: QUICK_PROMPTS.slice(0, 6),
       });
     }
@@ -216,7 +220,7 @@ export function ChatPanel() {
     setBusy(true);
     try {
       if (parsed.kind === "balance") {
-        const assets: Asset[] = [ETH, USDC_ASSET, ...(QUADRA_ASSET ? [QUADRA_ASSET] : [])];
+        const assets: Asset[] = [...BALANCE_ASSETS];
         if (parsed.token) {
           const extra = await resolveChatAsset(parsed.token, activePairs);
           if (!assets.some((a) => a.symbol.toLowerCase() === extra.symbol.toLowerCase())) assets.push(extra);
@@ -228,7 +232,7 @@ export function ChatPanel() {
 
       if (parsed.kind === "fees") {
         const { launches } = await launchesBy(ready.account);
-        if (launches.length === 0) return pushMsg({ role: "bot", text: `no Quadra launches found for ${short(ready.account)}.`, chips: [QUICK_PROMPTS[0]!] });
+        if (launches.length === 0) return pushMsg({ role: "bot", text: `no ${BRAND.name} launches found for ${short(ready.account)}.`, chips: [QUICK_PROMPTS[0]!] });
         const top = launches.slice(0, 6);
         const rows = await Promise.all(top.map(async (l) => ({
           k: short(l.token),
@@ -237,7 +241,7 @@ export function ChatPanel() {
         })));
         pushMsg({
           role: "bot",
-          text: `your recent Quadra launches (${launches.length} total) and waiting LP fees (80% to creator):`,
+          text: `your recent ${BRAND.name} launches (${launches.length} total) and waiting LP fees (80% to creator):`,
           kvs: rows.map(({ k, v }) => ({ k, v })),
           chips: rows.slice(0, 3).map((r) => `collect ${r.token}`),
         });
@@ -319,7 +323,7 @@ export function ChatPanel() {
       if (parsed.kind === "collect") {
         const token = toChecksumAddress(parsed.token);
         const info = await launchOf(token);
-        if (!info) throw new Error(`${short(token)} was not launched on Quadra's launchpad.`);
+        if (!info) throw new Error(`${short(token)} was not launched on ${BRAND.name}'s launchpad.`);
         const feeDisplay = formatPendingFeeText(await pendingFees(info.factory, token).catch(() => null), activePairs);
         pushMsg({
           role: "bot",
@@ -337,18 +341,19 @@ export function ChatPanel() {
 
       // Launch flow
       if (!factoryAt || !version) throw new Error("LaunchFactoryV3 is not configured.");
-      if (!parsed.pair) throw new Error(`Quote "${parsed.quoteQuery}" is not enabled on LaunchFactoryV3.`);
-      if (stocksClosed && parsed.pair.address !== ETH_QUOTE_ADDRESS) throw new Error(RESTRICTED_TEXT);
-      const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, parsed.pair.decimals) : 0n;
-      const [check, liveQuote] = await Promise.all([checkFactory(factoryAt, version), quoteOf(factoryAt, parsed.pair.address)]);
+      // the parser already refused a quote that is not enabled (its `problem`), so a launch here has its pair
+      const chosen = parsed.pair!;
+      if (stocksClosed && chosen.address !== ETH_QUOTE_ADDRESS) throw new Error(RESTRICTED_TEXT);
+      const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, chosen.decimals) : 0n;
+      const [check, liveQuote] = await Promise.all([checkFactory(factoryAt, version), quoteOf(factoryAt, chosen.address)]);
       if (check.kind === "refused") throw new Error(check.why);
-      if (!liveQuote.enabled) throw new Error(`${parsed.pair.symbol} is no longer enabled on LaunchFactoryV3.`);
-      const quoteAsset: Asset = parsed.pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: parsed.pair.address, symbol: parsed.pair.symbol, decimals: parsed.pair.decimals };
+      if (!liveQuote.enabled) throw new Error(`${chosen.symbol} is no longer enabled on LaunchFactoryV3.`);
+      const quoteAsset: Asset = chosen.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: chosen.address, symbol: chosen.symbol, decimals: chosen.decimals };
       await assertFunds(ready.account, quoteAsset, firstBuy);
       const salt = newSalt();
       const predicted = await predictToken(factoryAt, ready.account, salt);
       const meta: Metadata = { name: parsed.name, symbol: parsed.symbol, description: parsed.description, image: "", website: parsed.website };
-      const pair = { ...parsed.pair, startTick: liveQuote.startTick };
+      const pair = { ...chosen, startTick: liveQuote.startTick };
       pushMsg({
         role: "bot",
         text: `LaunchFactoryV3 checked on-chain. 1B Base B20, locked Uniswap v4 pool, 15s anti-sniper (${check.opening ? `${feePercent(check.opening.startFee)} to ${feePercent(parsed.fee)}` : feePercent(parsed.fee)}).`,

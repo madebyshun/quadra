@@ -4629,6 +4629,7 @@ var explorer = {
 };
 
 // src/lib/chatLaunchParser.ts
+var TK = BRAND.ticker.slice(1);
 var ETH_QUOTE_ADDRESS = "0x0000000000000000000000000000000000000000";
 var ETH_FALLBACK_PAIR = {
   address: ETH_QUOTE_ADDRESS,
@@ -4638,7 +4639,8 @@ var ETH_FALLBACK_PAIR = {
   startTick: LAUNCHPAD_EXPECTS.startTick
 };
 var USDC_ASSET2 = { kind: "erc20", address: USDC.address, symbol: "USDC", decimals: USDC.decimals };
-var QUADRA_ASSET = CONTRACTS.token ? { kind: "erc20", address: CONTRACTS.token, symbol: "QUADRA", decimals: 18 } : null;
+var BRAND_ASSET = CONTRACTS.token ? { kind: "erc20", address: CONTRACTS.token, symbol: TK, decimals: 18 } : null;
+var BALANCE_ASSETS = [ETH, USDC_ASSET2, ...BRAND_ASSET ? [BRAND_ASSET] : []];
 var AMT = "(all|max|half|\\d+(?:\\.\\d+)?%?)";
 var TOK = "(\\$?[A-Za-z0-9_.-]+|0x[a-fA-F0-9]{40})";
 var cleanTok = (s) => s.trim().replace(/^\$/, "");
@@ -4697,14 +4699,14 @@ async function resolveChatAsset(query, pairs) {
   if (!clean2) throw new Error("Enter a token symbol or address.");
   if (lower === "eth" || lower === "ether") return ETH;
   if (lower === "usdc") return USDC_ASSET2;
-  if (lower === "quadra" && QUADRA_ASSET) return QUADRA_ASSET;
+  if (lower === "quadra" && BRAND_ASSET) return BRAND_ASSET;
   if (lower === "cbbtc" || lower === "btc") return { kind: "erc20", address: CBBTC.address, symbol: CBBTC.symbol, decimals: CBBTC.decimals };
   const pair = matchPair(clean2, pairs);
   if (pair) return pair.address === ETH_QUOTE_ADDRESS ? ETH : { kind: "erc20", address: pair.address, symbol: pair.symbol, decimals: pair.decimals };
   const crypto2 = TRADE_CRYPTO.find((c) => c.symbol.toLowerCase() === lower || c.address.toLowerCase() === lower);
   if (crypto2) return { kind: "erc20", address: crypto2.address, symbol: crypto2.symbol, decimals: crypto2.decimals };
   if (/^0x[a-fA-F0-9]{40}$/.test(clean2)) return readToken(toChecksumAddress(clean2));
-  throw new Error(`Unknown token "${clean2}". Use ETH, USDC, QUADRA, a stock ticker (NVDAc), or a 0x address.`);
+  throw new Error(`Unknown token "${clean2}". Use ETH, USDC, ${TK}, a stock ticker (NVDAc), or a 0x address.`);
 }
 function extractSlippage(text, fallbackBps) {
   const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
@@ -4727,11 +4729,7 @@ function parseChatLaunchCommand(input, pairs) {
   const website = pull(/https:\/\/[^\s]+/i)?.[0] ?? "";
   const refM = pull(/\b(?:ref|referrer)\s+(0x[a-fA-F0-9]{40})\b/i);
   let referrer = ETH_QUOTE_ADDRESS;
-  if (refM) try {
-    referrer = toChecksumAddress(refM[1]);
-  } catch {
-    referrer = ETH_QUOTE_ADDRESS;
-  }
+  if (refM) referrer = toChecksumAddress(refM[1]);
   const description = pull(/(?:\bdesc\s+)?"([^"]{1,280})"/i)?.[1]?.trim() ?? "";
   const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
   const fee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
@@ -4759,7 +4757,7 @@ function parseChatLaunchCommand(input, pairs) {
     raw,
     name,
     symbol,
-    quoteQuery: quoteQuery || (pair?.symbol ?? "ETH"),
+    quoteQuery: quoteQuery || pair.symbol,
     pair,
     fee,
     firstBuyText,
@@ -4809,42 +4807,42 @@ function parseTrade(raw, stripped, verb) {
     if (m2) return ok(m2[1], m2[2], m2[3]);
     m2 = work.match(new RegExp(`^buy\\s+${AMT}\\s+(?:of\\s+)?${TOK}(?:\\s+with\\s+${TOK})?$`, "i"));
     if (m2) return ok(m2[1], m2[3] ?? "ETH", m2[2]);
-    return fail("Usage: buy $10 NVDAc  |  buy 0.01 QUADRA  |  buy QUADRA with 0.01 ETH");
+    return fail("Usage: buy $10 NVDAc  |  buy 0.01 " + TK + "  |  buy " + TK + " with 0.01 ETH");
   }
   if (verb === "sell") {
     let m2 = work.match(new RegExp(`^sell\\s+my\\s+${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
     if (m2) return ok("all", m2[1], m2[2] ?? "ETH");
     m2 = work.match(new RegExp(`^sell\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}(?:\\s+(?:for|to|into)\\s+${TOK})?$`, "i"));
     if (m2) return ok(m2[1], m2[2], m2[3] ?? "ETH");
-    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 QUADRA for USDC");
+    return fail("Usage: sell all my NVDAc to ETH  |  sell 1000 " + TK + " for USDC");
   }
   const m = work.match(new RegExp(`^(?:swap|trade)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to|for|into|->)?\\s*${TOK}$`, "i"));
-  return m ? ok(m[1], m[2], m[3]) : fail("Usage: swap 0.01 ETH to QUADRA  |  swap all NVDAc to ETH");
+  return m ? ok(m[1], m[2], m[3]) : fail("Usage: swap 0.01 ETH to " + TK + "  |  swap all NVDAc to ETH");
 }
 function parseChatCommand(input, pairs) {
   const raw = input.trim();
   const stripped = normalizeNaturalInput(raw);
-  const first = stripped.split(/\s+/)[0]?.toLowerCase() ?? "";
+  const first = stripped.split(/\s+/)[0].toLowerCase();
   if (first === "fees" || /^(?:my\s+(?:coins?|launches|fees|tokens?)|pending\s+fees)\b/i.test(stripped)) {
     return { kind: "fees", raw, problem: null };
   }
   if (first === "price" || first === "p" || first === "chart") {
-    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0] ?? "");
-    return { kind: "price", raw, token, problem: token ? null : "Usage: price QUADRA  |  price NVDAc" };
+    const token = cleanTok(stripped.slice(first.length).trim().replace(/^(?:of|của|cua)\s+/i, "").split(/\s+/)[0]);
+    return { kind: "price", raw, token, problem: token ? null : "Usage: price " + TK + "  |  price NVDAc" };
   }
   if (first === "balance" || first === "bal" || first === "wallet") {
     const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
     return { kind: "balance", raw, token: tok ? cleanTok(tok) : null, problem: null };
   }
   if (first === "collect" || first === "claim") {
-    const tok = stripped.slice(first.length).trim().split(/\s+/)[0] ?? "";
+    const tok = stripped.slice(first.length).trim().split(/\s+/)[0];
     const resolved = tok.toLowerCase() === "quadra" && CONTRACTS.token ? CONTRACTS.token : tok;
     const valid = /^0x[a-fA-F0-9]{40}$/.test(resolved);
     return { kind: "collect", raw, token: resolved, problem: !tok ? "Usage: collect 0x<tokenAddress>" : valid ? null : "Enter a valid 0x token address." };
   }
   if (first === "check" || first === "verdict" || first === "audit") {
-    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0] ?? "");
-    return { kind: "check", raw, token, problem: token ? null : "Usage: check QUADRA  |  check 0x..." };
+    const token = cleanTok(stripped.slice(first.length).trim().split(/\s+/)[0]);
+    return { kind: "check", raw, token, problem: token ? null : "Usage: check " + TK + "  |  check 0x..." };
   }
   if (first === "send" || first === "transfer") {
     const m = stripped.match(new RegExp(`^(?:send|transfer)\\s+${AMT}\\s+(?:of\\s+)?(?:my\\s+)?${TOK}\\s+(?:to\\s+)?(\\S+)$`, "i"));
@@ -7458,6 +7456,7 @@ function padFromOrigin(other, origin) {
 }
 
 // src/lib/botEngine.ts
+var TK2 = BRAND.ticker.slice(1);
 var COMPLIANCE = "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
 var BOT_SCHEMA = {
   name: "quadra.bot",
@@ -7476,13 +7475,13 @@ var BOT_SCHEMA = {
     }
   },
   commands: [
-    { example: "price QUADRA", requiresAccount: false, description: "Live Base price, 24h change, liquidity, and volume via DexScreener." },
-    { example: "check QUADRA", requiresAccount: false, description: "Live Token Verdict on Base 8453 (simulation, tax, holders, contract checks)." },
-    { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, QUADRA, plus optional token." },
-    { example: "my coins", requiresAccount: true, description: "Your Quadra launches and waiting LP fees (80% creator share)." },
-    { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a Quadra launch." },
+    { example: "price " + TK2, requiresAccount: false, description: "Live Base price, 24h change, liquidity, and volume via DexScreener." },
+    { example: "check " + TK2, requiresAccount: false, description: "Live Token Verdict on Base 8453 (simulation, tax, holders, contract checks)." },
+    { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, " + TK2 + ", plus optional token." },
+    { example: "my coins", requiresAccount: true, description: "Your " + BRAND.name + " launches and waiting LP fees (80% creator share)." },
+    { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
-    { example: "swap 0.01 ETH to QUADRA", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
     { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
   ],
@@ -7569,7 +7568,7 @@ async function executeBotCommand(req) {
     }
     if (parsed.kind === "balance") {
       const account2 = requireAccount(req.account);
-      const assets = [ETH, USDC_ASSET2, ...QUADRA_ASSET ? [QUADRA_ASSET] : []];
+      const assets = [...BALANCE_ASSETS];
       if (parsed.token) {
         const extra = await resolveChatAsset(parsed.token, pairs);
         if (!assets.some((a) => a.symbol.toLowerCase() === extra.symbol.toLowerCase())) assets.push(extra);
@@ -7603,7 +7602,7 @@ async function executeBotCommand(req) {
         ok: true,
         kind: "fees",
         chainId: 8453,
-        summary: launches.length === 0 ? `No Quadra launches found for ${short(account2)}.` : `Found ${launches.length} Quadra launches for ${short(account2)} (80% creator LP fee share).`,
+        summary: launches.length === 0 ? `No ${BRAND.name} launches found for ${short(account2)}.` : `Found ${launches.length} ${BRAND.name} launches for ${short(account2)} (80% creator LP fee share).`,
         data: { account: account2, totalLaunches: launches.length, launches: rows },
         compliance: COMPLIANCE
       };
@@ -7611,7 +7610,7 @@ async function executeBotCommand(req) {
     if (parsed.kind === "collect") {
       const token = toChecksumAddress(parsed.token);
       const info = await launchOf(token);
-      if (!info) throw new Error(`${short(token)} was not launched on Quadra's launchpad.`);
+      if (!info) throw new Error(`${short(token)} was not launched on ${BRAND.name}'s launchpad.`);
       const feeDisplay = formatPendingFeeText(await pendingFees(info.factory, token).catch(() => null), pairs);
       const tx2 = collectTx(info.factory, token);
       return {
@@ -7724,15 +7723,15 @@ async function executeBotCommand(req) {
     const account = requireAccount(req.account);
     const pinned = launchFactory();
     if ("waiting" in pinned) throw new Error(pinned.waiting);
-    if (!parsed.pair) throw new Error(`Quote "${parsed.quoteQuery}" is not enabled on LaunchFactoryV3.`);
-    const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, parsed.pair.decimals) : 0n;
-    const [check, liveQuote] = await Promise.all([checkFactory(pinned.address, pinned.version), quoteOf(pinned.address, parsed.pair.address)]);
+    const chosen = parsed.pair;
+    const firstBuy = parsed.firstBuyText ? parseAmount(parsed.firstBuyText, chosen.decimals) : 0n;
+    const [check, liveQuote] = await Promise.all([checkFactory(pinned.address, pinned.version), quoteOf(pinned.address, chosen.address)]);
     if (check.kind === "refused") throw new Error(check.why);
-    if (!liveQuote.enabled) throw new Error(`${parsed.pair.symbol} is no longer enabled on LaunchFactoryV3.`);
+    if (!liveQuote.enabled) throw new Error(`${chosen.symbol} is no longer enabled on LaunchFactoryV3.`);
     const salt = newSalt();
     const predicted = await predictToken(pinned.address, account, salt);
     const meta = { name: parsed.name, symbol: parsed.symbol, description: parsed.description, image: "", website: parsed.website };
-    const pair = { ...parsed.pair, startTick: liveQuote.startTick };
+    const pair = { ...chosen, startTick: liveQuote.startTick };
     const referrer = req.referrer && /^0x[a-fA-F0-9]{40}$/.test(req.referrer) ? toChecksumAddress(req.referrer) : parsed.referrer;
     const tx = launchTx(pinned.address, meta, salt, pair, firstBuy, pinned.version === 3 ? parsed.fee : void 0, referrer);
     const txs = [];
@@ -8830,6 +8829,7 @@ function reportText(report) {
 }
 
 // src/skills/mcp.ts
+var TK3 = BRAND.ticker.slice(1);
 function argKey(name) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
 }
@@ -8841,7 +8841,7 @@ var BOT_TOOL = {
   inputSchema: {
     type: "object",
     properties: {
-      command: { type: "string", description: 'One-line command (e.g. "launch NVIDIA Cat $NVCAT with NVDAc 1%", "buy $20 NVDAc + TSLAc + AAPLc", "price QUADRA", "check QUADRA").' },
+      command: { type: "string", description: 'One-line command (e.g. "launch NVIDIA Cat $NVCAT with NVDAc 1%", "buy $20 NVDAc + TSLAc + AAPLc", "price ' + TK3 + '", "check ' + TK3 + '").' },
       account: { type: "string", description: "Optional 0x Base wallet address (required for balance, fees, launch, swap, basket, and %-based send)." },
       referrer: { type: "string", description: "Optional approved partner 0x address for the 5% LaunchFactoryV3 partner fee split." }
     },

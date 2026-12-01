@@ -71,8 +71,21 @@ export function McpPanel() {
         <legend>Every skill, as a tool</legend>
         <ul className="notes" aria-label="Skill tools">
           {SKILL_TOOLS.map((tool, i) => {
+            const skill = SKILLS[i];
+            // the tool after the skills is the bot: it has no skill behind it, it answers with unsigned calldata
+            if (!skill) {
+              return (
+                <li key={tool.name}>
+                  <span className="notes__row">
+                    <code className="notes__id">{tool.name}</code>
+                    <span className="chip">unsigned calldata</span>
+                  </span>
+                  <span className="notes__why">{tool.description}</span>
+                </li>
+              );
+            }
             // every skill takes at least one argument since the no-argument `gas` was deleted (2026-10-01)
-            const takes = SKILLS[i]!.args.map((a, k) => `${Object.keys(tool.inputSchema.properties)[k]}${a.optional ? " (optional)" : ""}`);
+            const takes = skill.args.map((a, k) => `${Object.keys(tool.inputSchema.properties)[k]}${a.optional ? " (optional)" : ""}`);
             return (
               <li key={tool.name}>
                 <span className="notes__row">
@@ -80,7 +93,7 @@ export function McpPanel() {
                   <span className="chip">public read</span>
                 </span>
                 <span className="notes__why">
-                  {SKILLS[i]!.title} — {SKILLS[i]!.summary} Takes: {takes.join(", ")}.
+                  {skill.title} — {skill.summary} Takes: {takes.join(", ")}.
                 </span>
               </li>
             );

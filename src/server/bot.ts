@@ -6,6 +6,14 @@ const CORS = {
   "access-control-allow-headers": "content-type",
 };
 
+/** Every command reads Relay, DexScreener and Blockscout, so a spammer could get the app rate-limited off them. */
+export const BOT_RATE_LIMIT = { max: 30, windowMs: 60_000 } as const;
+
+function clientIp(request: Request): string {
+  const fwd = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return fwd || request.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body, null, 2), {
     status,
@@ -20,11 +28,19 @@ function json(status: number, body: unknown): Response {
  * - `POST /api/bot` -> `{ command, account?, referrer? }` -> live Base 8453 read data or
  *   ready-to-sign unsigned EVM calldata (`transactions[]`). Never holds keys.
  */
-export function botHandler() {
+export function botHandler(now: () => number = Date.now) {
+  const hits = new Map<string, number[]>();
   return async (request: Request): Promise<Response> => {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (request.method === "GET") return json(200, BOT_SCHEMA);
     if (request.method !== "POST") return json(405, { ok: false, error: "Use GET for schema or POST with { command, account?, referrer? }." });
+
+    const t = now();
+    const ip = clientIp(request);
+    const recent = (hits.get(ip) ?? []).filter((at) => t - at < BOT_RATE_LIMIT.windowMs);
+    if (recent.length >= BOT_RATE_LIMIT.max) return json(429, { ok: false, error: "Too many commands. Try again in a minute." });
+    recent.push(t);
+    hits.set(ip, recent);
 
     let body: unknown;
     try {

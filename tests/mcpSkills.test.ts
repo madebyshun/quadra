@@ -40,7 +40,7 @@ describe("skill tools", () => {
 
   it("offers one tool per skill, named for the product, with a closed schema and the required arguments", () => {
     const tools = skillTools();
-    expect(tools.map((t) => t.name)).toEqual(SKILLS.map((s) => `quadra_${s.id}`));
+    expect(tools.map((t) => t.name)).toEqual([...SKILLS.map((s) => `quadra_${s.id}`), "quadra_bot"]);
     const verdict = tools.find((t) => t.name === "quadra_verdict")!;
     expect(verdict.inputSchema).toEqual({
       type: "object",
@@ -53,7 +53,7 @@ describe("skill tools", () => {
     const [probe] = skillTools([threeArgs([])]);
     expect(Object.keys(probe!.inputSchema.properties)).toEqual(["contract", "function", "arguments"]);
     expect(probe!.inputSchema.required).toEqual(["contract"]);
-    for (const t of tools) expect(t.description).toMatch(/Read live from Base \(8453\)\. Returns the same report/);
+    for (const t of tools.filter((x) => x.name !== "quadra_bot")) expect(t.description).toMatch(/Read live from Base \(8453\)\. Returns the same report/);
   });
 
   it("runs the skill a tool names and answers with the Terminal's own text", async () => {

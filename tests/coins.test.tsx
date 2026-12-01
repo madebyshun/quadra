@@ -267,6 +267,43 @@ describe("the Coins window", () => {
     }
   });
 
+  it("switches to the grid and back, and each card and row opens its coin", async () => {
+    const own = CONTRACTS.token;
+    (CONTRACTS as { token: string | null }).token = T;
+    try {
+      wallet(null);
+      const traded = copy(marketsOf("WETH")) as unknown as { baseToken: { address: string }; priceChange?: { h24?: number } }[];
+      traded[0]!.baseToken.address = T;
+      for (const h24 of [3.5, -2.25]) {
+        traded[0]!.priceChange = { h24 };
+        net({ rpc: chainRoutes(), get: getRoutes({ coinMarkets: traded }) });
+        const open = vi.fn();
+        const view = mount("/?do=coins&view=grid", open);
+        const grid = await screen.findByLabelText("Coins", { selector: "ul" });
+        expect(grid).toHaveClass("coins__grid");
+        await waitFor(() => expect(grid).toHaveTextContent(h24 > 0 ? "+3.50%" : "-2.25%"));
+        expect(grid.querySelector(".coins__card--official")).not.toBeNull();
+        expect(grid).toHaveTextContent(/vol \$/);
+        await userEvent.click(within(grid).getByRole("button", { name: `Open ${T}` }));
+        view.unmount();
+      }
+      // with no market read, a card says how old the coin is and who launched it
+      net({ rpc: chainRoutes(), get: getRoutes() });
+      const plain = mount("/?do=coins&view=grid");
+      const grid = await screen.findByLabelText("Coins", { selector: "ul" });
+      await waitFor(() => expect(grid).toHaveTextContent(/· by 0xD5C1/));
+      await userEvent.click(screen.getByRole("button", { name: "List" }));
+      const list = await screen.findByLabelText("Coins", { selector: "ul" });
+      expect(list).toHaveClass("coins__results");
+      await userEvent.click(within(list).getByRole("button", { name: "Trade" }));
+      await userEvent.click(screen.getByRole("button", { name: "Grid" }));
+      expect(await screen.findByLabelText("Coins", { selector: "ul" })).toHaveClass("coins__grid");
+      plain.unmount();
+    } finally {
+      (CONTRACTS as { token: string | null }).token = own;
+    }
+  });
+
   it("says when there are none, when the index ran out of pages, and when it could not be read", async () => {
     wallet(null);
     net({ rpc: chainRoutes(), get: getRoutes({ v1: NO_LOGS }) });
@@ -551,6 +588,15 @@ describe("the Coins window", () => {
     };
     expect(fromIndexedCoin(base)).toMatchObject({ facts: { name: "Test", symbol: "TEST" }, fee: null });
     expect(fromIndexedCoin({ ...base, name: null, symbol: null }).facts).toBeUndefined();
+    // a pool value the index already read is carried over, its dollar price left for the page to read
+    expect(fromIndexedCoin({ ...base, quote: T, quoteSymbol: "ETH", quoteDecimals: 18, mcapInQuote: 4.5 }).value).toEqual({
+      quote: T,
+      quoteSymbol: "ETH",
+      quoteDecimals: 18,
+      supplyInQuote: 4.5,
+      quoteUsd: null,
+    });
+    expect("value" in fromIndexedCoin(base)).toBe(false);
 
     const prevV3 = CONTRACTS.launchFactoryV3;
     const v3Addr = "0x3333333333333333333333333333333333333333";
