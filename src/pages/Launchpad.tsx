@@ -235,7 +235,7 @@ export function LaunchpadApp({
                 Launch on <em>{BASE.name}.</em>
               </h1>
               <p>
-                Give a coin a market paired with ETH, Base crypto, or 47 tokenized US stocks. Fixed supply, zero admin, and permanently locked Uniswap v4 liquidity.
+                Give a coin a market paired with ETH, Base crypto, or 65 tokenized US stocks. Fixed supply, zero admin, and permanently locked Uniswap v4 liquidity.
               </p>
             </div>
             <div className="lp__intro-actions">
