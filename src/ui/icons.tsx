@@ -445,6 +445,16 @@ const GLYPHS: Record<IconId, JSX.Element> = {
       </g>
     </>
   ),
+  chat: (
+    <>
+      <g {...BODY} fill="#99ccff">
+        <path d="M3.5 5.2h17a1.5 1.5 0 0 1 1.5 1.5v9.2a1.5 1.5 0 0 1-1.5 1.5H10l-4.2 3.3v-3.3H3.5A1.5 1.5 0 0 1 2 15.9V6.7a1.5 1.5 0 0 1 1.5-1.5Z" />
+      </g>
+      <g {...LINE}>
+        <path d="M7 9.8h10M7 13.1h6.5" />
+      </g>
+    </>
+  ),
   coins: (
     <>
       {/* a short stack of coins and one standing in front: what was launched here */}

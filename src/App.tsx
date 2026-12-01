@@ -1,7 +1,7 @@
 import { DesktopWallpaper } from "@/features/DesktopWallpaper";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { useLoanAlerts } from "@/features/loanAlerts";
-import { Routes, Route, useSearchParams, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useSearchParams, useLocation } from "react-router-dom";
 import { OpenWindowProvider } from "@/features/openWindow";
 import { Desktop } from "@/features/Desktop";
 import { FeaturePanel } from "@/features/FeaturePanel";
@@ -73,6 +73,7 @@ const TALL_PANELS: ReadonlySet<WindowId> = new Set<WindowId>([
   "swap",
   "bridge",
   "launch",
+  "chat",
   "basket",
   "control",
   "readme",
@@ -83,7 +84,7 @@ const TALL_PANELS: ReadonlySet<WindowId> = new Set<WindowId>([
  * the Base card measured 452px wide at the default width, the card itself a thumbnail). Still never
  * wider than the viewport allows.
  */
-export const WIDE_PANELS: ReadonlySet<WindowId> = new Set<WindowId>(["card", "coins", "stocks", "profile", "launch", "readme", "markets", "trade", "basket"]);
+export const WIDE_PANELS: ReadonlySet<WindowId> = new Set<WindowId>(["card", "coins", "stocks", "profile", "launch", "chat", "readme", "markets", "trade", "basket"]);
 export const LANDSCAPE_PANELS: ReadonlySet<WindowId> = new Set<WindowId>(["coins", "stocks", "profile", "markets", "trade", "basket"]);
 export const WIDE_WIDTH = 760;
 export const LANDSCAPE_WIDTH = 920;
@@ -379,6 +380,8 @@ export function App() {
           <Routes>
             <Route path="/launchpad/*" element={<LaunchpadApp basePath="/launchpad" />} />
           </Routes>
+        ) : pathname === "/chat" || pathname === "/chat/" ? (
+          <Navigate to="/?do=chat" replace />
         ) : (
           <div
             className={`desktop wallpaper--${paper}`}

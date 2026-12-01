@@ -1,0 +1,196 @@
+# Quadra (`quadracomputer.xyz`) — Developer & AI Agent Specification (Base Mainnet 8453)
+
+> Quadra is an on-chain personal computer and Uniswap v4 launchpad on Base Mainnet (chainId 8453).
+> Anyone — including Claude Code, Codex, Cursor, or autonomous AI agents — can build a stock-paired Base B20 token launchpad, trading bot, or frontend on top of `LaunchFactoryV3` in 1 transaction with zero bond and no Solidity required.
+
+## Core Facts
+
+- Network: Base Mainnet (`eip155:8453`, RPC `https://mainnet.base.org`)
+- Token Standard: Base native B20 precompile (`0xB20f000000000000000000000000000000000000`, deployed addresses start with `0xB200...`, sentinel bytecode `0xef`, fixed 1,000,000,000 supply, 18 decimals, zero admin, no mint, no blacklist)
+- DEX Pool: Permanently locked Uniswap v4 full-range pool (`PoolManager: 0x498581fF718922c3f8e6A244956aF099B2652b2b`), created atomically in 1 transaction
+- Quote Pairs: ETH (`0x0000000000000000000000000000000000000000`) + 65 enabled Coinbase tokenized U.S. stocks (e.g., `NVDAc`, `AAPLc`, `TSLAc`, `COINc`, `PLTRc`, `GOOGLc`, `AMZNc`, `MSFTc`, `METAc`) + Base crypto quotes
+- Anti-Sniper Hook (`LaunchHook`): Linear fee decay from 50% (`500000`) down to the chosen fee (`1%` or `3%`) over the first 15 seconds; launcher's atomic first buy inside `launch()` pays only the chosen fee; hook has zero return-delta permissions and no owner
+- Partner Fee Split (on-chain, immutable per coin):
+  - Without approved referrer: 80% creator (`CREATOR_SHARE_BPS = 8000`) / 20% protocol
+  - With approved partner referrer: 80% creator / 5% partner app (`REFERRER_SHARE_BPS = 500`, taken out of Quadra's 20% — never cut from the creator) / 15% protocol
+  - Fees are paid in both currencies of the pool (the paired stock token or ETH + the launched token)
+  - Zero bond required to integrate. An unapproved `referrer` address does NOT revert `launch()` (it emits `ReferralIgnored` and records `address(0)`). To receive the 5% partner split on-chain, DM `@quadracomputer` on X to whitelist your partner address via `setReferrer(addr, true)`. Once recorded on a coin (`referrerOf(token)`), your 5% share is locked for the life of that coin.
+- Security & Compliance:
+  - All Quadra protocol contracts are verified on Sourcify, unaudited.
+  - Coinbase stock tokens are for eligible persons outside the U.S.
+
+---
+
+## Verified Base Mainnet Contracts (Chain ID 8453)
+
+- `LaunchFactoryV3`: `0x006Da367654a487bb277fe25ff54f0fE0f741377`
+- `LaunchHook`: `0x0D9DdcC907658E3C61318d0F979F978e600AA880`
+- `$QUADRA` (Base native B20): `0xB200000000000000000000bdb78b7B145fB15d7F`
+- `QuadraFurnace`: `0x519498577958fc2f3d0212a7BF3C8743D67d5102`
+- `FeeRouter`: `0xFad19ece5eB90cC4442589541fa3Be9d0853169c`
+- `Backstop`: `0xc5b6CA155E17a4Ff45ffC056Ff39468d48940409`
+- `BasketRouter`: `0x6986E0B8Ab5132Bbe676DC2C72fbff6Fe3D05430`
+- `RevenueShareDeployer`: `0x774CD3CD89337cF7e57aF6a04256733F1dd74139`
+- `Uniswap v4 PoolManager`: `0x498581fF718922c3f8e6A244956aF099B2652b2b`
+- `USDC (Base)`: `0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`
+
+---
+
+## LaunchFactoryV3 ABI (Human-Readable for viem / ethers)
+
+```ts
+export const LAUNCH_FACTORY_V3_ADDRESS = "0x006Da367654a487bb277fe25ff54f0fE0f741377" as const;
+
+export const LAUNCH_FACTORY_V3_ABI = [
+  "function launch(string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn, uint24 fee, address referrer) payable returns (address token)",
+  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
+  "function withdraw(address currency) returns (uint256 amount)",
+  "function predictToken(address caller, bytes32 salt) view returns (address)",
+  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
+  "function approvedReferrers(address referrer) view returns (bool)",
+  "function referrerOf(address token) view returns (address)",
+  "function owed(address account, address currency) view returns (uint256)",
+  "function TOTAL_SUPPLY() view returns (uint256)",
+  "function FEE_LOW() view returns (uint24)",
+  "function FEE_HIGH() view returns (uint24)",
+  "function CREATOR_SHARE_BPS() view returns (uint16)",
+  "function REFERRER_SHARE_BPS() view returns (uint16)",
+  "function hook() view returns (address)",
+  "function protocolRecipient() view returns (address)",
+  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)",
+  "event LaunchFee(address indexed token, uint24 fee)",
+  "event Referred(address indexed token, address indexed referrer)",
+  "event ReferralIgnored(address indexed token, address indexed referrer)",
+] as const;
+```
+
+### Exact Parameter Rules for `launch(...)`
+
+1. `name`: `string` (1–50 chars)
+2. `symbol`: `string` (1–11 chars, no spaces)
+3. `contractURI`: `string` — ERC-7572 JSON metadata. Recommended on-chain base64 data URI (zero IPFS pinning needed):
+   `data:application/json;base64,${btoa(JSON.stringify({ name, symbol, description, image, external_link }))}`
+   Keep images as `https://` URLs (never inline image bytes).
+4. `salt`: `bytes32` — 32 random bytes (`0x` + 64 hex chars). Bound to `msg.sender` on-chain (`predictToken(msg.sender, salt)`).
+5. `quote`: `address` — `0x0000000000000000000000000000000000000000` for native ETH, or any ERC-20 quote where `quotes(quote).enabled === true` (including the 65 enabled Coinbase stock tokens on Base). Always verify `quotes(quote)` on-chain before sending.
+6. `quoteIn`: `uint256` — Optional atomic initial buy in the quote's smallest units (`0n` is valid for a pure launch with no initial buy).
+   - If `quote === zeroAddress` (ETH): pass `value: quoteIn`.
+   - If `quote !== zeroAddress` (stock / ERC-20): pass `value: 0n`. If `quoteIn > 0n`, call `ERC20.approve(LAUNCH_FACTORY_V3_ADDRESS, quoteIn)` first.
+7. `fee`: `uint24` — Must be `10_000` (1% LP fee) or `30_000` (3% LP fee). Any other value reverts with `BadFee()`.
+8. `referrer`: `address` — Your approved partner address to earn 5% of all swap fees for the life of the coin, or `0x0000000000000000000000000000000000000000` for none.
+
+---
+
+## Copy-Paste `viem` Example (Launch a Coin in 1 Tx)
+
+```typescript
+import { createPublicClient, createWalletClient, http, parseAbi, parseEther, toHex, zeroAddress } from "viem";
+import { privateKeyToAccount } from "viem/accounts";
+import { base } from "viem/chains";
+
+const FACTORY = "0x006Da367654a487bb277fe25ff54f0fE0f741377" as const;
+const abi = parseAbi([
+  "function launch(string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn, uint24 fee, address referrer) payable returns (address token)",
+  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
+  "function predictToken(address caller, bytes32 salt) view returns (address)",
+  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
+]);
+
+const account = privateKeyToAccount(process.env.PRIVATE_KEY as `0x${string}`);
+const publicClient = createPublicClient({ chain: base, transport: http("https://mainnet.base.org") });
+const walletClient = createWalletClient({ account, chain: base, transport: http("https://mainnet.base.org") });
+
+// 1. Build ERC-7572 on-chain metadata URI (no IPFS needed)
+const metadata = { name: "NVIDIA Cat", symbol: "NVCAT", description: "Paired on Quadra Base 8453" };
+const contractURI = `data:application/json;base64,${Buffer.from(JSON.stringify(metadata)).toString("base64")}`;
+
+// 2. Random 32-byte salt + deterministic token address preview
+const salt = toHex(crypto.getRandomValues(new Uint8Array(32)));
+const predicted = await publicClient.readContract({
+  address: FACTORY,
+  abi,
+  functionName: "predictToken",
+  args: [account.address, salt],
+});
+console.log("Predicted Base B20 token:", predicted);
+
+// 3. Verify quote is enabled (zeroAddress for ETH, or any enabled Coinbase stock token address)
+const quote = zeroAddress;
+const [enabled] = await publicClient.readContract({
+  address: FACTORY,
+  abi,
+  functionName: "quotes",
+  args: [quote],
+});
+if (!enabled) throw new Error("Quote not enabled on LaunchFactoryV3");
+
+// 4. Launch in 1 transaction
+const quoteIn = parseEther("0.01"); // or 0n for zero-buy launch
+const txHash = await walletClient.writeContract({
+  address: FACTORY,
+  abi,
+  functionName: "launch",
+  args: [
+    metadata.name,
+    metadata.symbol,
+    contractURI,
+    salt,
+    quote,
+    quoteIn,
+    10_000, // 1% (10_000) or 3% (30_000)
+    zeroAddress, // replace with your approved partner address for 5% on-chain split
+  ],
+  value: quote === zeroAddress ? quoteIn : 0n,
+});
+console.log("Launched tx:", txHash);
+```
+
+### Collecting Accrued Fees (Permissionless)
+
+Anyone can trigger fee collection on a launched token; `LaunchFactoryV3` splits and pushes 80% creator / 5% referrer / 15% protocol automatically:
+
+```typescript
+const collectHash = await walletClient.writeContract({
+  address: FACTORY,
+  abi,
+  functionName: "collect",
+  args: [tokenAddress],
+});
+```
+
+---
+
+## AI Agent HTTP API (`x402` v2, Pay-Per-Call USDC on Base 8453)
+
+No API keys required.
+
+- Free catalog: `GET https://quadracomputer.xyz/api/skills`
+- Paid endpoints (HTTP `402 Payment Required`, x402 v2 exact scheme, USDC on `eip155:8453`):
+  - `GET /api/skills/sendcheck?arg=<address>` — `$0.005` USDC (pre-send safety check)
+  - `GET /api/skills/depth?arg=<token>` — `$0.01` USDC (Uniswap/DEX pool depth)
+  - `GET /api/skills/gate?arg=<token>` — `$0.01` USDC (token gate check)
+  - `GET /api/skills/collateral?arg=<stock>` — `$0.02` USDC (Coinbase stock collateral reserve check)
+  - `GET /api/skills/radar` — `$0.02` USDC (recent Base launches radar)
+  - `GET /api/skills/verdict?arg=<token>` — `$0.05` USDC (buy/transfer/sell simulation + holders + contract report)
+  - `GET /api/skills/launcher?arg=<address>` — `$0.05` USDC (deployer wallet history)
+  - `GET /api/skills/launch?arg=<token>` — `$0.05` USDC (Quadra launchpad details)
+  - `GET /api/skills/forensics?arg=<token>` — `$0.10` USDC (deep forensic report)
+
+---
+
+## Live App Routes
+
+- One-line Chat Launch: `https://quadracomputer.xyz/chat`
+- Full Launchpad (Launches, 65 Stocks, Create): `https://quadracomputer.xyz/launchpad`
+- Desktop (Token Verdict, BasketRouter, Weekend, Base Builder Pass, x402): `https://quadracomputer.xyz`
+- Live Burn & Contract Receipts: `https://quadracomputer.xyz/about`
+- Developer Endpoints: `https://quadracomputer.xyz/developers`
+- This spec: `https://quadracomputer.xyz/llms.txt`
+
+---
+
+## Quick Prompt for Claude Code / Codex
+
+Paste this into Claude Code or Codex to scaffold a partner launchpad on Quadra:
+
+> Read https://quadracomputer.xyz/llms.txt and build a React + viem launchpad page on Base Mainnet (8453) that calls `LaunchFactoryV3.launch(...)` at `0x006Da367654a487bb277fe25ff54f0fE0f741377`. Support ETH and enabled Coinbase stock quotes (verify with `quotes(addr)`), ERC-7572 base64 `contractURI`, 1% or 3% fee selection, `predictToken` preview, optional ERC-20 `approve` for stock first-buys, and pass my partner `referrer` address.

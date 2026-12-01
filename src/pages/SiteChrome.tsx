@@ -117,6 +117,7 @@ export function SiteFooter({
                 <a href={mainUrl("/about")}>About</a>
                 <a href={mainUrl("/docs")}>Docs</a>
                 <a href={mainUrl("/developers")}>Developers</a>
+                <a href={mainUrl("/llms.txt")}>llms.txt</a>
                 <a href={mainUrl("/")}>Open the computer</a>
               </>
             ) : (

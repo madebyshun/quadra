@@ -277,3 +277,31 @@
     transition: none;
   }
 }
+
+.lp__wallet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(25, 24, 21, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.lp__wallet-modal {
+  width: min(560px, 100%);
+  max-height: min(85vh, 680px);
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--paper-light, #faf8f3);
+  border: 2px solid var(--ink, #24221e);
+  box-shadow: 8px 8px 0 var(--ink, #24221e);
+}
+
+.lp__wallet-modal-body {
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+}

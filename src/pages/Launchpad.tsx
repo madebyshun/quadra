@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { BASE } from "@/config/chain";
 import { OpenWindowProvider } from "@/features/openWindow";
@@ -11,7 +11,7 @@ import { desktopWindowUrl, keepSurface, launchpadPath, normalizeTokenParam } fro
 import { SiteFooter, SiteHeader } from "@/pages/SiteChrome";
 import { short } from "@/skills/format";
 import { TxToast } from "@/ui/TxToast";
-import { useWalletSession } from "@/ui/WalletProvider";
+import { WalletButton } from "@/ui/WalletButton";
 import "@/styles/folio.css";
 import "./About.css";
 import "./Launchpad.css";
@@ -137,8 +137,7 @@ export function LaunchpadApp({
 } = {}) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { wallet, busy, connectInjected, disconnect } = useWalletSession();
-  const ready = wallet?.kind === "ready" ? wallet : null;
+  const [walletOpen, setWalletOpen] = useState(false);
   const isSubdomain = basePath === "";
 
   const visitExternal = useCallback(
@@ -169,7 +168,7 @@ export function LaunchpadApp({
         return;
       }
       if (id === "wallet") {
-        void connectInjected();
+        setWalletOpen(true);
         return;
       }
       if (!isSubdomain) {
@@ -179,7 +178,7 @@ export function LaunchpadApp({
       }
       visitExternal(desktopWindowUrl(id, extra));
     },
-    [navigate, basePath, location.search, connectInjected, isSubdomain, visitExternal],
+    [navigate, basePath, location.search, isSubdomain, visitExternal],
   );
 
   const launchesTo = keepSurface(launchpadPath(basePath), location.search);
@@ -189,31 +188,7 @@ export function LaunchpadApp({
   const baseNorm = basePath.replace(/\/+$/, "") || "/";
   const isLaunchesView = normPath === baseNorm || normPath === launchpadPath(basePath, "coins");
 
-  const walletControl = (
-    <div className="lp__wallet">
-      {ready ? (
-        <>
-          <span className="lp__wallet-addr">{short(ready.account)}</span>
-          <button
-            type="button"
-            className="lp__wallet-btn lp__wallet-btn--quiet"
-            onClick={() => disconnect()}
-          >
-            Disconnect
-          </button>
-        </>
-      ) : (
-        <button
-          type="button"
-          className="lp__wallet-btn"
-          disabled={busy}
-          onClick={() => void connectInjected()}
-        >
-          {busy ? "Connecting…" : "Connect wallet"}
-        </button>
-      )}
-    </div>
-  );
+  const walletControl = <WalletButton open={walletOpen} onOpenChange={setWalletOpen} />;
 
   return (
     <OpenWindowProvider open={openWindow}>

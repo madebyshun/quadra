@@ -260,6 +260,34 @@
   background: linear-gradient(135deg, #9a9a9a, #c8c8c8);
 }
 
+/* the close box: crisp × inside the Platinum square so modern users recognize it immediately */
+.light--close:not(:disabled)::before,
+.light--close:not(:disabled)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 1.5px;
+  background: #333;
+  transform-origin: center;
+}
+.light--close:not(:disabled)::before {
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+.light--close:not(:disabled)::after {
+  transform: translate(-50%, -50%) rotate(-45deg);
+}
+.light--close:hover:not(:disabled) {
+  background: linear-gradient(135deg, #e04848, #b82222);
+  border-color: #7f1d1d;
+  box-shadow: 0 0 0 2px var(--pt-face), inset 1px 1px 0 rgba(255, 255, 255, 0.35);
+}
+.light--close:hover:not(:disabled)::before,
+.light--close:hover:not(:disabled)::after {
+  background: #ffffff;
+}
+
 /* the zoom box: a small square inside the big one */
 .light--max::after {
   content: "";
