@@ -98,7 +98,7 @@ export function getRoutes(
             ? (over.coinMarkets ?? [])
             : u.startsWith("/api/launchpad/")
               ? (over.index?.(u) ?? spa())
-              : u.startsWith("/api/charts/")
+              : u.startsWith("/api/charts/") || u.startsWith("/api/logo/")
                 ? spa()
                 : u.startsWith(`${BLOCKSCOUT}/tokens/${T}`)
                   ? (over.blockscout?.(u) ?? DOWN)
