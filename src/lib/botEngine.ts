@@ -21,6 +21,9 @@ import { short, tokenAmount, usd } from "@/skills/format";
 import { launchesBy, launchOf, pendingFees } from "@/skills/launchpad";
 import { resolveTarget } from "@/skills/target";
 import { verdictSkill } from "@/skills/verdict";
+import { parseIndex } from "@/adapters/http/indexer";
+import { withBuilderCode } from "@/lib/transact";
+import { INDEXER_PATH } from "@/server/indexerPath";
 
 /** The ticker without its "$", from the one brand file. */
 const TK = BRAND.ticker.slice(1);
@@ -49,6 +52,9 @@ export type BotResult = {
   readonly error?: string;
   readonly compliance: string;
 };
+
+/** The public site: the bot's links, and the launchpad index it reads when Blockscout refuses. */
+const SITE = "https://quadracomputer.xyz";
 
 const COMPLIANCE =
   "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
@@ -81,9 +87,9 @@ export const BOT_SCHEMA = {
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." },
   ],
   docs: {
-    chatUi: "https://quadracomputer.xyz/?do=chat",
-    llmsTxt: "https://quadracomputer.xyz/llms.txt",
-    skillsApi: "https://quadracomputer.xyz/api/skills",
+    chatUi: `${SITE}/?do=chat`,
+    llmsTxt: `${SITE}/llms.txt`,
+    skillsApi: `${SITE}/api/skills`,
   },
   compliance: COMPLIANCE,
 } as const;
@@ -113,10 +119,38 @@ function requireAccount(raw?: string): string {
   return toChecksumAddress(clean);
 }
 
+/**
+ * A wallet's launches. Blockscout's log index first; when it refuses (MEASURED 2026-12-02: it answers
+ * Vercel's functions with 403), the launchpad's own index, filtered to the creator. Only when both
+ * fail is it an error — never an empty list built from a failed read.
+ */
+async function launchesOf(account: string): Promise<readonly { readonly token: string; readonly factory: string }[]> {
+  try {
+    return (await launchesBy(account)).launches;
+  } catch (err) {
+    const indexed = await fetch(`${SITE}${INDEXER_PATH}/coins`, { headers: { "x-quadra": "1" } })
+      .then(async (res) => (res.ok ? parseIndex(await res.json()) : null))
+      .catch(() => null);
+    if (indexed === null) throw err;
+    return indexed.coins.filter((c) => sameAddress(c.creator, account));
+  }
+}
+
 const toHexWei = (v?: bigint): string => `0x${(v ?? 0n).toString(16)}`;
 
-/** Execute any `quadra.bot` 1-line command and return structured data or unsigned Base 8453 tx calldata. */
+/**
+ * Execute any `quadra.bot` 1-line command and return structured data or unsigned Base 8453 tx calldata.
+ * Every transaction that carries calldata ends in the app's ERC-8021 builder code, as the app's own
+ * signing path does (`lib/transact.ts`). A plain ETH send is left without calldata: an agent does not
+ * simulate first, and a recipient contract with `receive()` but no `fallback()` would revert on it.
+ */
 export async function executeBotCommand(req: BotRequest): Promise<BotResult> {
+  const result = await runBotCommand(req);
+  if (!result.transactions) return result;
+  return { ...result, transactions: result.transactions.map((t) => (t.data ? { ...t, data: withBuilderCode(t.data as `0x${string}`) } : t)) };
+}
+
+async function runBotCommand(req: BotRequest): Promise<BotResult> {
   const text = (req.command ?? "").trim();
   if (!text) {
     return { ok: false, kind: "error", chainId: 8453, summary: "Empty command.", error: "Pass a non-empty `command` string.", compliance: COMPLIANCE };
@@ -196,7 +230,7 @@ export async function executeBotCommand(req: BotRequest): Promise<BotResult> {
 
     if (parsed.kind === "fees") {
       const account = requireAccount(req.account);
-      const { launches } = await launchesBy(account);
+      const launches = await launchesOf(account);
       const rows = await Promise.all(
         launches.slice(0, 10).map(async (l) => {
           const fee = await pendingFees(l.factory, l.token).catch(() => null);

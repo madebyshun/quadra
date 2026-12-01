@@ -289,3 +289,46 @@ describe("with nothing remembered", () => {
     expect(r.error).toMatch(/Unknown token/);
   });
 });
+
+describe("fees when Blockscout refuses", () => {
+  const indexed = (creator: string) => ({
+    coins: [
+      { token: TOKEN, factory: FACTORY, creator, launchBlock: 1, launchedAt: 1 },
+      { token: NVDA.address, factory: FACTORY, creator: TOKEN, launchBlock: 2, launchedAt: 2 },
+    ],
+  });
+  it("reads the wallet's launches from the launchpad index instead", async () => {
+    S.launchesBy.mockRejectedValue(new Error("Blockscout answered 403. Nothing was read from it."));
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (u: string, init?: RequestInit) => {
+      asked.push(`${u} ${(init?.headers as Record<string, string>)["x-quadra"]}`);
+      return new Response(JSON.stringify(indexed(ACCOUNT)));
+    });
+    const r = await run("fees", { account: ACCOUNT });
+    expect(r.ok).toBe(true);
+    expect(r.summary).toMatch(/Found 1 /);
+    expect(asked).toEqual(["https://quadracomputer.xyz/api/launchpad/coins 1"]);
+  });
+  it("says Blockscout's refusal when the index cannot answer either, never an empty list", async () => {
+    S.launchesBy.mockRejectedValue(new Error("Blockscout answered 403. Nothing was read from it."));
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 503 }));
+    expect((await run("fees", { account: ACCOUNT })).error).toMatch(/Blockscout answered 403/);
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("offline");
+    });
+    expect((await run("fees", { account: ACCOUNT })).error).toMatch(/Blockscout answered 403/);
+  });
+});
+
+describe("the builder code", () => {
+  const SUFFIX = "62635f6662356d356635370b0080218021802180218021802180218021";
+  it("ends every transaction that carries calldata, and leaves a plain ETH send without any", async () => {
+    S.quoteSwap.mockResolvedValue({ steps: [{ tx: { to: TOKEN, data: "0x12", value: 0n }, label: "Swap" }], out: 1n, min: 1n, impact: "0" });
+    const swap = await run("swap 1 usdc to eth", { account: ACCOUNT });
+    expect(swap.transactions![0]!.data).toBe(`0x12${SUFFIX}`);
+    const token = await run("send 5 usdc to " + TOKEN);
+    expect(token.transactions![0]!.data!.endsWith(SUFFIX)).toBe(true);
+    const eth = await run("send 0.5 ETH to " + TOKEN);
+    expect(eth.transactions![0]!.data).toBeUndefined();
+  });
+});

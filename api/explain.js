@@ -2590,8 +2590,8 @@ var init_cursor = __esm({
       }
     };
     RecursiveReadLimitExceededError = class extends BaseError2 {
-      constructor({ count, limit }) {
-        super(`Recursive read limit of \`${limit}\` exceeded (recursive read count: \`${count}\`).`, { name: "RecursiveReadLimitExceededError" });
+      constructor({ count: count2, limit }) {
+        super(`Recursive read limit of \`${limit}\` exceeded (recursive read count: \`${count2}\`).`, { name: "RecursiveReadLimitExceededError" });
       }
     };
   }
@@ -2764,9 +2764,9 @@ var init_cursor2 = __esm({
       _touch() {
         if (this.recursiveReadLimit === Number.POSITIVE_INFINITY)
           return;
-        const count = this.getReadCount();
-        this.positionReadCount.set(this.position, count + 1);
-        if (count > 0)
+        const count2 = this.getReadCount();
+        this.positionReadCount.set(this.position, count2 + 1);
+        if (count2 > 0)
           this.recursiveReadCount++;
       }
     };
@@ -4390,9 +4390,9 @@ var KNOWN_LAUNCHPADS = {
   [VIRTUALS_BONDING_V2.toLowerCase()]: { id: "virtuals", name: "Virtuals Protocol" },
   [MINT_CLUB_BOND.toLowerCase()]: { id: "mintclub", name: "Mint Club V2" },
   [APESTORE_CONTRACT.toLowerCase()]: { id: "apestore", name: "Ape.Store" },
-  ...Object.fromEntries(Object.entries(CLANKER_FACTORIES).map(([addr, name]) => [addr.toLowerCase(), { id: "clanker", name }])),
-  ...Object.fromEntries(Object.entries(FLAUNCH_CONTRACTS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }])),
-  ...Object.fromEntries(Object.entries(FLAUNCH_HOOKS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }]))
+  ...Object.fromEntries(Object.entries(CLANKER_FACTORIES).map(([addr2, name]) => [addr2.toLowerCase(), { id: "clanker", name }])),
+  ...Object.fromEntries(Object.entries(FLAUNCH_CONTRACTS).map(([addr2, name]) => [addr2.toLowerCase(), { id: "flaunch", name }])),
+  ...Object.fromEntries(Object.entries(FLAUNCH_HOOKS).map(([addr2, name]) => [addr2.toLowerCase(), { id: "flaunch", name }]))
 };
 
 // src/skills/origin.ts
@@ -4793,8 +4793,8 @@ function compact(n, sig = 4) {
   if (zeros < 0) return `0.${"9".repeat(sig)}`;
   const digits = mantissa.replace(".", "").slice(0, sig).replace(/0+$/, "");
   if (zeros < SUBSCRIPT_FROM) return `0.${"0".repeat(zeros)}${digits}`;
-  const count = String(zeros).split("").map((d) => SUBSCRIPT[Number(d)]).join("");
-  return `0.0${count}${digits}`;
+  const count2 = String(zeros).split("").map((d) => SUBSCRIPT[Number(d)]).join("");
+  return `0.0${count2}${digits}`;
 }
 function quoteWords(n) {
   return compact(n);
@@ -4899,8 +4899,8 @@ function flaunchPad(tokenId, contract, label) {
 function addressWord(raw, wordIndex) {
   const start = 2 + wordIndex * 64;
   if (raw.length < start + 64) return null;
-  const addr = `0x${raw.slice(start + 24, start + 64)}`;
-  return same2(addr, ZERO2) ? null : toChecksumAddress(addr);
+  const addr2 = `0x${raw.slice(start + 24, start + 64)}`;
+  return same2(addr2, ZERO2) ? null : toChecksumAddress(addr2);
 }
 async function virtualsOf(token) {
   const data = encodeFunctionData({ abi: VIRTUALS_ABI, functionName: "tokenInfo", args: [token] });
@@ -4952,7 +4952,7 @@ async function launchpadOf(token, ours = launchOf(token)) {
   const mine = await ours;
   if (mine) return quadraPad(mine);
   const flaunchChecks = Object.entries(FLAUNCH_CONTRACTS).map(
-    ([addr, label]) => read(FLAUNCH_ABI, addr, "tokenId", [token]).then((id) => flaunchPad(id, addr, label)).catch(refusedIsNull)
+    ([addr2, label]) => read(FLAUNCH_ABI, addr2, "tokenId", [token]).then((id) => flaunchPad(id, addr2, label)).catch(refusedIsNull)
   );
   const found = await Promise.all([
     read(BASEPAD_ABI, BASEPAD.factory, "infoOf", [token]).then((r) => basepadPad(r)),
@@ -7489,7 +7489,7 @@ async function quoteOf(factory, quote2) {
   const [enabled, startTick] = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "quotes", data: await ethCall(factory, data) });
   return { enabled, startTick };
 }
-var ECOSYSTEM_QUOTES = CONTRACTS.token ? [{ address: toChecksumAddress(CONTRACTS.token), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }] : [];
+var ECOSYSTEM_QUOTES = [CONTRACTS.token].filter((t) => t !== null).map((t) => ({ address: toChecksumAddress(t), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }));
 var MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
 var MULTICALL3_ABI = [
   {
@@ -7523,10 +7523,10 @@ async function quotesBatch(factory, addresses) {
   if (addresses.length === 0) return [];
   if (addresses.length > 20) {
     try {
-      const calls = addresses.map((addr) => ({
+      const calls = addresses.map((addr2) => ({
         target: factory,
         allowFailure: true,
-        callData: encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "quotes", args: [addr] })
+        callData: encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "quotes", args: [addr2] })
       }));
       const data = encodeFunctionData({ abi: MULTICALL3_ABI, functionName: "aggregate3", args: [calls] });
       const raw = await ethCall(MULTICALL3, data);
@@ -7543,7 +7543,7 @@ async function quotesBatch(factory, addresses) {
   }
   return Promise.all(
     addresses.map(
-      (addr) => quoteOf(factory, addr).then((q) => ({ ...q, checked: true })).catch(() => ({ enabled: false, startTick: 0, checked: false }))
+      (addr2) => quoteOf(factory, addr2).then((q) => ({ ...q, checked: true })).catch(() => ({ enabled: false, startTick: 0, checked: false }))
     )
   );
 }
@@ -7915,9 +7915,9 @@ async function snapshot(input) {
   const user = target.address;
   const spoke = AAVE_V4.spoke;
   const read4 = (functionName, args) => call(spoke, encodeFunctionData({ abi: SPOKE_ABI, functionName, args }), (data) => decodeFunctionResult({ abi: SPOKE_ABI, functionName, data }));
-  const [account, count] = await Promise.all([read4("getUserAccountData", [user]), read4("getReserveCount", [])]);
+  const [account, count2] = await Promise.all([read4("getUserAccountData", [user]), read4("getReserveCount", [])]);
   const acct = account;
-  const ids = Array.from({ length: Number(count) }, (_, i) => BigInt(i));
+  const ids = Array.from({ length: Number(count2) }, (_, i) => BigInt(i));
   const held = await Promise.all(
     ids.map(async (id) => {
       const [supplied, debt, status] = await Promise.all([read4("getUserSuppliedAssets", [id, user]), read4("getUserTotalDebt", [id, user]), read4("getUserReserveStatus", [id, user])]);
@@ -8850,8 +8850,94 @@ function parseChatCommand(input, pairs) {
   };
 }
 
+// src/server/indexerPath.ts
+var INDEXER_PATH = "/api/launchpad";
+
+// src/adapters/http/indexer.ts
+var addr = (v) => {
+  const s = strOf(v);
+  return s !== null && hasAddressShape(s) ? toChecksumAddress(s) : null;
+};
+var count = (v) => Math.max(0, numOf(v) ?? 0);
+function openingOf(v) {
+  const fromBps = isObj(v) ? numOf(v.fromBps) : null;
+  const seconds = isObj(v) ? numOf(v.seconds) : null;
+  return fromBps === null || seconds === null ? null : { fromBps, seconds };
+}
+function coinOf(v) {
+  if (!isObj(v)) return null;
+  const token = addr(v.token);
+  const factory = addr(v.factory);
+  const creator = addr(v.creator);
+  const launchBlock = numOf(v.launchBlock);
+  const launchedAt = numOf(v.launchedAt);
+  if (!token || !factory || !creator || launchBlock === null || launchedAt === null) return null;
+  return {
+    token,
+    factory,
+    creator,
+    poolId: strOf(v.poolId) ?? "",
+    launchBlock,
+    launchedAt,
+    launchTx: strOf(v.launchTx) ?? "",
+    name: strOf(v.name),
+    symbol: strOf(v.symbol),
+    quote: addr(v.quote),
+    quoteSymbol: strOf(v.quoteSymbol),
+    quoteDecimals: numOf(v.quoteDecimals),
+    feeBps: numOf(v.feeBps),
+    opening: openingOf(v.opening),
+    referrer: addr(v.referrer),
+    price: numOf(v.price),
+    mcapInQuote: numOf(v.mcapInQuote),
+    trades: count(v.trades),
+    buys: numOf(v.buys),
+    sells: numOf(v.sells),
+    volume: numOf(v.volume),
+    trades24h: count(v.trades24h),
+    buys24h: numOf(v.buys24h),
+    sells24h: numOf(v.sells24h),
+    volume24h: numOf(v.volume24h),
+    traders24h: count(v.traders24h),
+    tradersPending24h: count(v.tradersPending24h),
+    firstTradeAt: numOf(v.firstTradeAt),
+    lastTradeAt: numOf(v.lastTradeAt)
+  };
+}
+function creatorOf(v) {
+  const creator = isObj(v) ? addr(v.creator) : null;
+  if (!creator) return null;
+  const tokens = listOf(v.tokens).flatMap((t) => addr(t) ?? []);
+  return { creator, launches: count(v.launches), tokens };
+}
+function parseIndex(body) {
+  const b = isObj(body) ? body : {};
+  return {
+    syncedTo: numOf(b.syncedTo) ?? 0,
+    behind: numOf(b.behind),
+    error: strOf(b.error),
+    coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
+    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? [])
+  };
+}
+
+// src/lib/wallet.ts
+var BASE_CHAIN_ID = BigInt(BASE.id);
+var NO_WALLET_HERE = `No browser wallet is injected here, so there is nothing on this device to ask. You can still sign in: WalletConnect pairs a wallet on your phone, and Coinbase Smart Wallet needs no extension at all. Install a browser wallet and reload if you would rather use one, or open ${BRAND.name} inside a wallet's own browser. Free tools need no wallet.`;
+var TIMED_OUT = Symbol("read-timeout");
+
+// src/lib/transact.ts
+var BUILDER_DATA_SUFFIX = "0x62635f6662356d356635370b0080218021802180218021802180218021";
+function withBuilderCode(data) {
+  const suffix = BUILDER_DATA_SUFFIX.slice(2);
+  if (!data || data === "0x") return BUILDER_DATA_SUFFIX;
+  if (data.toLowerCase().endsWith(suffix)) return data;
+  return `${data}${suffix}`;
+}
+
 // src/lib/botEngine.ts
 var TK2 = BRAND.ticker.slice(1);
+var SITE = "https://quadracomputer.xyz";
 var COMPLIANCE = "Non-custodial: quadra.bot never holds keys. Contracts verified on Sourcify, unaudited. Coinbase stock tokens are for eligible persons outside the U.S.";
 var BOT_SCHEMA = {
   name: "quadra.bot",
@@ -8881,9 +8967,9 @@ var BOT_SCHEMA = {
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
   ],
   docs: {
-    chatUi: "https://quadracomputer.xyz/?do=chat",
-    llmsTxt: "https://quadracomputer.xyz/llms.txt",
-    skillsApi: "https://quadracomputer.xyz/api/skills"
+    chatUi: `${SITE}/?do=chat`,
+    llmsTxt: `${SITE}/llms.txt`,
+    skillsApi: `${SITE}/api/skills`
   },
   compliance: COMPLIANCE
 };
@@ -8909,8 +8995,22 @@ function requireAccount(raw) {
   }
   return toChecksumAddress(clean2);
 }
+async function launchesOf(account) {
+  try {
+    return (await launchesBy(account)).launches;
+  } catch (err) {
+    const indexed = await fetch(`${SITE}${INDEXER_PATH}/coins`, { headers: { "x-quadra": "1" } }).then(async (res) => res.ok ? parseIndex(await res.json()) : null).catch(() => null);
+    if (indexed === null) throw err;
+    return indexed.coins.filter((c) => sameAddress(c.creator, account));
+  }
+}
 var toHexWei = (v) => `0x${(v ?? 0n).toString(16)}`;
 async function executeBotCommand(req) {
+  const result = await runBotCommand(req);
+  if (!result.transactions) return result;
+  return { ...result, transactions: result.transactions.map((t) => t.data ? { ...t, data: withBuilderCode(t.data) } : t) };
+}
+async function runBotCommand(req) {
   const text = (req.command ?? "").trim();
   if (!text) {
     return { ok: false, kind: "error", chainId: 8453, summary: "Empty command.", error: "Pass a non-empty `command` string.", compliance: COMPLIANCE };
@@ -8933,10 +9033,10 @@ async function executeBotCommand(req) {
     }
     if (parsed.kind === "price") {
       const asset = await resolveChatAsset(parsed.token, pairs);
-      const addr = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
-      const res = await fetch(`${DEXSCREENER}/base/${addr}`);
+      const addr2 = asset.kind === "native" ? "0x4200000000000000000000000000000000000006" : asset.address;
+      const res = await fetch(`${DEXSCREENER}/base/${addr2}`);
       if (!res.ok) throw new Error(`DexScreener returned HTTP ${res.status}.`);
-      const spot = parseSpots(await res.json()).get(addr.toLowerCase());
+      const spot = parseSpots(await res.json()).get(addr2.toLowerCase());
       if (!spot || spot.price === null) throw new Error(`No live DexScreener market found for ${asset.symbol} on Base.`);
       const priceText = spot.price < 0.01 ? `$${spot.price.toFixed(7).replace(/0+$/, "")}` : usd(spot.price);
       return {
@@ -8944,7 +9044,7 @@ async function executeBotCommand(req) {
         kind: "price",
         chainId: 8453,
         summary: `${asset.symbol} on Base: ${priceText} (${spot.change !== null ? `${spot.change >= 0 ? "+" : ""}${spot.change.toFixed(2)}% 24h` : "no 24h change"}).`,
-        data: { symbol: asset.symbol, address: addr, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
+        data: { symbol: asset.symbol, address: addr2, priceUsd: spot.price, change24hPct: spot.change, liquidityUsd: spot.depth, volume24hUsd: spot.volume24h },
         compliance: COMPLIANCE
       };
     }
@@ -8985,7 +9085,7 @@ async function executeBotCommand(req) {
     }
     if (parsed.kind === "fees") {
       const account2 = requireAccount(req.account);
-      const { launches } = await launchesBy(account2);
+      const launches = await launchesOf(account2);
       const rows = await Promise.all(
         launches.slice(0, 10).map(async (l) => {
           const fee = await pendingFees(l.factory, l.token).catch(() => null);
@@ -9617,9 +9717,6 @@ function explainHandler(deps = {}) {
     return jsonResponse({ explanation, model: usedModel, verdict, cached: false });
   };
 }
-
-// src/server/indexerPath.ts
-var INDEXER_PATH = "/api/launchpad";
 
 // src/server/indexStore.ts
 var STATE_VERSION = 1;

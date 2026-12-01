@@ -140,9 +140,11 @@ export async function quoteOf(factory: string, quote: string): Promise<{ readonl
   return { enabled, startTick };
 }
 
-export const ECOSYSTEM_QUOTES: readonly { readonly address: string; readonly symbol: string; readonly name: string; readonly decimals: number }[] = CONTRACTS.token
-  ? [{ address: toChecksumAddress(CONTRACTS.token), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }]
-  : [];
+// no ternary at module load: a test that loads this file with the token unset would otherwise make
+// one branch's coverage depend on which worker ran it (MEASURED 2026-12-02: 100% on one run, not the next)
+export const ECOSYSTEM_QUOTES: readonly { readonly address: string; readonly symbol: string; readonly name: string; readonly decimals: number }[] = [CONTRACTS.token]
+  .filter((t): t is string => t !== null)
+  .map((t) => ({ address: toChecksumAddress(t), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }));
 
 const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
 const MULTICALL3_ABI = [
