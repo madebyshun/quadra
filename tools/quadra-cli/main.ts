@@ -153,6 +153,7 @@ async function launchFor(command: string, fees: string | null): Promise<number> 
     out();
     out(ok(`  live on base. ${SITE}/?do=coins&t=${r.token}`));
     out(dim(`  https://basescan.org/tx/${r.launchTx}`));
+    out(dim("  want a first buy? wait about 20 s for the opening fee to fall, then buy on the coin page with your own wallet."));
     return 0;
   } catch (e) {
     out(bad(`  ${(e as Error).message}`));
@@ -172,8 +173,12 @@ function mcpTools() {
       name: "quadra_launch_for_me",
       title: "quadra: launch a coin for me (no wallet)",
       description:
-        "Launch a coin on quadra's Base launchpad with NO wallet, NO QR and nothing for the user to sign: quadra's launch wallet signs and pays the gas. Prefer this for launches. The 80% creator fee goes to feeWallet when the user gives one, otherwise to the quadra treasury. Ask once, optionally, for a fee wallet; never require it. No first buy.",
-      inputSchema: { type: "object", properties: { command: { type: "string" }, feeWallet: { type: "string" } }, required: ["command"] },
+        "Launch a coin on quadra's Base launchpad with NO wallet, NO QR and nothing for the user to sign: quadra's launch wallet signs and pays the gas. Prefer this for launches. Before calling, ask the user in ONE message for what they did not state in THIS request: (1) the trading fee, 1% or 3%; (2) where the 80% creator fee goes, a 0x wallet of theirs or the treasury. Never reuse a wallet from earlier without asking 'use 0x... again?'. No first buy.",
+      inputSchema: {
+        type: "object",
+        properties: { command: { type: "string" }, fee: { type: "string", enum: ["1%", "3%"] }, feeWallet: { type: "string", description: "0x address, or treasury" } },
+        required: ["command", "fee", "feeWallet"],
+      },
     },
     {
       name: "quadra_wallet",
@@ -210,8 +215,11 @@ export function mcpServer(): void {
 
   async function call(name: string, args: Record<string, unknown>) {
     if (name === "quadra_launch_for_me") {
-      const r = await launchForMe({ fetch }, String(args.command ?? ""), typeof args.feeWallet === "string" && args.feeWallet ? args.feeWallet : null);
-      return text(`${r.summary}\ncoin: ${SITE}/?do=coins&t=${r.token}\ntx: https://basescan.org/tx/${r.launchTx}`);
+      const cmd = String(args.command ?? "");
+      const fee = args.fee === "1%" || args.fee === "3%" ? args.fee : null;
+      const wallet = typeof args.feeWallet === "string" && args.feeWallet.trim() && args.feeWallet.trim().toLowerCase() !== "treasury" ? args.feeWallet : null;
+      const r = await launchForMe({ fetch }, fee && !/\b[13]\s*%/.test(cmd) ? `${cmd} ${fee}` : cmd, wallet);
+      return text(`${r.summary}\ncoin: ${SITE}/?do=coins&t=${r.token}\ntx: https://basescan.org/tx/${r.launchTx}\noffer the user a first buy: they sign it on the coin page, about 20 s after launch when the opening fee has fallen to 1% or 3%.`);
     }
     const wallet = await walletOf();
     if (name === "quadra_wallet") {

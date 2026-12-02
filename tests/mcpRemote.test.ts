@@ -7,7 +7,7 @@ vi.mock("@/skills/mcp", async (orig) => {
   return { ...real, callSkillTool: B.call };
 });
 
-import { ACCOUNT_HINT, APP_MIME, LAUNCH_FOR_ME, LAUNCH_TOOL, WC_META, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
+import { ACCOUNT_HINT, APP_MIME, feeWalletArg, LAUNCH_FOR_ME, LAUNCH_TOOL, withFee, WC_META, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
 import { SIGN_APP_HTML } from "@/server/signApp.generated";
 
 /** The remote MCP server: Streamable HTTP answered as plain JSON, every skill a tool, quadra_bot with its signing card. */
@@ -163,17 +163,16 @@ describe("launch for me", () => {
   const launched = { ok: true as const, token: "0xB2000000000000000000000d3D214ee5843C56Bb", name: "Blue Cat", symbol: "BCAT", pair: "ETH", feeRecipient: "0xaa", feeToTreasury: true, launchTx: "0xaaa", recipientTx: "0xbbb", block: 1, summary: "live." };
   const tool = (args: unknown) => rpc("tools/call", { name: LAUNCH_TOOL, arguments: args });
 
-  it("is listed first, asks only for the command and an optional fee wallet", () => {
+  it("is listed first", () => {
     const [first] = remoteTools();
     expect(first).toBe(LAUNCH_FOR_ME);
-    expect(LAUNCH_FOR_ME.inputSchema.required).toEqual(["command"]);
   });
 
   it("launches through the server's launch wallet, with the caller's address as its connection", async () => {
     const launch = vi.fn(async () => launched as never);
     const h = mcpHandler({ sponsor: { address: "0x1", launch } });
     const ok = await call(h, tool({ command: "launch Blue Cat $BCAT with ETH", feeWallet: "0xaa" }));
-    expect(ok.result.content[0].text).toMatch(/live\. Coin page: .*\?do=coins&t=0xB200.*basescan\.org\/tx\/0xaaa/);
+    expect(ok.result.content[0].text).toMatch(/live\. Coin page: .*\?do=coins&t=0xB200.*basescan\.org\/tx\/0xaaa.*first buy/);
     expect(launch).toHaveBeenCalledWith("launch Blue Cat $BCAT with ETH", "0xaa", "1.1.1.1");
     launch.mockResolvedValueOnce({ ok: false, status: 429, error: "too many" } as never);
     const no = await call(h, tool({ command: 7, feeWallet: 7 }));
@@ -184,5 +183,27 @@ describe("launch for me", () => {
   it("says so when the server has no launch wallet", async () => {
     const r = await call(mcpHandler(), tool({ command: "launch x" }));
     expect(r.result).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/not available/) }] });
+  });
+});
+
+describe("launch for me asks like the card's form", () => {
+  it("requires the fee and the fee wallet, so the model asks for both", () => {
+    expect(LAUNCH_FOR_ME.inputSchema.required).toEqual(["command", "fee", "feeWallet"]);
+    expect(LAUNCH_FOR_ME.description).toMatch(/1% or 3%/);
+    expect(LAUNCH_FOR_ME.description).toMatch(/Never reuse a wallet/);
+  });
+
+  it("puts the chosen fee on the command unless it names one, and reads `treasury` as no fee wallet", async () => {
+    expect(withFee("launch x $X with ETH", "3%")).toBe("launch x $X with ETH 3%");
+    expect(withFee("launch x $X with ETH 1%", "3%")).toBe("launch x $X with ETH 1%");
+    expect(withFee("launch x $X with ETH", "7%")).toBe("launch x $X with ETH");
+    expect(feeWalletArg("treasury")).toBeUndefined();
+    expect(feeWalletArg(" Treasury ")).toBeUndefined();
+    expect(feeWalletArg("")).toBeUndefined();
+    expect(feeWalletArg(7)).toBeUndefined();
+    expect(feeWalletArg("0xaa")).toBe("0xaa");
+    const launch = vi.fn(async () => ({ ok: false, status: 400, error: "x" }) as never);
+    await call(mcpHandler({ sponsor: { address: "0x1", launch } }), rpc("tools/call", { name: LAUNCH_TOOL, arguments: { command: "launch a $A with ETH", fee: "3%", feeWallet: "treasury" } }));
+    expect(launch).toHaveBeenCalledWith("launch a $A with ETH 3%", undefined, "1.1.1.1");
   });
 });

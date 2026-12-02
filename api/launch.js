@@ -12998,19 +12998,26 @@ function json2(status, body) {
 var WC_META = "xyz.quadracomputer/walletconnectProjectId";
 var ACCOUNT_HINT = "Optional. Leave it out: the signing card asks the user to connect a wallet and builds the transactions for THAT wallet. Never ask the user to type an address for this.";
 var LAUNCH_TOOL = `${BRAND.slug}_launch_for_me`;
+var LAUNCH_ASK = "Before calling, ask the user in ONE message for what they did not state in THIS request: (1) the trading fee, 1% or 3%; (2) where the 80% creator fee goes, a 0x wallet of theirs or the treasury. Never reuse a wallet from earlier in the conversation without asking 'use 0x... again?'. Never ask for a key.";
 var LAUNCH_FOR_ME = {
   name: LAUNCH_TOOL,
   title: "Launch a coin for me",
-  description: `Launch a coin on ${BRAND.name}'s Base launchpad with NO wallet, NO QR and NO signature from the user: ${BRAND.name}'s own launch wallet signs and pays the gas. Prefer this for any launch request. The coin's 80% creator fee goes to feeWallet when the user gives one, otherwise to the ${BRAND.slug} treasury. Ask the user once, optionally, for a fee wallet address; never require it, never ask for a key. No first buy. Limits: 3 a day per fee wallet, 50 a day in all.`,
+  description: `Launch a coin on ${BRAND.name}'s Base launchpad with NO wallet, NO QR and NO signature from the user: ${BRAND.name}'s own launch wallet signs and pays the gas. Prefer this for any launch request. ${LAUNCH_ASK} No first buy. Limits: 3 a day per fee wallet, 50 a day in all.`,
   inputSchema: {
     type: "object",
     properties: {
-      command: { type: "string", description: "One line, e.g. `launch Apple Cat $ACAT with AAPLc` or `launch Blue Cat $BCAT with ETH 3%`." },
-      feeWallet: { type: "string", description: "Optional 0x Base address that receives the 80% creator fee. Left out: the treasury." }
+      command: { type: "string", description: "One line with the name, ticker and pair, e.g. `launch Apple Cat $ACAT with AAPLc` or `launch Blue Cat $BCAT with ETH`." },
+      fee: { type: "string", enum: ["1%", "3%"], description: "The coin's trading fee, as the user chose it." },
+      feeWallet: { type: "string", description: "The user's 0x Base address for the 80% creator fee, or `treasury` when they chose the treasury." }
     },
-    required: ["command"]
+    required: ["command", "fee", "feeWallet"]
   }
 };
+var FIRST_BUY = "Offer the user a first buy: they sign it themselves on the coin page, which trades through the coin's own pool (wait about 20 seconds after launch, until the 50% opening fee has fallen to the coin's 1% or 3%). A first buy with no opening fee needs a launch from their own wallet.";
+function withFee(command, fee) {
+  return fee === "1%" || fee === "3%" ? /\b[13]\s*%/.test(command) ? command : `${command} ${fee}` : command;
+}
+var feeWalletArg = (v) => typeof v === "string" && v.trim() !== "" && v.trim().toLowerCase() !== "treasury" ? v : void 0;
 function remoteTools() {
   return [LAUNCH_FOR_ME, ...skillTools().map((t) => {
     if (t.name !== BOT_TOOL2) return t;
@@ -13029,8 +13036,8 @@ async function callTool(params, sponsor2, client) {
   const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
   if (name === LAUNCH_TOOL) {
     if (!sponsor2) return { content: [{ type: "text", text: "Launch for you is not available on this server. Nothing was sent." }], isError: true };
-    const r = await sponsor2.launch(typeof args.command === "string" ? args.command : "", typeof args.feeWallet === "string" ? args.feeWallet : void 0, client);
-    const text = r.ok ? `${r.summary} Coin page: ${SITE}/?do=coins&t=${r.token} . Launch tx: https://basescan.org/tx/${r.launchTx}` : r.error;
+    const r = await sponsor2.launch(withFee(typeof args.command === "string" ? args.command : "", args.fee), feeWalletArg(args.feeWallet), client);
+    const text = r.ok ? `${r.summary} Coin page: ${SITE}/?do=coins&t=${r.token} . Launch tx: https://basescan.org/tx/${r.launchTx} . ${FIRST_BUY}` : r.error;
     return { content: [{ type: "text", text }], structuredContent: r, isError: !r.ok };
   }
   if (name === BOT_TOOL2) {
