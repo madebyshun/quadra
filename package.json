@@ -21,7 +21,8 @@
     "contracts:cov": "vite-node scripts/check-contract-coverage.ts",
     "gate:contracts": "npm run contracts:build && npm run contracts:test && npm run contracts:cov",
     "build:api": "node scripts/build-api.mjs",
-    "build:og": "vite-node scripts/build-og.tsx"
+    "build:og": "vite-node scripts/build-og.tsx",
+    "build:cli": "node scripts/build-cli.mjs"
   },
   "dependencies": {
     "@coinbase/wallet-sdk": "^4.4.0",

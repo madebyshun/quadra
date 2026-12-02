@@ -7,7 +7,7 @@ vi.mock("@/skills/mcp", async (orig) => {
   return { ...real, callSkillTool: B.call };
 });
 
-import { ACCOUNT_HINT, APP_MIME, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
+import { ACCOUNT_HINT, APP_MIME, WC_META, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
 import { SIGN_APP_HTML } from "@/server/signApp.generated";
 
 /** The remote MCP server: Streamable HTTP answered as plain JSON, every skill a tool, quadra_bot with its signing card. */
@@ -70,6 +70,8 @@ describe("initialize, tools and resources", () => {
     expect(asked.result.instructions).toMatch(/never holds a key/);
     expect((await call(h, rpc("initialize", { protocolVersion: "1999-01-01" }))).result.protocolVersion).toBe(MCP_VERSIONS[1]);
     expect((await call(h, rpc("initialize"))).result.protocolVersion).toBe(MCP_VERSIONS[1]);
+    expect((await call(h, rpc("initialize"))).result._meta).toBeUndefined();
+    expect((await call(mcpHandler({ projectId: "pid" }), rpc("initialize"))).result._meta).toEqual({ [WC_META]: "pid" });
   });
 
   it("lists every skill as a tool, and only quadra_bot carries the signing card", async () => {

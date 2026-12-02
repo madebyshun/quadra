@@ -62,6 +62,9 @@ function json(status: number, body: unknown): Response {
 }
 
 /** The tools, `quadra_bot` with its card. */
+/** Where initialize carries the public WalletConnect project id. */
+export const WC_META = "xyz.quadracomputer/walletconnectProjectId";
+
 export const ACCOUNT_HINT = "Optional. Leave it out: the signing card asks the user to connect a wallet and builds the transactions for THAT wallet. Never ask the user to type an address for this.";
 
 export function remoteTools() {
@@ -129,6 +132,8 @@ async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null
         protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[1],
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: BRAND.slug, title: `${BRAND.name} on Base`, version: "1.0.0" },
+        // the public WalletConnect id the card pairs with, for a local signer (tools/quadra-cli) that pairs in a terminal
+        ...(projectId ? { _meta: { [WC_META]: projectId } } : {}),
         instructions:
           `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user where the host shows MCP Apps; where it does not, give the user the signing link the result contains. Do not ask the user for a wallet address: leave account out and the card connects the wallet. Never ask the user for a private key or seed phrase.`,
       });
