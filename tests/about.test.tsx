@@ -14,7 +14,7 @@ import { BUYBACK, gauge } from "@/pages/About";
  * that could not be read says "not read", never zero.
  */
 const launchpadCoins = vi.fn();
-vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof import("@/adapters/http/indexer")>()), launchpadCoins: () => launchpadCoins() }));
+vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof import("@/adapters/http/indexer")>()), launchpadCoins: () => launchpadCoins(), launchpadCoinsThen: (onRecent: (v: unknown) => void) => launchpadCoins().then((v: unknown) => (onRecent(v), v)) }));
 const launchOf = vi.fn();
 vi.mock("@/skills/launchpad", async (orig) => ({ ...(await orig<typeof import("@/skills/launchpad")>()), launchOf: (t: string) => launchOf(t) }));
 const furnaceOf = vi.fn();

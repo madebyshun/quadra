@@ -27,7 +27,7 @@ vi.mock("@/skills/profile", async (orig) => ({ ...(await orig<typeof import("@/s
 const marketsOf = vi.fn();
 vi.mock("@/skills/dexscreener", async (orig) => ({ ...(await orig<typeof import("@/skills/dexscreener")>()), marketsOf: (t: string[]) => marketsOf(t) }));
 const launchpadCoins = vi.fn();
-vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof import("@/adapters/http/indexer")>()), launchpadCoins: () => launchpadCoins() }));
+vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof import("@/adapters/http/indexer")>()), launchpadCoins: () => launchpadCoins(), launchpadCoinsThen: (onRecent: (v: unknown) => void) => launchpadCoins().then((v: unknown) => (onRecent(v), v)) }));
 let session: { wallet: unknown } = { wallet: null };
 vi.mock("@/ui/WalletProvider", () => ({ useWalletSession: () => session }));
 vi.mock("@/features/registry", async (orig) => {

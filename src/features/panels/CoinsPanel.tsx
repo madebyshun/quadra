@@ -2,7 +2,7 @@ import { BRAND } from "@/brand";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { collectTx } from "@/adapters/http/launchpad";
-import { launchpadCoins, type IndexedCoin } from "@/adapters/http/indexer";
+import { launchpadCoinsThen, type IndexedCoin, type LaunchpadIndex } from "@/adapters/http/indexer";
 import { BASE, CONTRACTS } from "@/config/chain";
 import { TRADE_CRYPTO } from "@/config/markets";
 import { checkAddress, toChecksumAddress } from "@/lib/address";
@@ -740,13 +740,15 @@ export function CoinsPanel() {
       void enrich(merged.slice(0, SHOWN_COINS), merged.length, complete, ++activeRun);
     };
 
-    launchpadCoins()
-      .then((idx) => {
-        if (!alive || idx.coins.length === 0) return;
-        indexedCoins = idx.coins.map(fromIndexedCoin);
-        indexedComplete = idx.behind === 0;
-        refreshMerged();
-      })
+    const fromIndex = (idx: LaunchpadIndex) => {
+      if (!alive || idx.coins.length === 0) return;
+      indexedCoins = idx.coins.map(fromIndexedCoin);
+      indexedComplete = idx.behind === 0;
+      refreshMerged();
+    };
+    // the index shows at once; a coin launched since it was stored joins when Blockscout answers
+    launchpadCoinsThen(fromIndex)
+      .then(fromIndex)
       .catch(() => {
         // Index server absent or unavailable; launchesBy below handles full discovery.
       });

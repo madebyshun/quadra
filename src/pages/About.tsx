@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { BRAND } from "@/brand";
 import { BASE, CONTRACTS, requireContract } from "@/config/chain";
 import { LAUNCHPAD_DECIMALS } from "@/config/launchpad";
-import { launchpadCoins, type LaunchpadIndex } from "@/adapters/http/indexer";
+import { launchpadCoinsThen, type LaunchpadIndex } from "@/adapters/http/indexer";
 import { useCopyState } from "@/features/panels/ContractAddress";
 import { furnaceOf, type Furnace } from "@/lib/furnace";
 import { readBackstop, type Backstop } from "@/lib/backstop";
@@ -50,6 +50,20 @@ const readTokenBackstop = () => readBackstop(requireContract("backstop"));
 
 /** A poke's time, as UTC. */
 const utc = (secs: number) => new Date(secs * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC";
+
+/** The launchpad index at once, then again if a newer launch is found (launchpadCoinsThen). */
+function useIndex(): Read<LaunchpadIndex> {
+  const [value, setValue] = useState<Read<LaunchpadIndex>>("reading");
+  useEffect(() => {
+    let live = true;
+    const show = (v: LaunchpadIndex) => live && setValue(v);
+    launchpadCoinsThen(show).then(show, (e: unknown) => live && setValue({ problem: messageOf(e) }));
+    return () => {
+      live = false;
+    };
+  }, []);
+  return value;
+}
 
 function useRead<T>(read: () => Promise<T>): Read<T> {
   const [value, setValue] = useState<Read<T>>("reading");
@@ -224,7 +238,7 @@ function OfficialTokenCa({ address }: { address: string }) {
 }
 
 export function About() {
-  const index = useRead(launchpadCoins);
+  const index = useIndex();
   const token = CONTRACTS.token;
   const furnace = useRead(readFurnace);
   const stats = index === "reading" || "problem" in index ? index : statsOf(index);

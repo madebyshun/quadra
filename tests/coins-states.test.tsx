@@ -24,7 +24,7 @@ const S = vi.hoisted(() => ({
   stub: () => null,
 }));
 
-vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof import("@/adapters/http/indexer")>()), launchpadCoins: S.index }));
+vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof import("@/adapters/http/indexer")>()), launchpadCoins: S.index, launchpadCoinsThen: () => S.index() }));
 vi.mock("@/skills/launchpad", async (orig) => ({
   ...(await orig<typeof import("@/skills/launchpad")>()),
   isV3: (f: string) => f.toLowerCase() === S.v3,

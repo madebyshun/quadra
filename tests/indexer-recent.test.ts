@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CONTRACTS } from "@/config/chain";
-import { launchpadCoins } from "@/adapters/http/indexer";
+import { launchpadCoins, launchpadCoinsThen } from "@/adapters/http/indexer";
 import { LAUNCHED_TOPIC } from "@/skills/launchpad";
 import { json } from "./net";
 
@@ -30,6 +30,24 @@ function serve(behind: number, logs: unknown) {
   });
   return asked;
 }
+
+describe("the index at once, the newest launches after", () => {
+  it("answers with the stored index without waiting for Blockscout, then hands over a merge that adds a coin", async () => {
+    serve(50, { items: [launched(TOKEN, "200")] });
+    const later: string[][] = [];
+    const first = await launchpadCoinsThen((m) => later.push(m.coins.map((c) => c.token.toLowerCase())));
+    expect(first.coins.map((c) => c.token.toLowerCase())).toEqual([OLD]);
+    await vi.waitFor(() => expect(later).toEqual([[TOKEN, OLD]]));
+  });
+
+  it("hands over nothing when the logs add no coin", async () => {
+    serve(50, { items: [] });
+    const later = vi.fn();
+    await launchpadCoinsThen(later);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(later).not.toHaveBeenCalled();
+  });
+});
 
 describe("the index, caught up from the factory's own logs", () => {
   it("puts launches the index has not read yet first, once each, and skips what is not a launch", async () => {

@@ -2,7 +2,7 @@ import { IndexNotice } from "@/ui/IndexNotice";
 import { useEffect, useState, type ReactNode } from "react";
 import { BRAND } from "@/brand";
 import { CONTRACTS, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
-import { launchpadCoin, launchpadCoins, type IndexedCoin, type IndexedCoinPage, type IndexedTrade } from "@/adapters/http/indexer";
+import { launchpadCoin, launchpadCoinsThen, type IndexedCoin, type IndexedCoinPage, type IndexedTrade } from "@/adapters/http/indexer";
 import { candles, poolTrades, spots, type Candle, type PoolTradeItem, type Range } from "@/adapters/http/markets";
 import { balanceOf } from "@/lib/erc20";
 import { messageOf } from "@/lib/errors";
@@ -130,7 +130,7 @@ export function ago(at: number, now: number): string {
 export function NewLaunches({ onOpen }: { onOpen: (token: string) => void }) {
   const [coins, setCoins] = useState<readonly IndexedCoin[]>([]);
   useEffect(() => {
-    launchpadCoins().then(
+    launchpadCoinsThen((m) => setCoins(m.coins.slice(0, 10))).then(
       (i) => setCoins(i.coins.slice(0, 10)),
       () => setCoins([]),
     );

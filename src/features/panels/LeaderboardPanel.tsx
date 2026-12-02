@@ -4,7 +4,7 @@ import { messageOf } from "@/lib/errors";
 import { marketsOf, deepest, type Market } from "@/skills/dexscreener";
 import { short, usd } from "@/skills/format";
 import { launchesBy, type Launch } from "@/skills/launchpad";
-import { launchpadCoins, type LaunchpadIndex } from "@/adapters/http/indexer";
+import { launchpadCoinsThen, type LaunchpadIndex } from "@/adapters/http/indexer";
 
 /**
  * The Leaderboard: this computer's launchpad, ranked. Launchers by how many coins they put out here,
@@ -69,8 +69,10 @@ export function LeaderboardPanel() {
   const [state, setState] = useState<State>({ kind: "reading" });
   const run = useRunCommand();
   useEffect(() => {
-    launchpadCoins()
-      .then((index) => ({ board: rankIndexed(index), source: "this computer's launchpad indexer (every trade, read from the pools)" }))
+    const INDEXED = "this computer's launchpad indexer (every trade, read from the pools)";
+    // the stored index at once; a launch newer than it joins when Blockscout answers
+    launchpadCoinsThen((merged) => setState({ kind: "ok", board: rankIndexed(merged), source: INDEXED }))
+      .then((index) => ({ board: rankIndexed(index), source: INDEXED }))
       .catch(async () => ({ board: await fromLogs(), source: "the launchpad factories' logs (Blockscout) and DexScreener's 24 h volume" }))
       .then(
         ({ board, source }) => setState({ kind: "ok", board, source }),

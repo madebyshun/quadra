@@ -235,6 +235,19 @@ async function mergeRecentLaunches(index: LaunchpadIndex): Promise<LaunchpadInde
   }
 }
 
+/**
+ * The index at once, and the latest factory logs merged in later through `onRecent` (only when they add a coin).
+ * MEASURED 2026-12-02: with 0.2 s blocks the stored index is almost always a few blocks behind, so waiting for
+ * Blockscout first (which often does not answer a browser) held "Coins launched" back by up to 2.5 s.
+ */
+export async function launchpadCoinsThen(onRecent: (merged: LaunchpadIndex) => void): Promise<LaunchpadIndex> {
+  const index = parseIndex(await ask("/coins"));
+  void mergeRecentLaunches(index).then((merged) => {
+    if (merged.coins.length > index.coins.length) onRecent(merged);
+  });
+  return index;
+}
+
 /** Every launch on this app's launchpad, from this app's server — merged with latest factory logs when behind. */
 export async function launchpadCoins(): Promise<LaunchpadIndex> {
   const index = parseIndex(await ask("/coins"));
