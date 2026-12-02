@@ -7,7 +7,7 @@ vi.mock("@/skills/mcp", async (orig) => {
   return { ...real, callSkillTool: B.call };
 });
 
-import { ACCOUNT_HINT, APP_MIME, WC_META, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
+import { ACCOUNT_HINT, APP_MIME, LAUNCH_FOR_ME, LAUNCH_TOOL, WC_META, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
 import { SIGN_APP_HTML } from "@/server/signApp.generated";
 
 /** The remote MCP server: Streamable HTTP answered as plain JSON, every skill a tool, quadra_bot with its signing card. */
@@ -156,5 +156,33 @@ describe("tools/call", () => {
     expect((await call(mcpHandler(), rpc("tools/call", { name: "nope" }))).error).toEqual({ code: -32602, message: "nope is not a tool of this server." });
     B.call.mockResolvedValueOnce(null);
     expect((await call(mcpHandler(), rpc("tools/call", {}))).error.code).toBe(-32602);
+  });
+});
+
+describe("launch for me", () => {
+  const launched = { ok: true as const, token: "0xB2000000000000000000000d3D214ee5843C56Bb", name: "Blue Cat", symbol: "BCAT", pair: "ETH", feeRecipient: "0xaa", feeToTreasury: true, launchTx: "0xaaa", recipientTx: "0xbbb", block: 1, summary: "live." };
+  const tool = (args: unknown) => rpc("tools/call", { name: LAUNCH_TOOL, arguments: args });
+
+  it("is listed first, asks only for the command and an optional fee wallet", () => {
+    const [first] = remoteTools();
+    expect(first).toBe(LAUNCH_FOR_ME);
+    expect(LAUNCH_FOR_ME.inputSchema.required).toEqual(["command"]);
+  });
+
+  it("launches through the server's launch wallet, with the caller's address as its connection", async () => {
+    const launch = vi.fn(async () => launched as never);
+    const h = mcpHandler({ sponsor: { address: "0x1", launch } });
+    const ok = await call(h, tool({ command: "launch Blue Cat $BCAT with ETH", feeWallet: "0xaa" }));
+    expect(ok.result.content[0].text).toMatch(/live\. Coin page: .*\?do=coins&t=0xB200.*basescan\.org\/tx\/0xaaa/);
+    expect(launch).toHaveBeenCalledWith("launch Blue Cat $BCAT with ETH", "0xaa", "1.1.1.1");
+    launch.mockResolvedValueOnce({ ok: false, status: 429, error: "too many" } as never);
+    const no = await call(h, tool({ command: 7, feeWallet: 7 }));
+    expect(no.result).toMatchObject({ isError: true, content: [{ text: "too many" }] });
+    expect(launch).toHaveBeenLastCalledWith("", undefined, "1.1.1.1");
+  });
+
+  it("says so when the server has no launch wallet", async () => {
+    const r = await call(mcpHandler(), tool({ command: "launch x" }));
+    expect(r.result).toMatchObject({ isError: true, content: [{ text: expect.stringMatching(/not available/) }] });
   });
 });

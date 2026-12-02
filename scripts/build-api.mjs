@@ -30,6 +30,8 @@ export const FUNCTIONS = [
   { file: "api/bot.js", route: "bot", methods: ["GET", "POST", "OPTIONS"] },
   // the remote MCP server (Streamable HTTP, stateless JSON) with the signing card
   { file: "api/mcp.js", route: "mcp", methods: ["GET", "POST", "OPTIONS"] },
+  // launch for you: the app's launch wallet signs, the fees go to the wallet named or the treasury
+  { file: "api/launch.js", route: "launch", methods: ["POST", "OPTIONS"] },
   // the list at /api/skills, and each skill at /api/skills/<id>: a catch-all needs a segment
   { file: "api/skills.js", route: "skills", methods: ["GET", "OPTIONS"] },
   { file: "api/skills/[...path].js", route: "skills", methods: ["GET", "OPTIONS"] },

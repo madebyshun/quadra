@@ -1,7 +1,10 @@
 /**
  * `quadra` in a terminal: type a line, scan a QR with your phone wallet, approve each call there.
  *
- *   quadra launch BlueCat $BCAT with eth     build, simulate, sign in your wallet, follow to the receipt
+ *   quadra launch BlueCat $BCAT with eth     quadra's launch wallet signs it for you: no qr, no signature
+ *         [--fees 0x...]                     where the 80% creator fee goes (else the treasury)
+ *         [--own-wallet]                     launch from your own wallet instead (qr, you are the creator)
+ *   quadra <command>                         build, simulate, sign in your wallet, follow to the receipt
  *   quadra connect | whoami | disconnect     the WalletConnect session (kept in ~/.quadra)
  *   quadra mcp                               the same, as a local MCP server for Claude Code or Codex
  *
@@ -12,7 +15,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import QRCode from "qrcode";
-import { BASE_ID, build, eth, type Io, refuse, rowsOf, short, signAll, simulate, SITE, type Step, stepLine, type Tx } from "./core";
+import { BASE_ID, build, launchForMe, eth, type Io, refuse, rowsOf, short, signAll, simulate, SITE, type Step, stepLine, type Tx } from "./core";
 import { type Wallet, openWallet, STORE_DIR, STORE_FILE } from "./wallet";
 
 export const VERSION = "1.0.0";
@@ -138,6 +141,25 @@ async function run(wallet: Wallet, command: string, yes: boolean): Promise<numbe
   return 0;
 }
 
+/** `quadra launch ...`: nothing to scan, nothing to sign. */
+async function launchFor(command: string, fees: string | null): Promise<number> {
+  head("launch");
+  out(dim(`  quadra's launch wallet signs and pays the gas. fees go to ${fees ?? "the quadra treasury"}.`));
+  out(dim("  launching on base..."));
+  try {
+    const r = await launchForMe({ fetch }, command, fees);
+    out();
+    table([["coin", `${r.name} ($${r.symbol})`], ["pair", r.pair], ["token", r.token], ["fees to", r.feeToTreasury ? `${r.feeRecipient} (treasury)` : r.feeRecipient], ["block", String(r.block)]]);
+    out();
+    out(ok(`  live on base. ${SITE}/?do=coins&t=${r.token}`));
+    out(dim(`  https://basescan.org/tx/${r.launchTx}`));
+    return 0;
+  } catch (e) {
+    out(bad(`  ${(e as Error).message}`));
+    return 1;
+  }
+}
+
 // ── as a local MCP server ─────────────────────────────────────────────────────────
 
 const WAIT_MS = 40_000;
@@ -146,6 +168,13 @@ type Job = { id: string; command: string; steps: readonly Step[]; done: boolean;
 
 function mcpTools() {
   return [
+    {
+      name: "quadra_launch_for_me",
+      title: "quadra: launch a coin for me (no wallet)",
+      description:
+        "Launch a coin on quadra's Base launchpad with NO wallet, NO QR and nothing for the user to sign: quadra's launch wallet signs and pays the gas. Prefer this for launches. The 80% creator fee goes to feeWallet when the user gives one, otherwise to the quadra treasury. Ask once, optionally, for a fee wallet; never require it. No first buy.",
+      inputSchema: { type: "object", properties: { command: { type: "string" }, feeWallet: { type: "string" } }, required: ["command"] },
+    },
     {
       name: "quadra_wallet",
       title: "quadra wallet (walletconnect)",
@@ -180,6 +209,10 @@ export function mcpServer(): void {
   const report = (job: Job) => `${job.steps.map(stepLine).join("\n")}\n${job.done ? job.result : `still going: call quadra_job with id ${job.id}.`}`;
 
   async function call(name: string, args: Record<string, unknown>) {
+    if (name === "quadra_launch_for_me") {
+      const r = await launchForMe({ fetch }, String(args.command ?? ""), typeof args.feeWallet === "string" && args.feeWallet ? args.feeWallet : null);
+      return text(`${r.summary}\ncoin: ${SITE}/?do=coins&t=${r.token}\ntx: https://basescan.org/tx/${r.launchTx}`);
+    }
     const wallet = await walletOf();
     if (name === "quadra_wallet") {
       if (args.action === "disconnect") {
@@ -258,7 +291,7 @@ export function mcpServer(): void {
           protocolVersion: typeof msg.params?.protocolVersion === "string" ? msg.params.protocolVersion : "2025-06-18",
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: "quadra-wallet", version: VERSION },
-          instructions: "quadra on Base, signed in the user's own wallet over WalletConnect. Connect with quadra_wallet (show the QR block verbatim), then quadra_do. No key is held here; never ask for one.",
+          instructions: "quadra on Base. To launch a coin, prefer quadra_launch_for_me: no wallet, no QR. Everything else is signed in the user's own wallet over WalletConnect. Connect with quadra_wallet (show the QR block verbatim), then quadra_do. No key is held here; never ask for one.",
         });
       case "ping":
         return done({});
@@ -277,7 +310,10 @@ export function mcpServer(): void {
 
 export async function main(argv: readonly string[]): Promise<number> {
   const yes = argv.includes("--yes") || argv.includes("-y");
-  const args = argv.filter((a) => a !== "--yes" && a !== "-y");
+  const own = argv.includes("--own-wallet");
+  const feesAt = argv.indexOf("--fees");
+  const fees = feesAt >= 0 ? (argv[feesAt + 1] ?? null) : null;
+  const args = argv.filter((a, i) => a !== "--yes" && a !== "-y" && a !== "--own-wallet" && a !== "--fees" && !(feesAt >= 0 && i === feesAt + 1));
   const first = args[0] ?? "";
   if (first === "mcp") {
     mcpServer();
@@ -285,6 +321,9 @@ export async function main(argv: readonly string[]): Promise<number> {
   }
   if (first === "" || first === "help" || first === "--help" || first === "-h") {
     head("help");
+    out("  quadra launch <name> $<ticker> with <eth|stock>   launched for you: no qr, nothing to sign");
+    out("        --fees 0x...         where the 80% creator fee goes (else the treasury)");
+    out("        --own-wallet         launch from your own wallet instead");
     out("  quadra <command>           run it and sign in your own wallet");
     out("  quadra connect             pair a wallet by qr (kept in ~/.quadra)");
     out("  quadra whoami | disconnect");
@@ -299,6 +338,7 @@ export async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   if (first === "version" || first === "--version") return out(VERSION), 0;
+  if (first === "launch" && !own) return launchFor(args.join(" "), fees);
   const wallet = await openWallet();
   if (first === "connect") return (await connected(wallet), 0);
   if (first === "whoami") {

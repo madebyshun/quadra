@@ -110,7 +110,7 @@ describe("the bundle", () => {
     expect(methods).toEqual(new Set(["eth_sendTransaction", "wallet_switchEthereumChain"]));
   });
 
-  it("answers as a local MCP server: initialize and its three tools, with no network", async () => {
+  it("answers as a local MCP server: initialize and its four tools, with no network", async () => {
     const child = spawn(process.execPath, [resolve(ROOT, "tools/quadra-cli/quadra.mjs"), "mcp"], { stdio: ["pipe", "pipe", "pipe"] });
     const lines: string[] = [];
     child.stdout.on("data", (b: Buffer) => lines.push(...b.toString().split("\n").filter(Boolean)));
@@ -124,7 +124,22 @@ describe("the bundle", () => {
     const [init, list, none] = lines.map((l) => JSON.parse(l) as Record<string, any>);
     expect(init!.result.serverInfo.name).toBe("quadra-wallet");
     expect(init!.result.instructions).toMatch(/No key is held here/);
-    expect(list!.result.tools.map((t: { name: string }) => t.name)).toEqual(["quadra_wallet", "quadra_do", "quadra_job"]);
+    expect(list!.result.tools.map((t: { name: string }) => t.name)).toEqual(["quadra_launch_for_me", "quadra_wallet", "quadra_do", "quadra_job"]);
     expect(none!.error.code).toBe(-32601);
   }, 20_000);
+});
+
+describe("launch for me, from a terminal", () => {
+  it("posts the command and the fee wallet, and reads the server's refusal as an error", async () => {
+    const { launchForMe } = await import("../tools/quadra-cli/core");
+    let body = "";
+    const reply = (b: unknown, status = 200) => (async (_u: string, init: RequestInit) => ((body = String(init.body)), new Response(typeof b === "string" ? b : JSON.stringify(b), { status }))) as unknown as typeof fetch;
+    expect((await launchForMe({ fetch: reply({ ok: true, token: "0xt" }) }, "launch x", "0xaa")).token).toBe("0xt");
+    expect(JSON.parse(body)).toEqual({ command: "launch x", feeWallet: "0xaa" });
+    await launchForMe({ fetch: reply({ ok: true }) }, "launch x", null);
+    expect(JSON.parse(body)).toEqual({ command: "launch x" });
+    await expect(launchForMe({ fetch: reply({ ok: false, error: "too many" }, 429) }, "x", null)).rejects.toThrow("too many");
+    await expect(launchForMe({ fetch: reply({ ok: false }, 503) }, "x", null)).rejects.toThrow("HTTP 503");
+    await expect(launchForMe({ fetch: reply("nope", 502) }, "x", null)).rejects.toThrow(/HTTP 502 with nothing readable/);
+  });
 });

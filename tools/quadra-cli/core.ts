@@ -62,6 +62,21 @@ export async function build(io: Pick<Io, "fetch">, command: string, account: str
   return body;
 }
 
+export type Launched = { readonly ok: true; readonly token: string; readonly name: string; readonly symbol: string; readonly pair: string; readonly feeRecipient: string; readonly feeToTreasury: boolean; readonly launchTx: string; readonly recipientTx: string; readonly block: number; readonly summary: string };
+
+/** Launch for you: quadra's launch wallet signs on the server; the fee goes to `feeWallet`, or the treasury. */
+export async function launchForMe(io: Pick<Io, "fetch">, command: string, feeWallet: string | null): Promise<Launched> {
+  const res = await io.fetch(`${SITE}/api/launch`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ command, ...(feeWallet ? { feeWallet } : {}) }),
+  });
+  const body = (await res.json().catch(() => null)) as (Launched | { ok: false; error?: string }) | null;
+  if (!body) throw new Error(`quadra answered HTTP ${res.status} with nothing readable`);
+  if (!body.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
+  return body;
+}
+
 /** Every call is simulated in one block before the wallet sees any of them. */
 export async function simulate(io: Pick<Io, "fetch">, account: string, txs: readonly Tx[]): Promise<Sim> {
   try {

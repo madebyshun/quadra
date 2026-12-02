@@ -85,7 +85,7 @@ export type BlobCalls = {
  * The index in a Vercel Blob store. `access` must be the store's own ("private" unless the owner made it
  * public); reads bypass the CDN cache, so a run never steps forward from an older copy than the last one saved.
  */
-export function blobStore(calls: BlobCalls, token: string | null, access: "public" | "private" = "private"): Store {
+export function blobStore(calls: BlobCalls, token: string | null, access: "public" | "private" = "private", path: string = STATE_PATH): Store {
   // no token: the SDK authenticates itself — Vercel's OIDC token with BLOB_STORE_ID, how a store connected
   // to a project may arrive (MEASURED 2026-11-04: a connected store and no BLOB_READ_WRITE_TOKEN yet)
   const auth = token === null ? {} : { token };
@@ -102,7 +102,7 @@ export function blobStore(calls: BlobCalls, token: string | null, access: "publi
       expected = undefined;
       let meta: { readonly url: string; readonly etag: string } | null;
       try {
-        meta = await calls.head(STATE_PATH, auth);
+        meta = await calls.head(path, auth);
       } catch (e) {
         if ((e as { name?: unknown } | null)?.name !== "BlobNotFoundError") throw e;
         meta = null;
@@ -111,7 +111,7 @@ export function blobStore(calls: BlobCalls, token: string | null, access: "publi
         expected = null;
         return null;
       }
-      const where = access === "public" ? `${meta.url}?v=${encodeURIComponent(meta.etag)}` : STATE_PATH;
+      const where = access === "public" ? `${meta.url}?v=${encodeURIComponent(meta.etag)}` : path;
       const found = await calls.get(where, { access, useCache: false, ...auth });
       // gone between the two reads: nothing to build on, so nothing may be saved over it
       if (!found?.stream) return null;
@@ -121,7 +121,7 @@ export function blobStore(calls: BlobCalls, token: string | null, access: "publi
     },
     save: async (text) => {
       if (expected === undefined) throw new Error("The index needs a versioned storage read before saving. Nothing was overwritten.");
-      await calls.put(STATE_PATH, text, { access, allowOverwrite: expected !== null, ...(expected === null ? {} : { ifMatch: expected }), addRandomSuffix: false, contentType: "application/json", ...auth });
+      await calls.put(path, text, { access, allowOverwrite: expected !== null, ...(expected === null ? {} : { ifMatch: expected }), addRandomSuffix: false, contentType: "application/json", ...auth });
       // The next save must read its own new version first.
       expected = undefined;
     },

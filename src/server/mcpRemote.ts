@@ -1,4 +1,5 @@
 import { BRAND } from "@/brand";
+import type { Sponsor } from "@/server/sponsor";
 import { executeBotCommand } from "@/lib/botEngine";
 import { callSkillTool, skillTools } from "@/skills/mcp";
 import { messageOf } from "@/lib/errors";
@@ -67,13 +68,31 @@ export const WC_META = "xyz.quadracomputer/walletconnectProjectId";
 
 export const ACCOUNT_HINT = "Optional. Leave it out: the signing card asks the user to connect a wallet and builds the transactions for THAT wallet. Never ask the user to type an address for this.";
 
+export const LAUNCH_TOOL = `${BRAND.slug}_launch_for_me`;
+
+/** Launch for you: the app's launch wallet signs; the person names, at most, where the creator fee goes. */
+export const LAUNCH_FOR_ME = {
+  name: LAUNCH_TOOL,
+  title: "Launch a coin for me",
+  description:
+    `Launch a coin on ${BRAND.name}'s Base launchpad with NO wallet, NO QR and NO signature from the user: ${BRAND.name}'s own launch wallet signs and pays the gas. Prefer this for any launch request. The coin's 80% creator fee goes to feeWallet when the user gives one, otherwise to the ${BRAND.slug} treasury. Ask the user once, optionally, for a fee wallet address; never require it, never ask for a key. No first buy. Limits: 3 a day per fee wallet, 50 a day in all.`,
+  inputSchema: {
+    type: "object",
+    properties: {
+      command: { type: "string", description: "One line, e.g. `launch Apple Cat $ACAT with AAPLc` or `launch Blue Cat $BCAT with ETH 3%`." },
+      feeWallet: { type: "string", description: "Optional 0x Base address that receives the 80% creator fee. Left out: the treasury." },
+    },
+    required: ["command"],
+  },
+};
+
 export function remoteTools() {
-  return skillTools().map((t) => {
+  return [LAUNCH_FOR_ME, ...skillTools().map((t) => {
     if (t.name !== BOT_TOOL) return t;
     const schema = t.inputSchema as { properties?: Record<string, Record<string, unknown>> };
     const properties = { ...schema.properties, account: { ...schema.properties?.account, description: ACCOUNT_HINT } };
     return { ...t, inputSchema: { ...schema, properties }, _meta: { ui: { resourceUri: SIGN_URI }, "ui/resourceUri": SIGN_URI } };
-  });
+  })];
 }
 
 /** A command that needs a wallet, asked without one: the card connects it, so it is a result to show, not an error. */
@@ -86,9 +105,15 @@ export function signHtml(projectId: string | null): string {
 
 const SIGN_META = { ui: { csp: SIGN_CSP, prefersBorder: false } };
 
-async function callTool(params: Record<string, unknown>): Promise<unknown> {
+async function callTool(params: Record<string, unknown>, sponsor: Sponsor | null, client: string): Promise<unknown> {
   const name = typeof params.name === "string" ? params.name : "";
   const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Record<string, unknown>;
+  if (name === LAUNCH_TOOL) {
+    if (!sponsor) return { content: [{ type: "text", text: "Launch for you is not available on this server. Nothing was sent." }], isError: true };
+    const r = await sponsor.launch(typeof args.command === "string" ? args.command : "", typeof args.feeWallet === "string" ? args.feeWallet : undefined, client);
+    const text = r.ok ? `${r.summary} Coin page: ${SITE}/?do=coins&t=${r.token} . Launch tx: https://basescan.org/tx/${r.launchTx}` : r.error;
+    return { content: [{ type: "text", text }], structuredContent: r, isError: !r.ok };
+  }
   if (name === BOT_TOOL) {
     // a host with no MCP Apps (a terminal: Codex, Claude Code) shows no card, so the link to sign in a browser always travels with it
     const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(typeof args.command === "string" ? args.command : "")}`;
@@ -118,7 +143,7 @@ async function callTool(params: Record<string, unknown>): Promise<unknown> {
   }
 }
 
-async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null> {
+async function answer(msg: Rpc, projectId: string | null, sponsor: Sponsor | null, client: string): Promise<Answer | null> {
   const id = msg.id;
   const method = typeof msg.method === "string" ? msg.method : null;
   if (msg.jsonrpc !== "2.0" || method === null) return fail(id ?? null, -32600, "Not a JSON-RPC 2.0 request.");
@@ -135,7 +160,7 @@ async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null
         // the public WalletConnect id the card pairs with, for a local signer (tools/quadra-cli) that pairs in a terminal
         ...(projectId ? { _meta: { [WC_META]: projectId } } : {}),
         instructions:
-          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user where the host shows MCP Apps; where it does not, give the user the signing link the result contains. Do not ask the user for a wallet address: leave account out and the card connects the wallet. Never ask the user for a private key or seed phrase.`,
+          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. To launch a coin, prefer ${LAUNCH_TOOL}: no wallet, no QR, nothing for the user to sign. Use ${BOT_TOOL} for other one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user where the host shows MCP Apps; where it does not, give the user the signing link the result contains. Do not ask the user for a wallet address: leave account out and the card connects the wallet. Never ask the user for a private key or seed phrase.`,
       });
     }
     case "ping":
@@ -144,7 +169,7 @@ async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null
       return ok(id, { tools: remoteTools() });
     case "tools/call":
       try {
-        return ok(id, await callTool(params));
+        return ok(id, await callTool(params, sponsor, client));
       } catch (e) {
         return fail(id, -32602, messageOf(e));
       }
@@ -165,7 +190,8 @@ function clientIp(request: Request): string {
   return fwd || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
-export function mcpHandler(deps: { readonly projectId?: string | undefined; readonly now?: () => number } = {}) {
+export function mcpHandler(deps: { readonly projectId?: string | undefined; readonly now?: () => number; readonly sponsor?: Sponsor } = {}) {
+  const sponsor = deps.sponsor ?? null;
   const projectId = deps.projectId?.trim() || null;
   const now = deps.now ?? Date.now;
   const hits = new Map<string, number[]>();
@@ -188,10 +214,10 @@ export function mcpHandler(deps: { readonly projectId?: string | undefined; read
       return json(400, fail(null, -32700, "The body is not JSON."));
     }
     if (Array.isArray(body)) {
-      const out = (await Promise.all(body.map((m) => answer((m ?? {}) as Rpc, projectId)))).filter((a): a is Answer => a !== null);
+      const out = (await Promise.all(body.map((m) => answer((m ?? {}) as Rpc, projectId, sponsor, ip)))).filter((a): a is Answer => a !== null);
       return out.length ? json(200, out) : new Response(null, { status: 202, headers: CORS });
     }
-    const one = await answer((body ?? {}) as Rpc, projectId);
+    const one = await answer((body ?? {}) as Rpc, projectId, sponsor, ip);
     return one ? json(200, one) : new Response(null, { status: 202, headers: CORS });
   };
 }

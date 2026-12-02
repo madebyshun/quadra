@@ -13,6 +13,7 @@ import { BASE } from "@/config/chain";
 import { rpcOn } from "@/skills/http";
 import { INDEXER_PATH } from "@/server/indexerPath";
 import { blobStore, type BlobCalls } from "@/server/indexStore";
+import { LEDGER_PATH, sponsor, sponsorHandler, sponsorRpc } from "@/server/sponsor";
 
 /**
  * The production server (T3, 2026-11-04): the same Fetch-API handlers the dev server mounts in
@@ -91,8 +92,15 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
   const explain = explainHandler({ apiKey: env.VENICE_API_KEY, model: env.VENICE_MODEL, fetchImpl });
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
   const bot = botHandler();
+  // launch for you: the launch wallet's key is server-only (hard rule 14); the day's count lives in the Blob store
+  const launcher = sponsor({
+    key: env.LAUNCHER_PRIVATE_KEY,
+    rpc: sponsorRpc([...(env.BASE_RPC_URL ? [env.BASE_RPC_URL] : []), BASE.rpc, BASE.rpcFallback], fetchImpl),
+    ledger: connected && blob ? blobStore(blob, token, env.BLOB_ACCESS === "public" ? "public" : "private", LEDGER_PATH) : null,
+  });
+  const launchForYou = sponsorHandler(launcher);
   // the WalletConnect project id is a PUBLIC id (every browser that pairs sends it); the signing card needs it
-  const mcp = mcpHandler({ projectId: env.WALLETCONNECT_PROJECT_ID ?? env.VITE_WALLETCONNECT_PROJECT_ID });
+  const mcp = mcpHandler({ projectId: env.WALLETCONNECT_PROJECT_ID ?? env.VITE_WALLETCONNECT_PROJECT_ID, sponsor: launcher });
   return {
     stocks: (request: Request) => stocks(asSent(request)),
     charts: (request: Request) => charts(asSent(request)),
@@ -103,6 +111,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     skills: (request: Request) => skills(asSent(request)),
     bot: (request: Request) => bot(request),
     mcp: (request: Request) => mcp(request),
+    launch: (request: Request) => launchForYou(request),
     launchpad: (request: Request) => launchpad(asSent(request)),
     /** Vercel Cron's daily call: the index stepped forward with nobody asking. Vercel sends `CRON_SECRET` as a bearer. */
     cron: async (request: Request): Promise<Response> => {
