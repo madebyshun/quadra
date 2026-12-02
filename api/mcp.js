@@ -13563,6 +13563,10 @@ function decodeState(text) {
   for (const [k, r] of body.referrers ?? []) state.referrers.set(k, r);
   return state;
 }
+function isNotFound(e) {
+  const err = e;
+  return err?.name === "BlobNotFoundError" || err?.constructor?.name === "BlobNotFoundError" || err?.message === "The requested blob does not exist";
+}
 function blobStore(calls, token, access = "private", path = STATE_PATH) {
   const auth = token === null ? {} : { token };
   let expected;
@@ -13580,7 +13584,7 @@ function blobStore(calls, token, access = "private", path = STATE_PATH) {
       try {
         meta = await calls.head(path, auth);
       } catch (e) {
-        if (e?.name !== "BlobNotFoundError") throw e;
+        if (!isNotFound(e)) throw e;
         meta = null;
       }
       if (meta === null) {

@@ -63,6 +63,16 @@ export function decodeState(text: string | null): IndexState | null {
   return state;
 }
 
+/**
+ * 🔴 MEASURED 2026-12-02 on the first sponsored launch: the SDK's `BlobNotFoundError` is an anonymous class
+ * whose instances keep Error's own `name` ("Error"), so a check on `name` alone read a missing blob as an
+ * outage. Its class name and its fixed message are what identify it.
+ */
+export function isNotFound(e: unknown): boolean {
+  const err = e as { name?: unknown; message?: unknown; constructor?: { name?: unknown } } | null;
+  return err?.name === "BlobNotFoundError" || err?.constructor?.name === "BlobNotFoundError" || err?.message === "The requested blob does not exist";
+}
+
 /** Where the index is kept: read the text back, or write it over what is there. */
 export type Store = {
   readonly load: () => Promise<string | null>;
@@ -104,7 +114,7 @@ export function blobStore(calls: BlobCalls, token: string | null, access: "publi
       try {
         meta = await calls.head(path, auth);
       } catch (e) {
-        if ((e as { name?: unknown } | null)?.name !== "BlobNotFoundError") throw e;
+        if (!isNotFound(e)) throw e;
         meta = null;
       }
       if (meta === null) {

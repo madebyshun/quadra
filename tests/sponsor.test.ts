@@ -215,3 +215,15 @@ describe("the real clock", () => {
     expect((await s.launch("launch x", FEE, "ip")).ok).toBe(true);
   }, 5000);
 });
+
+describe("a missing blob", () => {
+  it("is read by the SDK's class name or its message, not only by `name`", async () => {
+    const { isNotFound } = await import("@/server/indexStore");
+    const BlobNotFoundError = class extends Error {};
+    expect(isNotFound(new BlobNotFoundError("x"))).toBe(true);
+    expect(isNotFound(new Error("The requested blob does not exist"))).toBe(true);
+    expect(isNotFound(Object.assign(new Error("x"), { name: "BlobNotFoundError" }))).toBe(true);
+    expect(isNotFound(new Error("network down"))).toBe(false);
+    expect(isNotFound(null)).toBe(false);
+  });
+});
