@@ -7,10 +7,13 @@
  *
  * Bundled to tools/quadra-cli/quadra.mjs by `npm run build:cli`. No key lives here: the phone signs.
  */
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import QRCode from "qrcode";
 import { BASE_ID, build, eth, type Io, refuse, rowsOf, short, signAll, simulate, SITE, type Step, stepLine, type Tx } from "./core";
-import { type Wallet, openWallet, STORE_FILE } from "./wallet";
+import { type Wallet, openWallet, STORE_DIR, STORE_FILE } from "./wallet";
 
 export const VERSION = "1.0.0";
 
@@ -36,8 +39,27 @@ function table(rows: [string, string][]): void {
   for (const [k, v] of rows) out(`  ${dim(k.padEnd(w))}  ${v}`);
 }
 
+/**
+ * MEASURED 2026-12-02 by the owner: a half-block QR of a WalletConnect uri did not scan from a terminal. The uri is
+ * long, so the code is dense, and a terminal's line spacing opens gaps between half-block rows. So: the lowest error
+ * correction (fewest modules), a full quiet zone, and the same code as a real PNG opened in its own window.
+ */
 async function qr(uri: string, mode: "terminal" | "utf8"): Promise<string> {
-  return QRCode.toString(uri, mode === "terminal" ? { type: "terminal", small: true, margin: 1 } : { type: "utf8", margin: 1 });
+  return QRCode.toString(uri, mode === "terminal" ? { type: "terminal", small: true, margin: 2, errorCorrectionLevel: "L" } : { type: "utf8", margin: 2, errorCorrectionLevel: "L" });
+}
+
+/** The QR as a PNG in ~/.quadra, opened in the system's image viewer; null when nothing could show it. */
+async function qrWindow(uri: string): Promise<string | null> {
+  const file = join(STORE_DIR, "walletconnect-qr.png");
+  try {
+    mkdirSync(STORE_DIR, { recursive: true, mode: 0o700 });
+    await QRCode.toFile(file, uri, { errorCorrectionLevel: "L", margin: 4, width: 640, color: { dark: "#000000", light: "#ffffff" } });
+    const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+    spawn(opener, [file], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+    return file;
+  } catch {
+    return null;
+  }
 }
 
 const io = (wallet: Wallet): Io => ({ fetch, wallet: wallet.request, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), now: Date.now });
@@ -55,6 +77,8 @@ async function connected(wallet: Wallet): Promise<string> {
   out("  scan with any walletconnect wallet: metamask, rabby, rainbow, trust, coinbase wallet");
   const { uri, approved } = await wallet.pair();
   out(await qr(uri, "terminal"));
+  const png = await qrWindow(uri);
+  if (png) out(ok(`  the same qr is open in its own window, easier to scan: ${png}`));
   out(dim(`  or paste this into your wallet: ${uri}`));
   out(dim("  waiting for your wallet..."));
   const account = await approved;
@@ -167,7 +191,8 @@ export function mcpServer(): void {
       if (args.action === "status") return text("no wallet connected. call quadra_wallet with action connect.");
       pairing = await wallet.pair();
       pairing.approved.catch(() => (pairing = null));
-      return text(`Show this QR to the user exactly as is, in a code block. They scan it with their phone wallet.\n\n${await qr(pairing.uri, "utf8")}\nOr paste into the wallet: ${pairing.uri}\n\nThen call quadra_do; it waits for the wallet to approve.`);
+      const png = await qrWindow(pairing.uri);
+      return text(`${png ? `A scannable QR is open on the user's screen in its own window (${png}); tell them to scan it with their phone wallet. ` : ""}Also show this QR to the user exactly as is, in a code block.\n\n${await qr(pairing.uri, "utf8")}\nOr paste into the wallet: ${pairing.uri}\n\nThen call quadra_do; it waits for the wallet to approve.`);
     }
     if (name === "quadra_job") {
       const job = jobs.get(String(args.id ?? ""));
