@@ -3,6 +3,7 @@ import { executeBotCommand } from "@/lib/botEngine";
 import { callSkillTool, skillTools } from "@/skills/mcp";
 import { messageOf } from "@/lib/errors";
 import { SIGN_APP_HTML } from "@/server/signApp.generated";
+import { SITE } from "@/lib/chatPrice";
 
 /**
  * This app's MCP server, remote: `POST /api/mcp`, MCP's Streamable HTTP transport answered statelessly with
@@ -82,8 +83,10 @@ async function callTool(params: Record<string, unknown>): Promise<unknown> {
       referrer: typeof args.referrer === "string" ? args.referrer : undefined,
     });
     // the text is for the model; the card reads structuredContent
+    // a host with no MCP Apps (a terminal: Codex, Claude Code) shows no card, so the link to sign in a browser always travels with it
+    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(typeof args.command === "string" ? args.command : "")}`;
     const text = result.ok
-      ? `${result.summary}${result.transactions?.length ? " A signing card is shown to the user: they connect their own wallet in it and sign there. Nothing is signed by this server or by you." : ""}`
+      ? `${result.summary}${result.transactions?.length ? ` A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and signs there. A host that cannot (a terminal) must give the user this link to sign in their browser instead: ${signLink} . Nothing is signed by this server or by you.` : ""}`
       : result.error ?? result.summary;
     return { content: [{ type: "text", text }], structuredContent: result, isError: !result.ok };
   }
@@ -112,7 +115,7 @@ async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: BRAND.slug, title: `${BRAND.name} on Base`, version: "1.0.0" },
         instructions:
-          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user: tell them to connect their wallet in the card and sign there. Never ask the user for a private key or seed phrase.`,
+          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user where the host shows MCP Apps; where it does not, give the user the signing link the result contains. Never ask the user for a private key or seed phrase.`,
       });
     }
     case "ping":

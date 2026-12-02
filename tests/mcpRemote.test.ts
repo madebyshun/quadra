@@ -112,7 +112,8 @@ describe("tools/call", () => {
     expect(B.exec).toHaveBeenCalledWith({ command: "launch x", account: "0xa", referrer: "0xb" });
     expect(out.structuredContent).toEqual(result);
     expect(out.isError).toBe(false);
-    expect(out.content[0].text).toMatch(/^ready\. A signing card is shown to the user/);
+    expect(out.content[0].text).toMatch(/^ready\. A host that shows MCP Apps displays a signing card/);
+    expect(out.content[0].text).toContain("https://quadracomputer.xyz/?do=chat&cmd=launch%20x");
   });
 
   it("says no card for a read, and the bot's own error when it refuses; ignores arguments that are not text", async () => {
