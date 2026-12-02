@@ -3542,6 +3542,13 @@ var CONTRACTS = {
    */
   treasury: "0xD5C1dFc036F9911348EA8065F73c8123f4013FAB",
   /**
+   * Launch for you's wallet (src/server/sponsor.ts), made by the owner 2026-12-02 for this alone; its key is
+   * a Vercel env var. MEASURED: its first launch, $TCAT 0xB200…e72aea (tx 0x490e4940…311d), recorded this
+   * address as creator and handed creatorRecipient to the wallet the person named. Verdict reads a coin it
+   * launched as this app's own, not as a serial launcher's.
+   */
+  launcher: "0x94732856B53C4692A5F66Ce888FA634DFdb2Fd8d",
+  /**
    * The product's own token (see BRAND.ticker for its name), RE-LAUNCHED by the owner 2026-11-25 on
    * launchpad v3 paired with ETH, 1%, no referrer, from quadra-deployer 0x00FD…746F: tx 0xbdd142a1…c13a,
    * block 61,972,675, read back from the factory's `Launched` event (symbol read from the token). Its
@@ -4885,6 +4892,7 @@ var tools_default = {
     },
     contracts: {
       treasury: "0xD5C1dFc036F9911348EA8065F73c8123f4013FAB",
+      launcher: "0x94732856B53C4692A5F66Ce888FA634DFdb2Fd8d",
       token: "0xB200000000000000000000bdb78b7B145fB15d7F",
       launchFactory: "0xef1F427bB57e0ECd7BB8051cE8bC7AAb709a0c03",
       launchFactoryV3: "0x006Da367654a487bb277fe25ff54f0fE0f741377",
@@ -7386,8 +7394,9 @@ function originRows(o, now, pad3 = null) {
     rows.push(row("Launcher's wallet", `first used ${age(old)} ago, ${plural2(l.txCount, "transaction", "transactions")}`, { tone: old < DAY_MS ? "warn" : "ok" }));
   }
   const more = l.complete ? "" : "+";
+  const ours = CONTRACTS.launcher !== null && l.address.toLowerCase() === CONTRACTS.launcher.toLowerCase();
   rows.push(
-    through ? row("Launcher's track record", `${l.factoryCalls}${l.callsComplete ? "" : "+"} ${l.factoryCalls === 1 ? "launch" : "launches"} through ${through}`, {
+    ours ? row("Launcher's track record", `${BRAND.name}'s launch wallet: it launches for people who sign nothing, and hands each coin's creator fee to the wallet they name`, { tone: "ok" }) : through ? row("Launcher's track record", `${l.factoryCalls}${l.callsComplete ? "" : "+"} ${l.factoryCalls === 1 ? "launch" : "launches"} through ${through}`, {
       tone: l.factoryCalls >= SERIAL ? "warn" : "ok"
     }) : row("Launcher's track record", `${l.deployments}${more} ${l.deployments === 1 ? "contract" : "contracts"} deployed`)
   );

@@ -1,3 +1,4 @@
+import { CONTRACTS } from "@/config/chain";
 import { describe, expect, it } from "vitest";
 import { RELAY } from "@/config/routes";
 import { UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
@@ -628,6 +629,14 @@ describe("the launcher, as rows", () => {
     expect(originRows({ via, launcher: launcher({ factoryCalls: 7 }) }, now)[2]).toEqual(row("Launcher's track record", "7 launches through Clanker", { tone: "warn" }));
     expect(originRows({ via, launcher: launcher({ factoryCalls: 1 }) }, now)[2]?.value).toBe("1 launch through Clanker");
     expect(originRows({ via, launcher: launcher({ factoryCalls: 50, callsComplete: false }) }, now)[2]?.value).toBe("50+ launches through Clanker");
+    // this app's own launch wallet launches for people who sign nothing: many launches, never a serial launcher
+    const ours = originRows({ via, launcher: launcher({ address: "0x94732856b53c4692a5f66ce888fa634dfdb2fd8d", factoryCalls: 40 }) }, now)[2];
+    expect(ours).toMatchObject({ tone: "ok", value: expect.stringMatching(/launch wallet/) });
+    const contracts = CONTRACTS as { launcher: string | null };
+    const saved = contracts.launcher;
+    contracts.launcher = null;
+    expect(originRows({ via, launcher: launcher({ address: "0x94732856b53c4692a5f66ce888fa634dfdb2fd8d", factoryCalls: 40 }) }, now)[2]?.tone).toBe("warn");
+    contracts.launcher = saved;
     expect(originRows({ via: { ...via, name: null }, launcher: launcher() }, now)[0]?.value).toBe("0x46b9…2cDe, through 0xE85A…83a9");
     expect(originRows({ via: null, launcher: launcher({ firstSeen: new Date(now - 1000 * DAY) }) }, now)[1]).toEqual(
       row("Launcher's wallet", "first used 2.7 years ago, 6 transactions", { tone: "ok" }),

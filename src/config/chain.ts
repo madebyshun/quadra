@@ -91,6 +91,13 @@ export const CONTRACTS = {
    */
   treasury: "0xD5C1dFc036F9911348EA8065F73c8123f4013FAB" as string | null,
   /**
+   * Launch for you's wallet (src/server/sponsor.ts), made by the owner 2026-12-02 for this alone; its key is
+   * a Vercel env var. MEASURED: its first launch, $TCAT 0xB200…e72aea (tx 0x490e4940…311d), recorded this
+   * address as creator and handed creatorRecipient to the wallet the person named. Verdict reads a coin it
+   * launched as this app's own, not as a serial launcher's.
+   */
+  launcher: "0x94732856B53C4692A5F66Ce888FA634DFdb2Fd8d" as string | null,
+  /**
    * The product's own token (see BRAND.ticker for its name), RE-LAUNCHED by the owner 2026-11-25 on
    * launchpad v3 paired with ETH, 1%, no referrer, from quadra-deployer 0x00FD…746F: tx 0xbdd142a1…c13a,
    * block 61,972,675, read back from the factory's `Launched` event (symbol read from the token). Its

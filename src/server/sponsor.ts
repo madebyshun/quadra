@@ -20,10 +20,10 @@ import type { Store } from "@/server/indexStore";
  * else: the transactions are built here, from the bot's launch parser, and checked before signing.
  *
  * Limits, all before anything is signed: `SPONSOR_LIMITS.perKey` launches a day per fee wallet (or per IP
- * when none is named), `perDay` in all, and nothing below `minBalanceWei` in the launch wallet.
+ * when none is named), `perDay` in all, and nothing below `minBalanceWei` in the launch wallet (MEASURED 2026-12-02: a launch cost 0.000004 ETH, so 0.0003 is a floor, not a budget).
  */
 
-export const SPONSOR_LIMITS = { perKey: 3, perDay: 50, minBalanceWei: 2_000_000_000_000_000n } as const;
+export const SPONSOR_LIMITS = { perKey: 3, perDay: 50, minBalanceWei: 300_000_000_000_000n } as const;
 export const LEDGER_PATH = "sponsor/ledger.json";
 
 type Hex = `0x${string}`;

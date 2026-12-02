@@ -1,6 +1,6 @@
 import { assertChecksummedAddress, toChecksumAddress } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
-import { UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
+import { CONTRACTS, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
 import { KNOWN_LAUNCHPADS } from "@/config/launchpads";
 import { tokenInfo, topHolders, type Holding, type TokenInfo } from "@/skills/blockscout";
 import { deepest, markets, type Market } from "@/skills/dexscreener";
@@ -256,8 +256,11 @@ export function originRows(o: Origin | null | undefined, now: number, pad: Prove
   // a developer's wallet deploys many contracts (MEASURED: DEGEN's deployer), and few of them are tokens.
   // MEASURED: one Clanker launcher's newest 50 transactions were all `deployToken`.
   const more = l.complete ? "" : "+";
+  const ours = CONTRACTS.launcher !== null && l.address.toLowerCase() === CONTRACTS.launcher.toLowerCase();
   rows.push(
-    through
+    ours
+      ? row("Launcher's track record", `${BRAND.name}'s launch wallet: it launches for people who sign nothing, and hands each coin's creator fee to the wallet they name`, { tone: "ok" })
+      : through
       ? row("Launcher's track record", `${l.factoryCalls}${l.callsComplete ? "" : "+"} ${l.factoryCalls === 1 ? "launch" : "launches"} through ${through}`, {
           tone: l.factoryCalls >= SERIAL ? "warn" : "ok",
         })
