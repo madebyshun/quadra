@@ -60,7 +60,7 @@ vi.mock("@/skills/launchpad", () => ({ launchesBy: S.launchesBy, launchOf: S.lau
 vi.mock("@/skills/target", () => ({ resolveTarget: S.resolveTarget }));
 vi.mock("@/skills/verdict", () => ({ verdictSkill: { run: S.verdict } }));
 vi.mock("@/lib/region", async (orig) => ({ ...(await orig<typeof import("@/lib/region")>()), useStocksClosed: () => S.stocksClosed }));
-vi.mock("@/features/openWindow", () => ({ useOpenWindow: () => S.open }));
+vi.mock("@/features/openWindow", async (orig) => ({ ...(await orig<typeof import("@/features/openWindow")>()), useOpenWindow: () => S.open }));
 vi.mock("@/ui/WalletProvider", () => ({ useWalletSession: () => ({ wallet: S.wallet, signingProvider: () => ({}) }) }));
 vi.mock("@/features/panels/TxSteps", () => ({
   useTxSteps: () => ({ states: S.states, running: S.running, run: S.run, reset: S.reset }),
@@ -465,5 +465,18 @@ describe("a stock with no pool, in the chat", () => {
     await send("price nvdac");
     expect(await said(/no price to show/)).toBeInTheDocument();
     S.price = null;
+  });
+});
+
+describe("a line handed over in the url", () => {
+  it("types ?cmd= into the box for the user to send, and never runs it", async () => {
+    const { MemoryRouter } = await import("react-router-dom");
+    render(
+      <MemoryRouter initialEntries={["/?do=chat&cmd=launch%20Moon%20Rock%20%24MOON%20with%20eth"]}>
+        <ChatPanel />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect((screen.getByLabelText("Message quadra.bot") as HTMLInputElement).value).toBe("launch Moon Rock $MOON with eth"));
+    expect(S.check).not.toHaveBeenCalled();
   });
 });

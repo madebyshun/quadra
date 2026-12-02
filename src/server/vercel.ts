@@ -1,5 +1,6 @@
 import { apiHandler } from "@/server/api";
 import { botHandler } from "@/server/bot";
+import { mcpHandler } from "@/server/mcpRemote";
 import { cdpFacilitator, type CdpCredentials } from "@/server/cdp";
 import { chartsHandler } from "@/server/charts";
 import { stocksHandler } from "@/server/stocks";
@@ -90,6 +91,8 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
   const explain = explainHandler({ apiKey: env.VENICE_API_KEY, model: env.VENICE_MODEL, fetchImpl });
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
   const bot = botHandler();
+  // the WalletConnect project id is a PUBLIC id (every browser that pairs sends it); the signing card needs it
+  const mcp = mcpHandler({ projectId: env.WALLETCONNECT_PROJECT_ID ?? env.VITE_WALLETCONNECT_PROJECT_ID });
   return {
     stocks: (request: Request) => stocks(asSent(request)),
     charts: (request: Request) => charts(asSent(request)),
@@ -99,6 +102,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     explain: (request: Request) => explain(request),
     skills: (request: Request) => skills(asSent(request)),
     bot: (request: Request) => bot(request),
+    mcp: (request: Request) => mcp(request),
     launchpad: (request: Request) => launchpad(asSent(request)),
     /** Vercel Cron's daily call: the index stepped forward with nobody asking. Vercel sends `CRON_SECRET` as a bearer. */
     cron: async (request: Request): Promise<Response> => {

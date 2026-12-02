@@ -20,6 +20,7 @@ describe("the production routes", () => {
     expect((await r.logo(new Request("https://x/api/logo/0x6F18277E5566090Ad8Ab35e401ce9155739BFb07"))).status).toBe(403);
     expect((await r.explain(new Request("https://x/api/explain", { method: "POST", headers: { "x-quadra": "1" } }))).status).toBe(503);
     expect((await r.bot(new Request("https://x/api/bot"))).status).toBe(200);
+    expect((await r.mcp(new Request("https://x/api/mcp", { method: "OPTIONS" }))).status).toBe(204);
     const paid = await r.skills(new Request("https://x/api/skills/verdict?arg=0x1"));
     expect(paid.status).toBe(503);
     expect(await paid.text()).toMatch(/CDP_API_KEY_ID/);

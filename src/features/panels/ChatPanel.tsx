@@ -7,7 +7,7 @@ import {
 import { quoteSwap, type SwapQuote } from "@/adapters/http/relay";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
 import { feePercent } from "@/config/launchpad";
-import { useOpenWindow } from "@/features/openWindow";
+import { useInbox, useOpenWindow } from "@/features/openWindow";
 import { TxStepList, useTxSteps, type Step } from "@/features/panels/TxSteps";
 import { tokenWindowId } from "@/features/registry";
 import { sameAddress, toChecksumAddress } from "@/lib/address";
@@ -117,6 +117,8 @@ export function ChatPanel() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const pairsPromiseRef = useRef<Promise<readonly Pair[]> | null>(null);
   const steps = useTxSteps();
+  // `?do=chat&cmd=…` (the signing card's "sign in the app instead"): the line is typed for the user, never run
+  useInbox("cmd", (line) => setInput(line.slice(0, 280)));
 
   useEffect(() => {
     if (!factoryAt) return setPairsLoading(false);

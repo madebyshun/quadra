@@ -1,0 +1,174 @@
+import { BRAND } from "@/brand";
+import { executeBotCommand } from "@/lib/botEngine";
+import { callSkillTool, skillTools } from "@/skills/mcp";
+import { messageOf } from "@/lib/errors";
+import { SIGN_APP_HTML } from "@/server/signApp.generated";
+
+/**
+ * This app's MCP server, remote: `POST /api/mcp`, MCP's Streamable HTTP transport answered statelessly with
+ * plain JSON (no session, no SSE), so Claude on the web, on the desktop and on a phone can add it as a custom
+ * connector — the stdio server in tools/quadra-mcp/ runs only on the machine that holds this repo.
+ *
+ * Every read-only skill is a tool, plus `quadra_bot`, whose result carries an MCP App (SEP-1865): the
+ * resource `ui://quadra/sign`, a card Claude renders in the chat that connects ANY WalletConnect wallet,
+ * simulates the prepared calls on Base and asks the wallet to sign them. The server still holds no key
+ * (hard rule 5): it returns unsigned calldata, and the card hands it to the user's own wallet.
+ */
+export const MCP_PATH = "/api/mcp";
+export const SIGN_URI = `ui://${BRAND.slug}/sign`;
+export const APP_MIME = "text/html;profile=mcp-app";
+export const MCP_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const MCP_RATE_LIMIT = { max: 60, windowMs: 60_000 } as const;
+
+const BOT_TOOL = `${BRAND.slug}_bot`;
+
+/**
+ * Where the card may connect: WalletConnect's relay and its RPC/verify/pulse hosts, and Base's public nodes for
+ * the simulation and the receipts. Nothing else; the host must not allow an undeclared origin.
+ */
+export const SIGN_CSP = {
+  connectDomains: [
+    "wss://relay.walletconnect.com",
+    "wss://relay.walletconnect.org",
+    "https://relay.walletconnect.com",
+    "https://relay.walletconnect.org",
+    "https://rpc.walletconnect.com",
+    "https://rpc.walletconnect.org",
+    "https://verify.walletconnect.com",
+    "https://verify.walletconnect.org",
+    "https://pulse.walletconnect.org",
+    "https://api.web3modal.org",
+    "https://mainnet.base.org",
+    "https://base.publicnode.com",
+  ],
+  resourceDomains: [] as string[],
+};
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "POST, GET, OPTIONS",
+  "access-control-allow-headers": "content-type, accept, mcp-protocol-version, mcp-session-id",
+};
+
+type Rpc = { readonly jsonrpc?: unknown; readonly id?: unknown; readonly method?: unknown; readonly params?: unknown };
+type Answer = { readonly jsonrpc: "2.0"; readonly id: unknown; readonly result?: unknown; readonly error?: { code: number; message: string } };
+
+const ok = (id: unknown, result: unknown): Answer => ({ jsonrpc: "2.0", id, result });
+const fail = (id: unknown, code: number, message: string): Answer => ({ jsonrpc: "2.0", id, error: { code, message } });
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...CORS } });
+}
+
+/** The tools, `quadra_bot` with its card. */
+export function remoteTools() {
+  return skillTools().map((t) => (t.name === BOT_TOOL ? { ...t, _meta: { ui: { resourceUri: SIGN_URI }, "ui/resourceUri": SIGN_URI } } : t));
+}
+
+/** The card's html, with the WalletConnect project id (a public id, sent to every browser that pairs) in place. */
+export function signHtml(projectId: string | null): string {
+  return projectId ? SIGN_APP_HTML.replace("__WC_PROJECT_ID__", projectId) : SIGN_APP_HTML;
+}
+
+const SIGN_META = { ui: { csp: SIGN_CSP, prefersBorder: false } };
+
+async function callTool(params: Record<string, unknown>): Promise<unknown> {
+  const name = typeof params.name === "string" ? params.name : "";
+  const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Record<string, unknown>;
+  if (name === BOT_TOOL) {
+    const result = await executeBotCommand({
+      command: typeof args.command === "string" ? args.command : "",
+      account: typeof args.account === "string" ? args.account : undefined,
+      referrer: typeof args.referrer === "string" ? args.referrer : undefined,
+    });
+    // the text is for the model; the card reads structuredContent
+    const text = result.ok
+      ? `${result.summary}${result.transactions?.length ? " A signing card is shown to the user: they connect their own wallet in it and sign there. Nothing is signed by this server or by you." : ""}`
+      : result.error ?? result.summary;
+    return { content: [{ type: "text", text }], structuredContent: result, isError: !result.ok };
+  }
+  try {
+    const text = await callSkillTool(name, args);
+    if (text === null) throw Object.assign(new Error(`${name} is not a tool of this server.`), { unknown: true });
+    return { content: [{ type: "text", text }] };
+  } catch (e) {
+    if ((e as { unknown?: boolean }).unknown) throw e;
+    return { content: [{ type: "text", text: messageOf(e) }], isError: true };
+  }
+}
+
+async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null> {
+  const id = msg.id;
+  const method = typeof msg.method === "string" ? msg.method : null;
+  if (msg.jsonrpc !== "2.0" || method === null) return fail(id ?? null, -32600, "Not a JSON-RPC 2.0 request.");
+  // a notification (initialized, cancelled, …) gets no answer
+  if (id === undefined) return null;
+  const params = (msg.params && typeof msg.params === "object" ? msg.params : {}) as Record<string, unknown>;
+  switch (method) {
+    case "initialize": {
+      const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+      return ok(id, {
+        protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[1],
+        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+        serverInfo: { name: BRAND.slug, title: `${BRAND.name} on Base`, version: "1.0.0" },
+        instructions:
+          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user: tell them to connect their wallet in the card and sign there. Never ask the user for a private key or seed phrase.`,
+      });
+    }
+    case "ping":
+      return ok(id, {});
+    case "tools/list":
+      return ok(id, { tools: remoteTools() });
+    case "tools/call":
+      try {
+        return ok(id, await callTool(params));
+      } catch (e) {
+        return fail(id, -32602, messageOf(e));
+      }
+    case "resources/list":
+      return ok(id, { resources: [{ uri: SIGN_URI, name: "sign", title: `${BRAND.slug}.bot signing card`, mimeType: APP_MIME, _meta: SIGN_META }] });
+    case "resources/templates/list":
+      return ok(id, { resourceTemplates: [] });
+    case "resources/read":
+      if (params.uri !== SIGN_URI) return fail(id, -32002, `${String(params.uri)} is not a resource of this server.`);
+      return ok(id, { contents: [{ uri: SIGN_URI, mimeType: APP_MIME, text: signHtml(projectId), _meta: SIGN_META }] });
+    default:
+      return fail(id, -32601, `${method} is not a method of this server.`);
+  }
+}
+
+function clientIp(request: Request): string {
+  const fwd = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return fwd || request.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+export function mcpHandler(deps: { readonly projectId?: string | undefined; readonly now?: () => number } = {}) {
+  const projectId = deps.projectId?.trim() || null;
+  const now = deps.now ?? Date.now;
+  const hits = new Map<string, number[]>();
+  return async (request: Request): Promise<Response> => {
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+    // no server-to-client stream: this transport answers each POST and nothing else
+    if (request.method !== "POST") return new Response(null, { status: 405, headers: { allow: "POST, OPTIONS", ...CORS } });
+
+    const t = now();
+    const ip = clientIp(request);
+    const recent = (hits.get(ip) ?? []).filter((at) => t - at < MCP_RATE_LIMIT.windowMs);
+    if (recent.length >= MCP_RATE_LIMIT.max) return json(429, fail(null, -32000, "Too many requests. Try again in a minute."));
+    recent.push(t);
+    hits.set(ip, recent);
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return json(400, fail(null, -32700, "The body is not JSON."));
+    }
+    if (Array.isArray(body)) {
+      const out = (await Promise.all(body.map((m) => answer((m ?? {}) as Rpc, projectId)))).filter((a): a is Answer => a !== null);
+      return out.length ? json(200, out) : new Response(null, { status: 202, headers: CORS });
+    }
+    const one = await answer((body ?? {}) as Rpc, projectId);
+    return one ? json(200, one) : new Response(null, { status: 202, headers: CORS });
+  };
+}

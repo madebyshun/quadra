@@ -14,6 +14,7 @@
     "gate": "npm run typecheck && npm run test:cov && npm run build",
     "measure": "vite-node scripts/measure-catalog.ts",
     "smoke": "vite-node scripts/smoke-skills.ts --",
+    "build:app": "node scripts/build-app.mjs",
     "build:mcp": "node scripts/build-mcp.mjs",
     "contracts:build": "cd contracts && base-forge build",
     "contracts:test": "cd contracts && base-forge test",
