@@ -282,7 +282,9 @@ function rowOf(state: IndexState, coin: Coin, now: number): CoinRow {
   const quoteOf = (s: Swap) => abs(d!.tokenIs0 ? s.amount1 : s.amount0);
   const volumeOf = (list: Swap[]) => list.reduce((sum, s) => sum + quoteOf(s), 0n);
   const last = swaps.at(-1);
-  const price = d && last ? quotePerToken(last.sqrtPriceX96, d.tokenIs0, d.quoteDecimals) : null;
+  // no trade yet: the pool still sits at its opening price, read from its own Initialize log
+  const sqrt = last?.sqrtPriceX96 ?? d?.openSqrt ?? null;
+  const price = d && sqrt !== null ? quotePerToken(sqrt, d.tokenIs0, d.quoteDecimals) : null;
   const known = recent.map((s) => state.traders.get(s.tx));
   return {
     token: coin.token,

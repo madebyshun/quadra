@@ -13708,7 +13708,8 @@ function rowOf(state, coin, now) {
   const quoteOf2 = (s) => abs(d.tokenIs0 ? s.amount1 : s.amount0);
   const volumeOf = (list2) => list2.reduce((sum, s) => sum + quoteOf2(s), 0n);
   const last = swaps.at(-1);
-  const price2 = d && last ? quotePerToken(last.sqrtPriceX96, d.tokenIs0, d.quoteDecimals) : null;
+  const sqrt = last?.sqrtPriceX96 ?? d?.openSqrt ?? null;
+  const price2 = d && sqrt !== null ? quotePerToken(sqrt, d.tokenIs0, d.quoteDecimals) : null;
   const known = recent.map((s) => state.traders.get(s.tx));
   return {
     token: coin.token,

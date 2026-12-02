@@ -598,6 +598,17 @@ describe("coinDetail and GET /coin", () => {
     expect(coinDetail(state, COINS.second, ethAt)).toMatchObject({ trades: [], candles: [], feesQuote: 0, feesToken: 0 });
   });
 
+  it("prices a coin with no trade yet at its pool's opening price, so the list needs no chain read (MEASURED: 'reading…' on every untraded coin)", () => {
+    const state = withTrades();
+    const second = [...state.coins.values()].find((c) => c.token === COINS.second)!;
+    second.detail = { ...ETH_DETAIL, openSqrt: OPEN_SQRT };
+    const row = snapshot(state, ethAt).coins.find((c) => c.token === COINS.second)!;
+    expect(row.trades).toBe(0);
+    expect(row.price).toBe(4.973987206075924e-9);
+    expect(row.mcapInQuote).toBeCloseTo(4.973987206075924, 6);
+    expect(row.tick).toBeNull();
+  });
+
   it("starts the points at the pool's opening price, read from its real Initialize log — the price the live index served", async () => {
     const state = withTrades();
     const coin = [...state.coins.values()].find((c) => c.token === COINS.eth)!;
