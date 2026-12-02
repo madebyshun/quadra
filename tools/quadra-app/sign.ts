@@ -23,6 +23,7 @@ type BotResult = {
   readonly transactions?: readonly Tx[];
   readonly error?: string;
   readonly compliance?: string;
+  readonly needsWallet?: boolean;
 };
 type Client = Awaited<ReturnType<typeof SignClient.init>>;
 /** One WalletConnect session on Base: the client, its topic, and the account the wallet approved. */
@@ -204,7 +205,8 @@ const walletRequest = (p: Provider, method: string, params: unknown[]) =>
 async function afterConnect(): Promise<void> {
   const r = S.result;
   const built = typeof r?.data?.account === "string" ? (r.data.account as string) : S.accountArg;
-  if (S.account && S.command && built && built.toLowerCase() !== S.account.toLowerCase()) {
+  // built for nobody yet (asked without an address), or for another wallet: build it for the one that signs
+  if (S.account && S.command && (r?.needsWallet || (built && built.toLowerCase() !== S.account.toLowerCase()))) {
     S.phase = "rebuilding";
     render();
     try {
@@ -303,7 +305,7 @@ function txList(txs: readonly Tx[]): string {
 function actions(): string {
   const txs = S.result?.transactions ?? [];
   const appLink = S.command ? `<button class="quiet" data-open="${esc(`${SITE}/?do=chat&cmd=${encodeURIComponent(S.command)}`)}">sign in the app instead</button>` : "";
-  if (!S.result?.ok || txs.length === 0) return appLink && !S.result?.ok ? `<div class="bar">${appLink}</div>` : "";
+  if (!S.result?.ok || (txs.length === 0 && !S.result.needsWallet)) return appLink && !S.result?.ok ? `<div class="bar">${appLink}</div>` : "";
   const noWc = PROJECT_ID.startsWith("__");
   switch (S.phase) {
     case "ready":

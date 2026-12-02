@@ -7,7 +7,7 @@ vi.mock("@/skills/mcp", async (orig) => {
   return { ...real, callSkillTool: B.call };
 });
 
-import { APP_MIME, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
+import { ACCOUNT_HINT, APP_MIME, MCP_RATE_LIMIT, MCP_VERSIONS, mcpHandler, remoteTools, SIGN_CSP, SIGN_URI, signHtml } from "@/server/mcpRemote";
 import { SIGN_APP_HTML } from "@/server/signApp.generated";
 
 /** The remote MCP server: Streamable HTTP answered as plain JSON, every skill a tool, quadra_bot with its signing card. */
@@ -77,6 +77,9 @@ describe("initialize, tools and resources", () => {
     expect(tools.map((t) => t.name)).toEqual(remoteTools().map((t) => t.name));
     expect(tools.find((t) => t.name === "quadra_bot")!._meta).toEqual({ ui: { resourceUri: SIGN_URI }, "ui/resourceUri": SIGN_URI });
     expect(tools.filter((t) => t._meta).length).toBe(1);
+    const bot = tools.find((t) => t.name === "quadra_bot") as unknown as { inputSchema: { properties: { account: { description: string }; command: unknown } } };
+    expect(bot.inputSchema.properties.account.description).toBe(ACCOUNT_HINT);
+    expect(bot.inputSchema.properties.command).toBeDefined();
   });
 
   it("serves the card as an MCP App resource with its CSP, the WalletConnect id in place", async () => {
@@ -114,6 +117,20 @@ describe("tools/call", () => {
     expect(out.isError).toBe(false);
     expect(out.content[0].text).toMatch(/^ready\. A host that shows MCP Apps displays a signing card/);
     expect(out.content[0].text).toContain("https://quadracomputer.xyz/?do=chat&cmd=launch%20x");
+  });
+
+  it("asked without an address for a command that needs one, hands the wallet to the card instead of an error", async () => {
+    B.exec.mockResolvedValueOnce({ ok: false, kind: "error", summary: "s", error: "Pass a valid 0x Base wallet address in `account` for this command.", compliance: "c" });
+    const out = (await call(mcpHandler(), rpc("tools/call", { name: "quadra_bot", arguments: { command: "launch x" } }))).result;
+    expect(out.isError).toBe(false);
+    expect(out.structuredContent).toEqual({ ok: true, kind: "needs-wallet", needsWallet: true, summary: "Connect a wallet to build this for it.", compliance: "c" });
+    expect(out.content[0].text).toMatch(/Do not ask the user for an address/);
+    expect(out.content[0].text).toContain("?do=chat&cmd=launch%20x");
+    // with an address given, the same refusal stays the bot's own error
+    B.exec.mockResolvedValueOnce({ ok: false, kind: "error", summary: "s", error: "Pass a valid 0x Base wallet address in `account` for this command.", compliance: "c" });
+    expect((await call(mcpHandler(), rpc("tools/call", { name: "quadra_bot", arguments: { command: "launch x", account: "bad" } }))).result.isError).toBe(true);
+    B.exec.mockResolvedValueOnce({ ok: false, kind: "error", summary: "s", compliance: "c" });
+    expect((await call(mcpHandler(), rpc("tools/call", { name: "quadra_bot", arguments: { command: "launch x" } }))).result.isError).toBe(true);
   });
 
   it("says no card for a read, and the bot's own error when it refuses; ignores arguments that are not text", async () => {

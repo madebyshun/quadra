@@ -62,9 +62,19 @@ function json(status: number, body: unknown): Response {
 }
 
 /** The tools, `quadra_bot` with its card. */
+export const ACCOUNT_HINT = "Optional. Leave it out: the signing card asks the user to connect a wallet and builds the transactions for THAT wallet. Never ask the user to type an address for this.";
+
 export function remoteTools() {
-  return skillTools().map((t) => (t.name === BOT_TOOL ? { ...t, _meta: { ui: { resourceUri: SIGN_URI }, "ui/resourceUri": SIGN_URI } } : t));
+  return skillTools().map((t) => {
+    if (t.name !== BOT_TOOL) return t;
+    const schema = t.inputSchema as { properties?: Record<string, Record<string, unknown>> };
+    const properties = { ...schema.properties, account: { ...schema.properties?.account, description: ACCOUNT_HINT } };
+    return { ...t, inputSchema: { ...schema, properties }, _meta: { ui: { resourceUri: SIGN_URI }, "ui/resourceUri": SIGN_URI } };
+  });
 }
+
+/** A command that needs a wallet, asked without one: the card connects it, so it is a result to show, not an error. */
+const NEEDS_WALLET = /wallet address in `account`/;
 
 /** The card's html, with the WalletConnect project id (a public id, sent to every browser that pairs) in place. */
 export function signHtml(projectId: string | null): string {
@@ -77,14 +87,19 @@ async function callTool(params: Record<string, unknown>): Promise<unknown> {
   const name = typeof params.name === "string" ? params.name : "";
   const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Record<string, unknown>;
   if (name === BOT_TOOL) {
+    // a host with no MCP Apps (a terminal: Codex, Claude Code) shows no card, so the link to sign in a browser always travels with it
+    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(typeof args.command === "string" ? args.command : "")}`;
     const result = await executeBotCommand({
       command: typeof args.command === "string" ? args.command : "",
       account: typeof args.account === "string" ? args.account : undefined,
       referrer: typeof args.referrer === "string" ? args.referrer : undefined,
     });
     // the text is for the model; the card reads structuredContent
-    // a host with no MCP Apps (a terminal: Codex, Claude Code) shows no card, so the link to sign in a browser always travels with it
-    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(typeof args.command === "string" ? args.command : "")}`;
+    if (!result.ok && !args.account && NEEDS_WALLET.test(result.error ?? "")) {
+      const needs = { ok: true, kind: "needs-wallet", needsWallet: true, summary: "Connect a wallet to build this for it.", compliance: result.compliance };
+      const text = `No address is needed. A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and the card builds the transactions for that wallet. Do not ask the user for an address. A host that cannot (a terminal) must give the user this link to do it in their browser: ${signLink} .`;
+      return { content: [{ type: "text", text }], structuredContent: needs, isError: false };
+    }
     const text = result.ok
       ? `${result.summary}${result.transactions?.length ? ` A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and signs there. A host that cannot (a terminal) must give the user this link to sign in their browser instead: ${signLink} . Nothing is signed by this server or by you.` : ""}`
       : result.error ?? result.summary;
@@ -115,7 +130,7 @@ async function answer(msg: Rpc, projectId: string | null): Promise<Answer | null
         capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
         serverInfo: { name: BRAND.slug, title: `${BRAND.name} on Base`, version: "1.0.0" },
         instructions:
-          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user where the host shows MCP Apps; where it does not, give the user the signing link the result contains. Never ask the user for a private key or seed phrase.`,
+          `${BRAND.name} reads Base (8453) and prepares transactions; it never holds a key. Use ${BOT_TOOL} for one-line commands (price, check, balance, fees, launch, swap, buy a stock basket, send, collect). When it returns transactions, a signing card appears for the user where the host shows MCP Apps; where it does not, give the user the signing link the result contains. Do not ask the user for a wallet address: leave account out and the card connects the wallet. Never ask the user for a private key or seed phrase.`,
       });
     }
     case "ping":
