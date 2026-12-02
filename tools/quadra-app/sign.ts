@@ -415,7 +415,12 @@ window.addEventListener("message", (e) => {
   }
 });
 
-new ResizeObserver(() => hostNotify("ui/notifications/size-changed", { height: Math.ceil(document.documentElement.scrollHeight) })).observe(document.body);
+// the content's own height: documentElement.scrollHeight never drops below the frame, so the card could grow but never shrink
+let lastHeight = 0;
+new ResizeObserver(() => {
+  const height = Math.ceil(document.body.getBoundingClientRect().height);
+  if (height !== lastHeight) hostNotify("ui/notifications/size-changed", { height: (lastHeight = height) });
+}).observe(document.body);
 
 render();
 hostRequest("ui/initialize", { appInfo: { name: "quadra-sign", version: "1.0.0" }, appCapabilities: {}, protocolVersion: PROTOCOL })
