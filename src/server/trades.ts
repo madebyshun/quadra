@@ -301,17 +301,17 @@ export function powerOf(t: Trades | null, streak: number): { score: number; tier
   const hold = h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h / 24)} days`;
   const money = (v: number) => `$${Math.abs(v) >= 1000 ? `${Math.floor(Math.abs(v) / 100) / 10}k` : Math.abs(v) >= 10 ? Math.floor(Math.abs(v)) : (Math.floor(Math.abs(v) * 100) / 100).toFixed(2)}`;
   const lines: Record<string, string> = {
-    "exit liquidity": `${t.buys} buys, ${money(t.pnl ?? 0)} down. someone had to buy the top`,
+    "exit liquidity": `${t.buys.toLocaleString("en-US")} buys, ${money(t.pnl ?? 0)} down. someone had to buy the top`,
     "money printer": `${money(t.pnl ?? 0)} realized, ${t.winRate}% of sells green. the chart owes you nothing`,
     "paper hands": `median hold ${hold}. sold before the candle closed`,
     "diamond hands": `median hold ${hold}. conviction, or a lost password`,
     "stock maxxer": `${pct("stock")}% stocks. wall street, but it settles on base`,
     "ai degen": `${pct("ai")}% ai coins. let the agents cook`,
     "meme lord": `${pct("meme")}% memes. fundamentals are a vibe`,
-    "creator collector": `${t.buys} buys, ${t.sells} sells. you do not trade, you collect creators`,
+    "creator collector": `${t.buys.toLocaleString("en-US")} buys, ${t.sells.toLocaleString("en-US")} sells. you do not trade, you collect creators`,
     "clanker sniper": `${Math.round(((t.pads?.clanker ?? 0) / all) * 100)}% of its coins from clanker. first block or nothing`,
-    "full-time degen": `${t.swaps} trades in one year. sleep is not on base`,
-    "weekend trader": `${t.swaps} trades. part-time degen, full-time hope`,
+    "full-time degen": `${t.swaps.toLocaleString("en-US")} trades in one year. sleep is not on base`,
+    "weekend trader": `${t.swaps.toLocaleString("en-US")} trades. part-time degen, full-time hope`,
   };
   return { score, tier, label, line: lines[label!]! };
 }

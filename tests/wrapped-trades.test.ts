@@ -299,6 +299,7 @@ describe("levelOf and powerOf", () => {
     expect(lines({ ...base, kinds: k({ creator: 5 }) }).line).toBe("6 buys, 4 sells. you do not trade, you collect creators");
     expect(lines({ ...base, pads: { ...base.pads, clanker: 5 } }).line).toBe("50% of its coins from clanker. first block or nothing");
     expect(lines({ ...base, kinds: k({}), swaps: 100 }).line).toBe("100 trades in one year. sleep is not on base");
+    expect(lines({ ...base, kinds: k({}), swaps: 1505 }).line).toBe("1,505 trades in one year. sleep is not on base");
     expect(lines({ ...base, kinds: { ...k({}), stock: undefined } as unknown as Trades["kinds"], pads: undefined as unknown as Trades["pads"] }).line).toBe("10 trades. part-time degen, full-time hope");
     const tiers = [
       [{ swaps: 10 }, 0, "npc"],
