@@ -27,7 +27,7 @@ export function SkillForm({ skill, preset }: { skill: Skill; preset?: readonly s
   /** Required arguments filled in — the button says what is missing rather than failing on click. */
   const missing = skill.args.find((a, i) => !a.optional && values[i]!.trim() === "");
 
-  const run = async () => {
+  const run = async (args: readonly string[] = values) => {
     setBusy(true);
     setError(null);
     try {
@@ -36,7 +36,7 @@ export function SkillForm({ skill, preset }: { skill: Skill; preset?: readonly s
        * the skill with the same arguments — "space-separated" in a field means the same
        * thing it means at the prompt, and an empty optional field simply is not there.
        */
-      setReport(await skill.run(values.join(" ").trim().split(/\s+/).filter(Boolean)));
+      setReport(await skill.run(args.join(" ").trim().split(/\s+/).filter(Boolean)));
     } catch (e) {
       setReport(null);
       setError(messageOf(e));
@@ -73,6 +73,22 @@ export function SkillForm({ skill, preset }: { skill: Skill; preset?: readonly s
           />
         </label>
       ))}
+      {skill.examples ? (
+        <div className="group__row group__row--actions" role="group" aria-label="Try one">
+          <span className="dim">try:</span>
+          {skill.examples.map((x) => (
+            <button
+              type="button"
+              key={x.label}
+              className="chip"
+              disabled={busy}
+              onClick={() => (setValues(skill.args.map((_, i) => x.args[i] ?? "")), void run(x.args))}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <Gel className="mf__cta" onClick={() => void run()} disabled={busy || missing !== undefined}>
         {busy ? "Reading…" : missing ? `Enter ${missing.name}` : skill.args.length ? "Look up" : "Check now"}
       </Gel>

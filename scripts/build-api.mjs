@@ -38,6 +38,8 @@ export const FUNCTIONS = [
   // the launchpad index, kept in the project's Blob store, and the daily cron that steps it forward
   { file: "api/launchpad/[...path].js", route: "launchpad", methods: ["GET"] },
   { file: "api/cron/index.js", route: "cron", methods: ["GET"] },
+  // a Key Check link that previews itself: /k/<address> and its card /k/<address>.png (rewritten here)
+  { file: "api/k/[...path].js", route: "keycard", methods: ["GET"] },
 ];
 
 /** One function's text. */
@@ -52,13 +54,17 @@ export async function bundleFunction(fn) {
     stdin: { contents, resolveDir: ROOT, sourcefile: fn.file, loader: "js" },
     bundle: true,
     // installed on Vercel with the project's dependencies, and traced from node_modules there
-    external: ["@vercel/blob"],
+    external: ["@vercel/blob", "@resvg/resvg-js"],
+    // a share card's stylesheet means nothing on the server
+    loader: { ".css": "empty" },
     format: "esm",
     platform: "node",
     target: "node20",
     write: false,
     legalComments: "none",
-    banner: { js: BANNER },
+    // CommonJS packages (react-dom/server) still `require` Node's built-ins inside this ES module
+    banner: { js: `${BANNER}\nimport { createRequire as __createRequire } from "node:module";\nconst require = __createRequire(import.meta.url);` },
+    define: { "process.env.NODE_ENV": '"production"' },
     tsconfig: resolve(ROOT, "tsconfig.json"),
     logLevel: "silent",
   });

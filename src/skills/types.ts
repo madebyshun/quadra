@@ -58,6 +58,8 @@ export type Skill = {
   /** one line: what it answers */
   readonly summary: string;
   readonly args: readonly SkillArg[];
+  /** public examples to try in one click: a label, and the arguments it runs with */
+  readonly examples?: readonly { readonly label: string; readonly args: readonly string[] }[];
   run(args: readonly string[]): Promise<Report>;
 };
 

@@ -5,6 +5,7 @@ import { say } from "@/lib/assistant";
 import { count } from "@/lib/achievements";
 import { depthCard, DepthShare } from "@/features/panels/DepthShare";
 import { collateralCard, CollateralShare } from "@/features/panels/CollateralShare";
+import { keyCard, KeyShare } from "@/features/panels/KeyShare";
 import { ExplainReport } from "@/features/panels/ExplainReport";
 import { LoanWatch } from "@/features/loanAlerts";
 
@@ -87,14 +88,15 @@ export function ReportView({ report }: { report: Report }) {
   );
 }
 
-/** A finished Depth or Collateral report can be posted as a picture; opened on demand, so the report stays first. */
+/** A finished Depth, Collateral or Key Check report can be posted as a picture; opened on demand, so the report stays first. */
 function Shareable({ report }: { report: Report }) {
   const depth = depthCard(report);
   const loans = depth ? null : collateralCard(report);
-  return depth || loans ? (
+  const key = depth || loans ? null : keyCard(report);
+  return depth || loans || key ? (
     <details className="report__share">
       <summary>Share as a picture</summary>
-      {depth ? <DepthShare c={depth} /> : <CollateralShare c={loans!} />}
+      {depth ? <DepthShare c={depth} /> : loans ? <CollateralShare c={loans} /> : <KeyShare c={key!} />}
     </details>
   ) : null;
 }

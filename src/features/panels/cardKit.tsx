@@ -26,7 +26,7 @@ export const KIT = {
 } as const;
 
 export const SANS = "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif";
-export const SERIF = "Georgia, 'Times New Roman', serif";
+export const SERIF = "'Libre Baskerville', Georgia, 'Times New Roman', serif";
 export const MONO = "'JetBrains Mono', Menlo, Consolas, monospace";
 
 /** The pixel Macintosh mark (matching public/brand/icon.svg and OgCard.tsx). */

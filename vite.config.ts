@@ -16,6 +16,8 @@ import { cdpFacilitator, type CdpCredentials } from "./src/server/cdp";
 import { API_PATH } from "./src/server/apiPath";
 import type { apiHandler } from "./src/server/api";
 import { INDEXER_PATH } from "./src/server/indexerPath";
+import { KEY_PATH } from "./src/server/keyCardPath";
+import type { keyCardHandler } from "./src/server/keyCard";
 import type { indexerHandler } from "./src/server/indexer";
 
 /** Node plumbing: an `IncomingMessage` as a `Request`, a `Response` written back as bytes. */
@@ -62,6 +64,21 @@ function devRoutes(): Plugin {
       server.middlewares.use(WEEKEND_PATH, asMiddleware(WEEKEND_PATH, weekendHandler()));
       /** The visitor's country — Vercel's header; none on the dev server — `src/server/region.ts`. */
       server.middlewares.use(REGION_PATH, asMiddleware(REGION_PATH, regionHandler()));
+    },
+  };
+}
+
+/** A Key Check link that previews itself (`src/server/keyCard.tsx`): through the SSR loader, it draws React. */
+function devKeyCard(): Plugin {
+  return {
+    name: "dev-keycard",
+    configureServer(server) {
+      server.middlewares.use(KEY_PATH, (req, res, next) => {
+        server.ssrLoadModule("/src/server/keyCard.tsx").then(
+          (mod) => asMiddleware(KEY_PATH, (mod as { keyCardHandler: typeof keyCardHandler }).keyCardHandler())(req, res, next),
+          next,
+        );
+      });
     },
   };
 }
@@ -193,7 +210,7 @@ const UPSTREAM = "https://blueagent.dev";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot()],
+  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot(), devKeyCard()],
   /**
    * Tests read NO .env file. MEASURED 2026-09-30: once the owner put a WalletConnect id in
    * `.env.local`, Vitest loaded it and the suite's behaviour (and coverage) depended on whose

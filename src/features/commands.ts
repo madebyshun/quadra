@@ -35,6 +35,7 @@ export const SKILL_HOME: Readonly<Record<string, WindowId>> = {
   verdict: "safety",
   gate: "safety",
   sendcheck: "safety",
+  keycheck: "safety",
   radar: "research",
   forensics: "safety",
   launcher: "safety",

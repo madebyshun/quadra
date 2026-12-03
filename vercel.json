@@ -4,8 +4,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/launch.js": { "maxDuration": 60 },
-    "api/mcp.js": { "maxDuration": 60 }
+    "api/launch.js": {
+      "maxDuration": 60
+    },
+    "api/mcp.js": {
+      "maxDuration": 60
+    },
+    "api/k/[...path].js": {
+      "maxDuration": 60,
+      "includeFiles": "src/server/fonts/**"
+    }
   },
   "headers": [
     {
@@ -24,8 +32,12 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|_vercel/|llms\\.txt).*)",
+      "source": "/((?!api/|_vercel/|k/|llms\\.txt).*)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/k/:path*",
+      "destination": "/api/k/:path*"
     }
   ],
   "crons": [

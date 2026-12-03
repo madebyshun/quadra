@@ -7,6 +7,7 @@ import { stocksHandler } from "@/server/stocks";
 import { logoHandler } from "@/server/logo";
 import { weekendHandler } from "@/server/weekend";
 import { regionHandler } from "@/server/region";
+import { keyCardHandler } from "@/server/keyCard";
 import { explainHandler } from "@/server/explain";
 import { indexerHandler, INDEXER_RPC, type IndexerDeps, type Rpc } from "@/server/indexer";
 import { BASE } from "@/config/chain";
@@ -92,6 +93,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
   const explain = explainHandler({ apiKey: env.VENICE_API_KEY, model: env.VENICE_MODEL, fetchImpl });
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
   const bot = botHandler();
+  const keycard = keyCardHandler();
   // launch for you: the launch wallet's key is server-only (hard rule 14); the day's count lives in the Blob store
   const launcher = sponsor({
     key: env.LAUNCHER_PRIVATE_KEY,
@@ -110,6 +112,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     explain: (request: Request) => explain(request),
     skills: (request: Request) => skills(asSent(request)),
     bot: (request: Request) => bot(request),
+    keycard: (request: Request) => keycard(request),
     mcp: (request: Request) => mcp(request),
     launch: (request: Request) => launchForYou(request),
     launchpad: (request: Request) => launchpad(asSent(request)),

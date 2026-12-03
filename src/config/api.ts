@@ -17,6 +17,7 @@ export const SKILL_PRICES: Readonly<Record<string, bigint>> = {
   verdict: 50_000n,
   gate: 10_000n,
   sendcheck: 5_000n,
+  keycheck: 10_000n,
   forensics: 100_000n,
   launcher: 50_000n,
   radar: 20_000n,

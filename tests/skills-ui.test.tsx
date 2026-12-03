@@ -128,6 +128,16 @@ describe("ReportView", () => {
 });
 
 describe("SkillForm", () => {
+  it("offers public examples that fill the field and run in one click", async () => {
+    const probe = controlled([{ name: "address", hint: "" }, { name: "note", hint: "", optional: true }]);
+    render(<SkillForm skill={{ ...probe.skill, examples: [{ label: "vitalik.eth", args: ["0xd8dA"] }] }} />);
+    await userEvent.click(screen.getByRole("button", { name: "vitalik.eth" }));
+    expect(probe.seen).toEqual([["0xd8dA"]]);
+    expect(screen.getByLabelText("address")).toHaveValue("0xd8dA");
+    expect(screen.getByRole("button", { name: "vitalik.eth" })).toBeDisabled();
+    await probe.resolve();
+  });
+
   it("builds a field per argument, and the button names what is missing", async () => {
     const probe = controlled([
       { name: "contract", hint: "0x…" },
@@ -310,7 +320,7 @@ describe("the skill windows on the desktop", () => {
     renderAt("/?do=safety");
     await settle();
     const tabs = within(screen.getByRole("group", { name: "Check" }));
-    expect(tabs.getAllByRole("button").map((b) => b.textContent)).toEqual(["Token Verdict", "Send Check", "Launch Forensics", "Launcher", "Token Gate"]);
+    expect(tabs.getAllByRole("button").map((b) => b.textContent)).toEqual(["Token Verdict", "Send Check", "Key Check", "Launch Forensics", "Launcher", "Token Gate"]);
   });
 
   it("opens Check straight onto the Token Verdict", async () => {

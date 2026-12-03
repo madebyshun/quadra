@@ -37,6 +37,7 @@ import { gateSkill } from "@/skills/gate";
 import { forensicsSkill } from "@/skills/forensics";
 import { launcherSkill } from "@/skills/launcher";
 import { sendCheckSkill } from "@/skills/sendcheck";
+import { keyCheckSkill } from "@/skills/keycheck";
 import { ExplorePanel } from "@/features/panels/ExplorePanel";
 
 /**
@@ -90,7 +91,7 @@ const BUILT: Partial<Record<Feature["id"], () => ReactNode>> = {
   terminal: () => <TerminalPanel />,
   research: () => <SkillWindow label="Research" window="research" skills={[radarSkill, collateralSkill, depthSkill]} />,
   // ONE window to check anything (2026-10-29): a token, a recipient, a launch, a launcher
-  safety: () => <SkillWindow label="Check" window="safety" skills={[verdictSkill, sendCheckSkill, forensicsSkill, launcherSkill, gateSkill]} />,
+  safety: () => <SkillWindow label="Check" window="safety" skills={[verdictSkill, sendCheckSkill, keyCheckSkill, forensicsSkill, launcherSkill, gateSkill]} />,
   markets: () => <MarketsPanel />,
   trade: () => <MarketsPanel />,
   send: () => <SendPanel />,

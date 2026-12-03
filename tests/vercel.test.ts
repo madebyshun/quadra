@@ -20,6 +20,7 @@ describe("the production routes", () => {
     expect((await r.logo(new Request("https://x/api/logo/0x6F18277E5566090Ad8Ab35e401ce9155739BFb07"))).status).toBe(403);
     expect((await r.explain(new Request("https://x/api/explain", { method: "POST", headers: { "x-quadra": "1" } }))).status).toBe(503);
     expect((await r.bot(new Request("https://x/api/bot"))).status).toBe(200);
+    expect((await r.keycard(new Request("https://x/k/not-an-address"))).status).toBe(404);
     expect((await r.mcp(new Request("https://x/api/mcp", { method: "OPTIONS" }))).status).toBe(204);
     // launch for you waits on the launch wallet's key, and says so before reading anything
     const launch = await r.launch(new Request("https://x/api/launch", { method: "POST", body: JSON.stringify({ command: "launch x", feeWallet: "nope" }) }));

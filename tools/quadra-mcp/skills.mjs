@@ -1238,14 +1238,14 @@ function pad(hexOrBytes, { dir, size: size2 = 32 } = {}) {
 function padHex(hex_, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
     return hex_;
-  const hex = hex_.replace("0x", "");
-  if (hex.length > size2 * 2)
+  const hex2 = hex_.replace("0x", "");
+  if (hex2.length > size2 * 2)
     throw new SizeExceedsPaddingSizeError({
-      size: Math.ceil(hex.length / 2),
+      size: Math.ceil(hex2.length / 2),
       targetSize: size2,
       type: "hex"
     });
-  return `0x${hex[dir === "right" ? "padEnd" : "padStart"](size2 * 2, "0")}`;
+  return `0x${hex2[dir === "right" ? "padEnd" : "padStart"](size2 * 2, "0")}`;
 }
 function padBytes(bytes, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
@@ -1328,21 +1328,21 @@ function assertSize(hexOrBytes, { size: size2 }) {
       maxSize: size2
     });
 }
-function hexToBigInt(hex, opts = {}) {
+function hexToBigInt(hex2, opts = {}) {
   const { signed: signed2 } = opts;
   if (opts.size)
-    assertSize(hex, { size: opts.size });
-  const value2 = BigInt(hex);
+    assertSize(hex2, { size: opts.size });
+  const value2 = BigInt(hex2);
   if (!signed2)
     return value2;
-  const size2 = Math.ceil((hex.length - 2) / 2);
+  const size2 = Math.ceil((hex2.length - 2) / 2);
   const max = (1n << BigInt(size2) * 8n - 1n) - 1n;
   if (value2 <= max)
     return value2;
   return value2 - BigInt(`0x${"f".padStart(size2 * 2, "f")}`) - 1n;
 }
-function hexToNumber(hex, opts = {}) {
-  const value2 = hexToBigInt(hex, opts);
+function hexToNumber(hex2, opts = {}) {
+  const value2 = hexToBigInt(hex2, opts);
   const number = Number(value2);
   if (!Number.isSafeInteger(number))
     throw new IntegerOutOfRangeError({
@@ -1374,24 +1374,24 @@ function toHex(value2, opts = {}) {
   return bytesToHex(value2, opts);
 }
 function boolToHex(value2, opts = {}) {
-  const hex = `0x${Number(value2)}`;
+  const hex2 = `0x${Number(value2)}`;
   if (typeof opts.size === "number") {
-    assertSize(hex, { size: opts.size });
-    return pad(hex, { size: opts.size });
+    assertSize(hex2, { size: opts.size });
+    return pad(hex2, { size: opts.size });
   }
-  return hex;
+  return hex2;
 }
 function bytesToHex(value2, opts = {}) {
   let string = "";
   for (let i = 0; i < value2.length; i++) {
     string += hexes[value2[i]];
   }
-  const hex = `0x${string}`;
+  const hex2 = `0x${string}`;
   if (typeof opts.size === "number") {
-    assertSize(hex, { size: opts.size });
-    return pad(hex, { dir: "right", size: opts.size });
+    assertSize(hex2, { size: opts.size });
+    return pad(hex2, { dir: "right", size: opts.size });
   }
-  return hex;
+  return hex2;
 }
 function numberToHex(value_, opts = {}) {
   const { signed: signed2, size: size2 } = opts;
@@ -1416,10 +1416,10 @@ function numberToHex(value_, opts = {}) {
       value: `${value_}${suffix}`
     });
   }
-  const hex = `0x${(signed2 && value2 < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value2) : value2).toString(16)}`;
+  const hex2 = `0x${(signed2 && value2 < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value2) : value2).toString(16)}`;
   if (size2)
-    return pad(hex, { size: size2 });
-  return hex;
+    return pad(hex2, { size: size2 });
+  return hex2;
 }
 function stringToHex(value_, opts = {}) {
   const value2 = encoder.encode(value_);
@@ -1466,12 +1466,12 @@ function charCodeToBase16(char) {
   return void 0;
 }
 function hexToBytes(hex_, opts = {}) {
-  let hex = hex_;
+  let hex2 = hex_;
   if (opts.size) {
-    assertSize(hex, { size: opts.size });
-    hex = pad(hex, { dir: "right", size: opts.size });
+    assertSize(hex2, { size: opts.size });
+    hex2 = pad(hex2, { dir: "right", size: opts.size });
   }
-  let hexString = hex.slice(2);
+  let hexString = hex2.slice(2);
   if (hexString.length % 2)
     hexString = `0${hexString}`;
   const length = hexString.length / 2;
@@ -1487,8 +1487,8 @@ function hexToBytes(hex_, opts = {}) {
   return bytes;
 }
 function numberToBytes(value2, opts) {
-  const hex = numberToHex(value2, opts);
-  return hexToBytes(hex);
+  const hex2 = numberToHex(value2, opts);
+  return hexToBytes(hex2);
 }
 function stringToBytes(value2, opts = {}) {
   const bytes = encoder2.encode(value2);
@@ -2777,8 +2777,8 @@ var init_cursor2 = __esm({
 function bytesToBigInt(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex = bytesToHex(bytes);
-  return hexToBigInt(hex, opts);
+  const hex2 = bytesToHex(bytes);
+  return hexToBigInt(hex2, opts);
 }
 function bytesToBool(bytes_, opts = {}) {
   let bytes = bytes_;
@@ -2793,8 +2793,8 @@ function bytesToBool(bytes_, opts = {}) {
 function bytesToNumber(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex = bytesToHex(bytes);
-  return hexToNumber(hex, opts);
+  const hex2 = bytesToHex(bytes);
+  return hexToNumber(hex2, opts);
 }
 function bytesToString(bytes_, opts = {}) {
   let bytes = bytes_;
@@ -3486,6 +3486,7 @@ function namehash(name) {
 
 // node_modules/viem/_esm/index.js
 init_abis();
+init_decodeAbiParameters();
 init_decodeFunctionData();
 init_decodeFunctionResult();
 init_encodeAbiParameters();
@@ -3817,8 +3818,8 @@ function toChecksumAddress(value2) {
   }
   return out;
 }
-function carriesChecksum(hex) {
-  return hex !== hex.toLowerCase() && hex !== hex.toUpperCase();
+function carriesChecksum(hex2) {
+  return hex2 !== hex2.toLowerCase() && hex2 !== hex2.toUpperCase();
 }
 function notAnAddress(value2) {
   return `That is not a 20-byte hex address: "${value2}". Chain plus address identifies an account; a name or a ticker never does.`;
@@ -3828,9 +3829,9 @@ function checkAddress(value2) {
   if (!hasAddressShape(trimmed)) {
     return { kind: "malformed", why: notAnAddress(trimmed) };
   }
-  const hex = trimmed.slice(2);
-  const lowercased = `0x${hex.toLowerCase()}`;
-  if (!carriesChecksum(hex)) {
+  const hex2 = trimmed.slice(2);
+  const lowercased = `0x${hex2.toLowerCase()}`;
+  if (!carriesChecksum(hex2)) {
     return { kind: "unchecked", address: lowercased };
   }
   if (toChecksumAddress(trimmed) !== trimmed) {
@@ -4657,6 +4658,31 @@ function partyOf(v) {
     isContract: v.is_contract === true
   };
 }
+function parseTokenBalances(body) {
+  const out = [];
+  for (const item of listOf(body)) {
+    const token = objAt(item, "token");
+    const address = strOf(token.address_hash);
+    const decimals = numOf(token.decimals);
+    const raw = bigOf(isObj(item) ? item.value : null);
+    if (token.type !== "ERC-20" || !address || decimals === null || raw === null) continue;
+    out.push({
+      token: address,
+      symbol: strOf(token.symbol) ?? "?",
+      name: strOf(token.name) ?? "?",
+      decimals,
+      raw,
+      price: numOf(token.exchange_rate)
+    });
+  }
+  return out;
+}
+function priced(balances) {
+  return balances.filter((b) => b.price !== null && b.raw > 0n).map((b) => ({ token: b, value: Number(b.raw) / 10 ** b.decimals * b.price })).sort((a, b) => b.value - a.value);
+}
+async function tokenBalances(address) {
+  return parseTokenBalances(await getJson(SERVICE, `${BLOCKSCOUT}/addresses/${address}/token-balances`));
+}
 function parseToken(body) {
   if (!isObj(body)) return null;
   const address = strOf(body.address_hash);
@@ -5359,13 +5385,13 @@ async function radar(minutes) {
   const newest = [...new Map(launches.map((l) => [l.token, l])).values()];
   const batches = [];
   for (let i = 0; i < Math.min(newest.length, PRICED); i += BATCH) batches.push(newest.slice(i, i + BATCH).map((l) => l.token));
-  let priced = null;
+  let priced2 = null;
   try {
-    priced = (await Promise.all(batches.map(marketsOf))).flat();
+    priced2 = (await Promise.all(batches.map(marketsOf))).flat();
   } catch {
-    priced = null;
+    priced2 = null;
   }
-  const byPool = new Map((priced ?? []).flatMap((m) => m.pair ? [[m.pair.toLowerCase(), m]] : []));
+  const byPool = new Map((priced2 ?? []).flatMap((m) => m.pair ? [[m.pair.toLowerCase(), m]] : []));
   const marketOf = (l) => byPool.get(l.pool) ?? null;
   const counts = /* @__PURE__ */ new Map();
   for (const l of launches) counts.set(l.hook, (counts.get(l.hook) ?? 0) + 1);
@@ -5386,7 +5412,7 @@ async function radar(minutes) {
   const busiest = busy.map((h) => `${padName(h, infos.get(h) ?? null)} ${counts.get(h)}`).join(", ");
   const rows = [
     row("Pools opened", launches.length ? `${launches.length} on Uniswap v4 in the last ${minutes} min \u2014 ${busiest}` : `none on Uniswap v4 in the last ${minutes} min`),
-    ...priced === null ? [row("Trading", "not checked \u2014 DexScreener could not be read", { tone: "warn" })] : [row("Trading", `${traded} of ${newest.length} new tokens have trades`)],
+    ...priced2 === null ? [row("Trading", "not checked \u2014 DexScreener could not be read", { tone: "warn" })] : [row("Trading", `${traded} of ${newest.length} new tokens have trades`)],
     ...shown.map((l) => launchRow(scoreLaunch(l, marketOf(l), infos.get(l.hook) ?? null), pad3(l), latest))
   ];
   return {
@@ -5465,10 +5491,10 @@ function summarize(address, factory, history) {
 async function poolLaunch(pool, createdAt) {
   const block = BigInt(blockAt(Math.floor(createdAt / 1e3)));
   const slack = BigInt(BLOCK_SLACK);
-  const hex = (n) => `0x${(n < 0n ? 0n : n).toString(16)}`;
+  const hex2 = (n) => `0x${(n < 0n ? 0n : n).toString(16)}`;
   const probe = async (from, to) => {
     const logs = await rpcOn(BASE.name, ARCHIVE_RPC, "eth_getLogs", [
-      { address: UNISWAP_V4_POOL_MANAGER, topics: [INITIALIZE_TOPIC, pool], fromBlock: hex(from), toBlock: hex(to) }
+      { address: UNISWAP_V4_POOL_MANAGER, topics: [INITIALIZE_TOPIC, pool], fromBlock: hex2(from), toBlock: hex2(to) }
     ]);
     const first = listOf(logs)[0];
     return isObj(first) ? strOf(first.transactionHash) : null;
@@ -8154,14 +8180,14 @@ async function rangeOf(pairs, now) {
   return { from, to: Math.min(latest, blockAt(timeOf(from) + WINDOW_SECONDS) - 1) };
 }
 async function walletOf(address, token) {
-  const [nonce, code, holds] = await Promise.all([
+  const [nonce2, code, holds] = await Promise.all([
     rpc("eth_getTransactionCount", [address, "latest"]).then((n) => Number(quantity(n, "a nonce")), () => null),
     rpc("eth_getCode", [address, "latest"]).then((c) => String(c), () => void 0),
     ethCall(token, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [address] })).then((d) => BigInt(d), () => null)
   ]);
   const delegate = code === void 0 ? void 0 : /^0xef0100[0-9a-f]{40}$/i.test(code) ? toChecksumAddress(`0x${code.slice(8)}`) : null;
   const codeTag = code === void 0 ? void 0 : code === "0x" || delegate ? null : code.slice(0, 26);
-  return { address, nonce, delegate, codeTag, holds };
+  return { address, nonce: nonce2, delegate, codeTag, holds };
 }
 async function forensics(input, now) {
   const token = toChecksumAddress(assertChecksummedAddress(input.trim(), "Token"));
@@ -9027,8 +9053,261 @@ var depthSkill = {
   run: ([input = ""]) => depthReport(input)
 };
 
+// src/skills/keycheck.ts
+var OTHER_CHAINS = [
+  // MEASURED 2026-12-03: each answers eth_getTransactionCount with access-control-allow-origin: *
+  { name: "Ethereum", rpc: ["https://ethereum-rpc.publicnode.com"] },
+  { name: "OP Mainnet", rpc: ["https://optimism-rpc.publicnode.com"] },
+  { name: "Arbitrum One", rpc: ["https://arbitrum-one-rpc.publicnode.com"] }
+];
+var MAX_OWNERS = 8;
+var SELECTOR = {
+  getOwners: "0xa0e67e2b",
+  getThreshold: "0xe75235b8",
+  nextOwnerIndex: "0xd948fd2e",
+  ownerAtIndex: "0x8ea69029"
+};
+var nonce = (v) => quantity(v, "the transaction count");
+async function sentFrom(address, chains = ["Base", ...OTHER_CHAINS.map((c) => c.name)]) {
+  return Promise.all(
+    chains.map(async (chain) => {
+      const other = OTHER_CHAINS.find((c) => c.name === chain);
+      const params = [address, "latest"];
+      try {
+        const v = other ? await rpcOn(chain, other.rpc, "eth_getTransactionCount", params) : await rpc("eth_getTransactionCount", params);
+        return { chain, count: nonce(v) };
+      } catch {
+        return { chain, count: null };
+      }
+    })
+  );
+}
+function ownerOf(hex2) {
+  const bytes = (hex2.length - 2) / 2;
+  if (bytes === 32) return { kind: "address", address: toChecksumAddress(`0x${hex2.slice(-40)}`) };
+  if (bytes === 64) return { kind: "passkey" };
+  return { kind: "unknown", bytes };
+}
+var uint = (i) => i.toString(16).padStart(64, "0");
+async function readSafe(address) {
+  try {
+    const [owners] = decodeAbiParameters([{ type: "address[]" }], await ethCall(address, SELECTOR.getOwners));
+    const [threshold] = decodeAbiParameters([{ type: "uint256" }], await ethCall(address, SELECTOR.getThreshold));
+    return owners.length > 0 ? { owners: owners.map((o) => toChecksumAddress(o)), threshold } : null;
+  } catch {
+    return null;
+  }
+}
+async function readSmartWallet(address) {
+  try {
+    const [next] = decodeAbiParameters([{ type: "uint256" }], await ethCall(address, SELECTOR.nextOwnerIndex));
+    const n = Number(next < BigInt(MAX_OWNERS) ? next : BigInt(MAX_OWNERS));
+    const raw = await Promise.all(Array.from({ length: n }, (_, i) => ethCall(address, `${SELECTOR.ownerAtIndex}${uint(i)}`)));
+    const owners = raw.map((r) => decodeAbiParameters([{ type: "bytes" }], r)[0]).filter((b) => b !== "0x").map(ownerOf);
+    return owners.length > 0 ? { owners, more: next > BigInt(MAX_OWNERS) } : null;
+  } catch {
+    return null;
+  }
+}
+async function controlOf(address, kind) {
+  if (kind.kind !== "contract") return kind;
+  const safe = await readSafe(address);
+  if (safe) return { kind: "safe", ...safe };
+  const sw = await readSmartWallet(address);
+  return sw ? { kind: "smart-wallet", ...sw } : { kind: "contract" };
+}
+var chainsText = (sent) => sent.map((s) => s.chain).join(", ");
+function keyRow(label, sent) {
+  const seen = sent.filter((s) => s.count !== null && s.count > 0n);
+  if (seen.length > 0) {
+    return row(label, `public key on chain: sent ${seen.map((s) => `${String(s.count)} tx on ${s.chain}`).join(", ")}`, { tone: "warn" });
+  }
+  const unread = sent.filter((s) => s.count === null);
+  const read4 = sent.filter((s) => s.count !== null);
+  if (unread.length === 0) return row(label, `no public key seen: nothing sent on ${chainsText(sent)}`, { tone: "ok" });
+  return row(label, `nothing sent on ${read4.length ? chainsText(read4) : "any chain read"}; not checked on ${chainsText(unread)}`, { tone: "warn" });
+}
+async function addressOwnerRow(label, owner, account) {
+  if (owner.toLowerCase() === account.toLowerCase()) return row(label, "the wallet itself (an internal owner)");
+  const kind = await accountKind(owner).catch(() => null);
+  if (kind?.kind === "contract") return row(label, `${short(owner)}, a contract: its own controls are not read here`, { href: explorer.address(owner) });
+  const r = keyRow(label, await sentFrom(owner, ["Base", "Ethereum"]));
+  return { ...r, value: `${short(owner)}: ${r.value}`, href: explorer.address(owner), next: `keycheck ${owner}` };
+}
+var PASSKEY = "passkey (P-256): its public key is stored in this wallet on chain, and P-256 is an elliptic curve too";
+async function ownerRows(control, account) {
+  if (control.kind === "safe") return Promise.all(control.owners.slice(0, MAX_OWNERS).map((o, i) => addressOwnerRow(`Owner ${i + 1}`, o, account)));
+  if (control.kind !== "smart-wallet") return [];
+  return Promise.all(
+    control.owners.map((o, i) => {
+      const label = `Owner ${i + 1}`;
+      if (o.kind === "address") return addressOwnerRow(label, o.address, account);
+      if (o.kind === "passkey") return Promise.resolve(row(label, PASSKEY, { tone: "warn" }));
+      return Promise.resolve(row(label, `${o.bytes} bytes this check does not recognise: not checked`, { tone: "warn" }));
+    })
+  );
+}
+function whatRow(control) {
+  switch (control.kind) {
+    case "wallet":
+      return row("What it is", "a wallet (EOA): one private key controls it");
+    case "delegated":
+      return row("What it is", `a wallet with an EIP-7702 delegation to ${short(control.to)}: the original key still signs, and can re-delegate`, { tone: "warn" });
+    case "safe":
+      return row("What it is", `a Safe, ${String(control.threshold)} of ${control.owners.length} owners: as exposed as the keys of its owners`);
+    case "smart-wallet":
+      return row("What it is", `a Coinbase Smart Wallet, ${control.owners.length} owner${control.owners.length === 1 ? "" : "s"}${control.more ? ` (first ${MAX_OWNERS} read)` : ""}: as exposed as its owners`);
+    case "contract":
+      return row("What it is", "a contract this check does not recognise: who controls it is not checked", { tone: "warn" });
+  }
+}
+var HISTORY_RPC = ["https://mainnet.base.org", "https://base.drpc.org"];
+var ETH_HISTORY_RPC = ["https://eth.drpc.org", "https://1rpc.io/eth"];
+var HISTORY_CHAINS = [
+  { name: "Base", id: 8453, rpcs: HISTORY_RPC },
+  { name: "Ethereum", id: 1, rpcs: ETH_HISTORY_RPC }
+];
+var hex = (n) => `0x${n.toString(16)}`;
+function signerIn(txs, address, delegate, chainId = 8453) {
+  const me = address.toLowerCase();
+  const own = txs.find((t) => isObj(t) && strOf(t.from)?.toLowerCase() === me);
+  if (isObj(own)) return { tx: strOf(own.hash), how: "sent" };
+  if (delegate === null) return { tx: null, how: "unknown" };
+  const d = delegate.toLowerCase();
+  const hits = txs.filter(
+    (t) => listOf(isObj(t) ? t.authorizationList : null).some((a) => isObj(a) && strOf(a.address)?.toLowerCase() === d && Number(a.chainId) === chainId)
+  );
+  return { tx: hits.length === 1 ? strOf(hits[0].hash) : null, how: "authorized" };
+}
+async function firstSigned(address, chain = HISTORY_CHAINS[0]) {
+  const hist = (method, params) => rpcOn(chain.name, chain.rpcs, method, params);
+  const latest = Number(quantity(await hist("eth_blockNumber", []), "the block number"));
+  let lo = 0;
+  let hi = latest;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (nonce(await hist("eth_getTransactionCount", [address, hex(mid)])) >= 1n) hi = mid;
+    else lo = mid + 1;
+  }
+  const read4 = await hist("eth_getBlockByNumber", [hex(lo), true]);
+  const block = isObj(read4) ? read4 : {};
+  const time = Number(quantity(block.timestamp, "the block time")) * 1e3;
+  const txs = listOf(block.transactions);
+  const sent = txs.some((t) => isObj(t) && strOf(t.from)?.toLowerCase() === address.toLowerCase());
+  const code = sent ? null : kindOfCode(hexData(await hist("eth_getCode", [address, hex(lo)]), "the account's code"));
+  return { block: lo, time, chain: chain.name, ...signerIn(txs, address, code?.kind === "delegated" ? code.to : null, chain.id) };
+}
+function ageText(since, now) {
+  const days = Math.max(0, Math.floor((now - since) / 864e5));
+  if (days === 0) return "under a day";
+  if (days < 60) return `${days} day${days === 1 ? "" : "s"}`;
+  const a = new Date(since);
+  const b = new Date(now);
+  const months = (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + b.getUTCMonth() - a.getUTCMonth() - (b.getUTCDate() < a.getUTCDate() ? 1 : 0);
+  if (months < 24) return `${months} months`;
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return `${y} years${m ? ` ${m} month${m === 1 ? "" : "s"}` : ""}`;
+}
+var dayText = (ms) => new Date(ms).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
+async function earliestSigned(address, sent) {
+  const chains = HISTORY_CHAINS.filter((c) => (sent.find((s) => s.chain === c.name)?.count ?? 0n) > 0n);
+  const found = await Promise.all(chains.map((c) => firstSigned(address, c).catch(() => null)));
+  return found.reduce((a, b) => b !== null && (a === null || b.time < a.time) ? b : a, null);
+}
+function sinceRow(first, now) {
+  if (first === null) return row("Public since", "not checked: the chains' history could not be read", { tone: "warn" });
+  const chain = first.chain ?? "Base";
+  const what = first.how === "sent" ? "its first transaction" : first.how === "authorized" ? "an EIP-7702 authorization it signed, sent by another account" : "its first signature";
+  return row("Public since", `${dayText(first.time)} on ${chain} (${ageText(first.time, now)}): ${what}, block ${first.block.toLocaleString("en-US")}`, {
+    tone: "warn",
+    ...first.tx ? { href: chain === "Base" ? explorer.tx(first.tx) : `https://etherscan.io/tx/${first.tx}` } : {}
+  });
+}
+var TOP_TOKENS = 3;
+function heldRow(eth, ethPrice, tokens) {
+  const parts = [];
+  let total = 0;
+  if (eth === null) parts.push("ETH not checked");
+  else {
+    const n = Number(eth) / 1e18;
+    if (ethPrice !== null) total += n * ethPrice;
+    parts.push(`${tokenAmount(eth, 18)} ETH${ethPrice !== null && eth > 0n ? ` (${usd(n * ethPrice)})` : ""}`);
+  }
+  if (tokens === null) parts.push("tokens not checked");
+  else {
+    const list = priced(tokens);
+    for (const p of list) total += p.value;
+    parts.push(...list.slice(0, TOP_TOKENS).map((p) => `${p.token.symbol} ${usd(p.value)}`));
+    if (list.length > TOP_TOKENS) parts.push(`+${list.length - TOP_TOKENS} more priced`);
+  }
+  const unread = eth === null || tokens === null || ethPrice === null;
+  return row("Held on Base", `${unread ? "at least " : ""}${usd(total)}: ${parts.join(", ")}`, unread ? { tone: "warn" } : {});
+}
+function upgradeNote(control) {
+  if (control.kind === "wallet" || control.kind === "delegated") {
+    return "For long-term holdings, a fresh address that has never signed anything keeps its public key behind a hash. Wallets made from a recovery phrase have more options in Ethereum's proposed emergency plans than a bare private key.";
+  }
+  if (control.kind === "contract") return "Read the contract's own code to see who can move what it holds.";
+  return "A smart wallet can swap its owners without moving its funds: the likely upgrade path once post-quantum signers ship through account abstraction.";
+}
+async function keyCheck(text) {
+  const target = await resolveTarget(text, "Address");
+  const address = target.address;
+  const [kind, sent, balance, ethPrice, tokens] = await Promise.all([
+    accountKind(address).catch(() => null),
+    sentFrom(address),
+    rpc("eth_getBalance", [address, "latest"]).then((v) => quantity(v, "the ETH balance")).catch(() => null),
+    ethUsd(),
+    tokenBalances(address).catch(() => null)
+  ]);
+  const body = [];
+  if (target.via) body.push(row("Name", `${target.via} resolves to this address`));
+  let control = null;
+  if (kind === null) {
+    body.push(row("What it is", "not checked: the account's code could not be read", { tone: "warn" }));
+  } else {
+    control = await controlOf(address, kind);
+    body.push(whatRow(control));
+    if (control.kind === "wallet" || control.kind === "delegated") {
+      body.push(keyRow("Public key", sent));
+      if (sent.some((s) => HISTORY_CHAINS.some((c) => c.name === s.chain) && (s.count ?? 0n) > 0n)) body.push(sinceRow(await earliestSigned(address, sent), Date.now()));
+    }
+    body.push(...await ownerRows(control, address));
+  }
+  body.push(heldRow(balance, ethPrice, tokens));
+  const exposed = body.some((r) => r.tone === "warn");
+  const verdict = exposed ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is broken today.", { tone: "warn" }) : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
+  return {
+    title: `Key Check \u2014 ${address}`,
+    rows: [verdict, row("Address", address, { href: explorer.address(address) }), ...body],
+    notes: [
+      "Nothing here means a key can be broken today. It shows which keys are already public, the ones first in line if elliptic-curve signatures ever fall, to a quantum computer or anything else.",
+      "Not seen is not never: a key is also revealed by any off-chain signature (sign-in, permits, marketplace orders) and by transactions on chains not read here.",
+      control ? upgradeNote(control) : "Try again when Base answers.",
+      "Read only: no wallet connection, nothing signed. Anyone asking for your recovery phrase to make you quantum-safe is a scammer."
+    ],
+    sources: ["Base (account code, owners, transaction count, ETH balance, past blocks via mainnet.base.org and drpc)", "Blockscout (token balances and prices)", "DexScreener (ETH price)", `${OTHER_CHAINS.map((c) => c.name).join(", ")} (transaction count, via publicnode)`],
+    next: [{ label: "Its profile", command: `profile ${address}` }]
+  };
+}
+var KNOWN = {
+  "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045": "vitalik.eth",
+  "0x2211d1D0020DAEA8039E46Cf1367962070d77DA9": "jesse.base.eth",
+  "0x000000000000000000000000000000000000dEaD": "the burn address"
+};
+var keyCheckSkill = {
+  id: "keycheck",
+  title: "Key Check",
+  summary: "Is this wallet's public key already on chain? Reads Base, Ethereum, OP and Arbitrum, and the owners behind a Safe or Coinbase Smart Wallet.",
+  args: [{ name: "address", hint: "0x\u2026 or name.base.eth" }],
+  // well-known public wallets (2026-12-03): checking someone else's wallet, with no connect, is what people share
+  examples: Object.entries(KNOWN).map(([address, label]) => ({ label, args: [address] })),
+  run: ([address = ""]) => keyCheck(address)
+};
+
 // src/skills/index.ts
-var SKILLS = [verdictSkill, gateSkill, radarSkill, forensicsSkill, launcherSkill, sendCheckSkill, collateralSkill, depthSkill, prepareLaunchSkill];
+var SKILLS = [verdictSkill, gateSkill, radarSkill, forensicsSkill, launcherSkill, sendCheckSkill, keyCheckSkill, collateralSkill, depthSkill, prepareLaunchSkill];
 var MARK = { ok: "\u2713", warn: "!", bad: "\u2717" };
 function reportText(report) {
   const width = Math.min(34, Math.max(...report.rows.map((r) => r.label.length), 8) + 2);
