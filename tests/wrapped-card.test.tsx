@@ -169,14 +169,14 @@ describe("the card's words", () => {
   });
 
   it("shares Base Wrapped's own link, never the wallet's, and posts the year in its own figures", () => {
-    expect(wrapHome("https://q.xyz")).toBe("https://q.xyz/w");
-    expect(wrapHome()).toBe(`${window.location.origin}/w`);
+    expect(wrapHome("https://q.xyz")).toBe("https://q.xyz/base-wrapped-2026");
+    expect(wrapHome()).toBe(`${window.location.origin}/base-wrapped-2026`);
     const post = decodeURIComponent(wrapPost(RICH, "https://q.xyz"));
     expect(post).toContain("jesse.base.eth's 2026 on base: power level 9,000, money printer, top 0.2% of active base wallets");
     expect(post).toContain("- 1,500 trades, +$32k realized");
     expect(post).toContain("- best x: 140x on $ZORA");
     expect(post).toContain("- 3 fake tokens sent to it");
-    expect(post.endsWith("what were you? https://q.xyz/w")).toBe(true);
+    expect(post.endsWith("what were you? https://q.xyz/base-wrapped-2026")).toBe(true);
     expect(post.toLowerCase()).not.toContain(RICH.address.toLowerCase());
     const quiet = decodeURIComponent(wrapPost({ ...EMPTY, streak: undefined as never }));
     expect(quiet).toContain("power level 0, the ghost");

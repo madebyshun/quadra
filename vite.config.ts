@@ -17,7 +17,7 @@ import { API_PATH } from "./src/server/apiPath";
 import type { apiHandler } from "./src/server/api";
 import { INDEXER_PATH } from "./src/server/indexerPath";
 import { KEY_PATH } from "./src/server/keyCardPath";
-import { WRAP_PATH } from "./src/server/wrapPath";
+import { WRAP_HOME, WRAP_PATH } from "./src/server/wrapPath";
 import type { keyCardHandler } from "./src/server/keyCard";
 import type { indexerHandler } from "./src/server/indexer";
 
@@ -89,6 +89,13 @@ function devWrapped(env: Record<string, string>): Plugin {
   return {
     name: "dev-wrapped",
     configureServer(server) {
+      // the shared link, a page of its own
+      server.middlewares.use(WRAP_HOME, (req, res, next) => {
+        server.ssrLoadModule("/src/server/wrappedCard.tsx").then((card) => {
+          const { wrappedCardHandler } = card as typeof import("./src/server/wrappedCard");
+          asMiddleware(WRAP_HOME, wrappedCardHandler({ wrap: null }))(req, res, next);
+        }, next);
+      });
       server.middlewares.use(WRAP_PATH, (req, res, next) => {
         Promise.all([server.ssrLoadModule("/src/server/wrappedCard.tsx"), server.ssrLoadModule("/src/server/wrapped.ts")]).then(([card, data]) => {
           const { wrappedCardHandler } = card as typeof import("./src/server/wrappedCard");

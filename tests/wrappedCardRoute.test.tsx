@@ -22,12 +22,22 @@ describe("the Base Wrapped link", () => {
     expect(await (await handle(get(`/w/${A}-3/`, { host: "h" }))).text()).toContain(`http://h/w/${A}-3.png`);
     expect(wrapPage(A, "http://x")).toContain(`http://x/w/${A}.png`);
     // the shared link: Base Wrapped's own picture, and the window opens empty
-    for (const path of ["/w", "/w/"]) {
+    for (const path of ["/base-wrapped-2026", "/base-wrapped-2026/"]) {
       const home = await (await handle(get(path, { host: "h" }))).text();
       expect(home).toContain('<meta property="og:image" content="http://h/og/wrapped.png">');
-      expect(home).toContain('<meta property="og:url" content="http://h/w">');
+      expect(home).toContain('<meta property="og:url" content="http://h/base-wrapped-2026">');
       expect(home).toContain("url=http://h/?do=wrapped\"");
     }
+  });
+
+  it("is reached on Vercel: the page catch-all leaves the shared link to the function", async () => {
+    // MEASURED 2026-12-04: "/w" fell to the catch-all and previewed the home page's card
+    const { readFileSync } = await import("node:fs");
+    const config = JSON.parse(readFileSync("vercel.json", "utf8")) as { rewrites: { source: string; destination: string }[] };
+    const all = new RegExp(`^${config.rewrites[0]!.source}$`);
+    expect(all.test("/base-wrapped-2026")).toBe(false);
+    expect(all.test("/about")).toBe(true);
+    expect(config.rewrites).toContainEqual({ source: "/base-wrapped-2026", destination: "/api/w/home" });
   });
 
   it("takes a bare address only", async () => {

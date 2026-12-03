@@ -7,7 +7,7 @@ import { DotsPattern, Footer, KIT, MONO, PixelMark, SANS, Selected, Win } from "
 import type { Wrapped } from "@/server/wrapped";
 import { WRAPPED_PERSONAS, YEAR } from "@/server/wrapped";
 import { KINDS, MIN_X_COST, PADS, powerOf, type Kind, type Pad } from "@/server/trades";
-import { WRAP_PATH } from "@/server/wrapPath";
+import { WRAP_HOME } from "@/server/wrapPath";
 
 /**
  * Base Wrapped's slides (2026-12-03; the owner: "the card is ugly", then "make it more viral"). A story of
@@ -66,7 +66,7 @@ export function keyLine(w: Wrapped): { stamp: string; line: string } {
 }
 
 /** The link every share uses: Base Wrapped itself, naming no wallet (the owner 2026-12-04). */
-export const wrapHome = (origin: string = window.location.origin): string => `${origin}${WRAP_PATH}`;
+export const wrapHome = (origin: string = window.location.origin): string => `${origin}${WRAP_HOME}`;
 
 export function wrapPost(w: Wrapped, origin?: string): string {
   const who = w.name ?? short(w.address);
@@ -352,7 +352,7 @@ function Story({ w, i, children }: { w: Wrapped; i: number; children: ReactNode 
         {children}
         <rect x={X0} y={1712} width={CW} height="3" fill={C.ink} />
         <rect x={X0} y={1736} width="18" height="18" fill={C.desk} />
-        <Mono x={X0 + 32} y={1754} text={`${BRAND.domain}/w`} size={24} bold />
+        <Mono x={X0 + 32} y={1754} text={`${BRAND.domain}${WRAP_HOME}`} size={24} bold />
         <Mono x={X0 + CW} y={1754} text={`${i + 1} / ${SLIDES}`} size={24} bold anchor="end" />
       </Win>
       {Array.from({ length: SLIDES }, (_, k) => (
@@ -897,7 +897,7 @@ export function WrappedOg({ w }: { w: Wrapped }) {
           </Tile>
         ))}
       </Win>
-      <Footer x={40} y={CARD_H - 26} text={`wrap yours - ${BRAND.domain}/w`} />
+      <Footer x={40} y={CARD_H - 26} text={`wrap yours - ${BRAND.domain}${WRAP_HOME}`} />
     </svg>
   );
 }
@@ -957,7 +957,7 @@ export function WrappedTeaser({ width = CARD_W, height = CARD_H }: { width?: num
           </Tile>
         ))}
       </Win>
-      <Footer x={40} y={CARD_H - 26} text={`wrap yours - ${BRAND.domain}/w`} />
+      <Footer x={40} y={CARD_H - 26} text={`wrap yours - ${BRAND.domain}${WRAP_HOME}`} />
     </svg>
   );
 }

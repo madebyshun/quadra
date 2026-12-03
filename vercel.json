@@ -36,7 +36,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|_vercel/|k/|w/|llms\\.txt).*)",
+      "source": "/((?!api/|_vercel/|k/|w/|base-wrapped-2026|llms\\.txt).*)",
       "destination": "/index.html"
     },
     {
@@ -44,7 +44,7 @@
       "destination": "/api/k/:path*"
     },
     {
-      "source": "/w",
+      "source": "/base-wrapped-2026",
       "destination": "/api/w/home"
     },
     {

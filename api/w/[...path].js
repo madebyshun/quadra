@@ -22595,6 +22595,9 @@ function keyCardHandler(deps = {}) {
   };
 }
 
+// src/server/wrapPath.ts
+var WRAP_HOME = "/base-wrapped-2026";
+
 // src/server/wrappedCard.tsx
 var import_server2 = __toESM(require_server_node(), 1);
 import { join as join2 } from "node:path";
@@ -24281,7 +24284,7 @@ function Story({ w, i, children }) {
       children,
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: 1712, width: CW, height: "3", fill: C.ink }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: 1736, width: "18", height: "18", fill: C.desk }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 32, y: 1754, text: `${BRAND.domain}/w`, size: 24, bold: true }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 32, y: 1754, text: `${BRAND.domain}${WRAP_HOME}`, size: 24, bold: true }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW, y: 1754, text: `${i + 1} / ${SLIDES}`, size: 24, bold: true, anchor: "end" })
     ] }),
     Array.from({ length: SLIDES }, (_, k) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: WX + k * ((WW + 8) / SLIDES), y: 1840, width: (WW + 8) / SLIDES - 12, height: "28", fill: k <= i ? C.paper : C.desk, stroke: C.paper, strokeWidth: "3" }, k))
@@ -24680,7 +24683,7 @@ function WrappedOg({ w }) {
       ] }),
       small.map(([label, value2, fill, ink], j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: RX + j * (third + 32), y: 532, w: third, h: 238, fill, label, ink: ink === C.red ? C.ink : ink, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: RX + j * (third + 32) + 22, y: 532 + 160, text: value2, size: fit(value2, third - 44, 80), fill: ink }) }, label))
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Footer, { x: 40, y: CARD_H - 26, text: `wrap yours - ${BRAND.domain}/w` })
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Footer, { x: 40, y: CARD_H - 26, text: `wrap yours - ${BRAND.domain}${WRAP_HOME}` })
   ] });
 }
 function WrappedFramed({ w, i, format: format2 }) {
@@ -24697,7 +24700,7 @@ function wrapPage(address2, origin, slide = SUMMARY) {
   const title = `base wrapped ${YEAR} - quadra`;
   const description = `one wallet's ${YEAR} on base: what kind of wallet it was, its busiest month, and the fake tokens sent to it. wrap any wallet free, no wallet connect.`;
   const image = address2 ? `${origin}/w/${address2}${slide === SUMMARY ? "" : `-${slide + 1}`}.png` : `${origin}/og/wrapped.png`;
-  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", address2 ? `${origin}/w/${address2}` : `${origin}/w`], ["og:type", "website"]].map(([p, c]) => `<meta property="${p}" content="${escape2(c)}">`).join("");
+  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", address2 ? `${origin}/w/${address2}` : `${origin}${WRAP_HOME}`], ["og:type", "website"]].map(([p, c]) => `<meta property="${p}" content="${escape2(c)}">`).join("");
   const tw = [["twitter:card", "summary_large_image"], ["twitter:title", title], ["twitter:description", description], ["twitter:image", image]].map(([p, c]) => `<meta name="${p}" content="${escape2(c)}">`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape2(title)}</title>${og}${tw}<meta http-equiv="refresh" content="0;url=${escape2(app)}"></head><body><a href="${escape2(app)}">open base wrapped</a></body></html>`;
 }
@@ -24719,7 +24722,7 @@ function wrappedCardHandler(deps, now = Date.now, memo = MEMO) {
     const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;
     const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
     const origin = `${proto}://${host}`;
-    if (/^\/w\/?$/.test(url.pathname)) return new Response(wrapPage(null, origin), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": CACHE2 } });
+    if (url.pathname.replace(/\/$/, "") === WRAP_HOME) return new Response(wrapPage(null, origin), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": CACHE2 } });
     const m = ADDRESS3.exec(url.pathname);
     if (!m) return new Response("Not a wallet address: /w/0x\u2026 (40 hex digits)", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     const address2 = m[1];

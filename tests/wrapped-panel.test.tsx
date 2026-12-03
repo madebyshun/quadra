@@ -57,7 +57,7 @@ describe("the Base Wrapped window", () => {
 
     // post: Base Wrapped's own link, naming no wallet
     const post = screen.getByRole("link", { name: "Post on X" });
-    expect(decodeURIComponent(post.getAttribute("href")!)).toContain(`what were you? ${window.location.origin}/w`);
+    expect(decodeURIComponent(post.getAttribute("href")!)).toContain(`what were you? ${window.location.origin}/base-wrapped-2026`);
     expect(post.getAttribute("href")!.toLowerCase()).not.toContain(RICH.address.toLowerCase());
 
     // download: the server's own PNG, in the shape chosen
@@ -81,7 +81,7 @@ describe("the Base Wrapped window", () => {
     const writeText = vi.fn().mockRejectedValue(new Error("denied"));
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/w`);
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/base-wrapped-2026`);
     expect(screen.getByText("Link copied.")).toBeTruthy();
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
