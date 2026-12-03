@@ -41,7 +41,7 @@ const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Wrapp
 
 describe("the Base Wrapped window", () => {
   it("waits for an address, then reads it and walks the slides", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => answer(200, RICH));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async () => answer(200, RICH));
     at("/?do=wrapped");
     expect(screen.getByText(/as one card/)).toBeTruthy();
     const box = screen.getByLabelText("Wallet");
@@ -55,12 +55,10 @@ describe("the Base Wrapped window", () => {
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByText("9 of 10")).toBeTruthy();
 
-    // post: the link's picture is warmed first; a failed warm-up is nothing
-    fetchSpy.mockRejectedValueOnce(new Error("x"));
+    // post: Base Wrapped's own link, naming no wallet
     const post = screen.getByRole("link", { name: "Post on X" });
-    post.addEventListener("click", (e) => e.preventDefault());
-    await userEvent.click(post);
-    expect(fetchSpy).toHaveBeenLastCalledWith(`${window.location.origin}/w/${RICH.address}-9.png`);
+    expect(decodeURIComponent(post.getAttribute("href")!)).toContain(`what were you? ${window.location.origin}/w`);
+    expect(post.getAttribute("href")!.toLowerCase()).not.toContain(RICH.address.toLowerCase());
 
     // download: the server's own PNG, in the shape chosen
     const clicks: string[] = [];
@@ -83,7 +81,7 @@ describe("the Base Wrapped window", () => {
     const writeText = vi.fn().mockRejectedValue(new Error("denied"));
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     await userEvent.click(screen.getByRole("button", { name: "Copy link" }));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/w/${RICH.address}-9`);
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/w`);
     expect(screen.getByText("Link copied.")).toBeTruthy();
     Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
     await userEvent.click(screen.getByRole("button", { name: "Copy link" }));

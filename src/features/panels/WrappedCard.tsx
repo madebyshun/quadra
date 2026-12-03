@@ -21,10 +21,6 @@ export const SLIDES = 10;
 /** the last slide: everything on one card, and the picture a bare `/w/<address>` link previews */
 export const SUMMARY = SLIDES - 1;
 
-/** The link to a wrapped: bare for the summary, `-1` … `-4` for a story slide, so a post previews the slide chosen. */
-export const wrapLink = (address: string, origin: string = window.location.origin, slide: number = SUMMARY): string =>
-  `${origin}${WRAP_PATH}/${address}${slide === SUMMARY ? "" : `-${slide + 1}`}`;
-
 const n = (v: number) => v.toLocaleString("en-US");
 
 /** The giant figure: transactions signed, else transfers sent, else what came in. */
@@ -69,7 +65,10 @@ export function keyLine(w: Wrapped): { stamp: string; line: string } {
   return { stamp: "key not read", line: "the key check did not finish" };
 }
 
-export function wrapPost(w: Wrapped, slide: number = SUMMARY, origin?: string): string {
+/** The link every share uses: Base Wrapped itself, naming no wallet (the owner 2026-12-04). */
+export const wrapHome = (origin: string = window.location.origin): string => `${origin}${WRAP_PATH}`;
+
+export function wrapPost(w: Wrapped, origin?: string): string {
   const who = w.name ?? short(w.address);
   const rank = rankOf(w);
   const { hero, sub } = heroOf(w);
@@ -79,11 +78,12 @@ export function wrapPost(w: Wrapped, slide: number = SUMMARY, origin?: string): 
     "",
     `- ${hero} ${sub.replace(` on base in ${YEAR}`, "").replace(` in ${YEAR}`, "")}`,
     ...(w.busiestMonth ? [`- busiest in ${w.busiestMonth}`] : []),
-    ...(w.trades && w.trades.swaps > 0 ? [`- ${n(w.trades.swaps)} trades${w.trades.pnl != null ? `, ${usd(w.trades.pnl)} realized` : ""}`] : []),
+    ...(w.trades && w.trades.swaps > 0 ? [`- ${n(w.trades.swaps)}${w.trades.through ? "+" : ""} trades${w.trades.pnl != null ? `, ${usd(w.trades.pnl)} realized` : ""}`] : []),
     ...(w.trades?.bestX ? [`- best x: ${xOf(w.trades.bestX.x)} on ${ticker(w.trades.bestX.symbol)}`] : []),
     ...(w.lures > 0 ? [`- ${n(w.lures)} fake tokens sent to it`] : []),
     "",
-    `what were you? ${origin ? wrapLink(w.address, origin, slide) : wrapLink(w.address, undefined, slide)}`,
+    // the shared link names no wallet: the post carries the picture (attached), the link brings people to wrap their own
+    `what were you? ${wrapHome(origin)}`,
   ];
   return `https://x.com/intent/post?text=${encodeURIComponent(lines.join("\n"))}`;
 }
@@ -108,36 +108,6 @@ function MenuBar({ w }: { w: number }) {
       </text>
       <text x={w - 20} y="37" textAnchor="end" fontFamily={MONO} fontWeight="700" fontSize="24" fill={KIT.blue}>
         base wrapped {YEAR}
-      </text>
-    </g>
-  );
-}
-
-/** A desktop icon: a Platinum folder and its label. */
-function FolderIcon({ x, y, label }: { x: number; y: number; label: string }) {
-  return (
-    <g>
-      <path d={`M${x} ${y + 14}h34l8 -10h38v76h-80Z`} fill="#ffe7a3" stroke={KIT.ink} strokeWidth="3" />
-      <path d={`M${x} ${y + 26}h80v54h-80Z`} fill="#ffd166" stroke={KIT.ink} strokeWidth="3" />
-      <rect x={x - 14} y={y + 92} width={label.length * 15 + 28} height="34" fill={KIT.paper} stroke={KIT.ink} strokeWidth="2" />
-      <text x={x} y={y + 116} fontFamily={MONO} fontWeight="700" fontSize="22" fill={KIT.ink}>
-        {label}
-      </text>
-    </g>
-  );
-}
-
-/** A tilted yellow sticker: the rank, the thing people screenshot. */
-function Sticker({ x, y, text, sub }: { x: number; y: number; text: string; sub: string }) {
-  return (
-    <g transform={`rotate(-7 ${x} ${y})`}>
-      <rect x={x - 190} y={y - 110} width="380" height="220" fill={KIT.ink} />
-      <rect x={x - 200} y={y - 120} width="380" height="220" fill="#ffe14d" stroke={KIT.ink} strokeWidth="4" />
-      <text x={x - 10} y={y + 14} textAnchor="middle" fontFamily={SANS} fontWeight="900" fontSize={fit(text, 330, 112)} fill={KIT.ink} letterSpacing="-3">
-        {text}
-      </text>
-      <text x={x - 10} y={y + 66} textAnchor="middle" fontFamily={MONO} fontWeight="700" fontSize="26" fill={KIT.ink}>
-        {sub}
       </text>
     </g>
   );
@@ -861,42 +831,133 @@ function Kinds({ x, y, w, kinds }: { x: number; y: number; w: number; kinds: Rea
   );
 }
 
-/** The link preview: landscape, because X and Telegram crop a portrait picture in a link card. */
+/**
+ * The link preview (2026-12-04, the owner: "redo the og card"): landscape, because X and Telegram crop a portrait
+ * picture in a link card, drawn as the slides are drawn: one window on the desk of squares, a bento of flat
+ * tiles. The power level leads (it is what gets reposted), the year's trades by month beside it, then pnl, best x
+ * and the fake tokens. Every figure is a field of `Wrapped`; an unread one says "not yet".
+ */
 export function WrappedOg({ w }: { w: Wrapped }) {
   const who = w.name ? words(w.name, 28) : short(w.address);
-  const { hero } = heroOf(w);
+  const { hero, sub } = heroOf(w);
   const rank = rankOf(w);
+  const t = w.trades;
+  const months = t ? monthsOf(t.days) : null;
+  const power = powerOf(t, w.streak ?? 0);
+  const score = power.score >= 9000 ? "9000+" : n(power.score);
+  const trades = t ? `${n(t.swaps)}${t.through ? "+" : ""}` : hero;
+  const fakes = `${n(w.lures)}${w.capped && w.lures > 0 ? "+" : ""}`;
+  const RX = 812;
+  const RW = 708;
+  const third = (RW - 64) / 3;
+  const unread = t?.through ? new Date(`${t.through}T00:00:00Z`).getUTCMonth() : null;
+  const small: (readonly [string, string, string, string])[] = [
+    ["pnl", t?.pnl == null ? "none" : usd(t.pnl), C.gold, t?.pnl != null && t.pnl < 0 ? C.red : C.ink],
+    ["best x", t?.bestX ? xOf(t.bestX.x) : "none", C.cobalt, C.paper],
+    ["fake tokens", fakes, w.lures > 0 ? C.red : C.green, C.paper],
+  ];
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={`0 0 ${CARD_W} ${CARD_H}`} width={CARD_W} height={CARD_H} role="img" aria-label={`Base Wrapped ${YEAR} for ${w.address}`}>
       <defs>
         <DotsPattern />
-        <pattern id="wrap-desk" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="11" cy="11" r="2.2" fill="#ffffff" opacity="0.22" />
+        <pattern id="wrap-squares" width="36" height="36" patternUnits="userSpaceOnUse">
+          <rect x="15" y="15" width="6" height="6" fill="#ffffff" opacity="0.16" />
         </pattern>
       </defs>
-      <rect width={CARD_W} height={CARD_H} fill={KIT.blue} />
-      <rect width={CARD_W} height={CARD_H} fill="url(#wrap-desk)" />
+      <rect width={CARD_W} height={CARD_H} fill={C.desk} />
+      <rect width={CARD_W} height={CARD_H} fill="url(#wrap-squares)" />
       <MenuBar w={CARD_W} />
-      <Win x={60} y={96} w={1060} h={700} title={`${words(who, 24)} - ${YEAR}.wrap`} dotted>
-        <text x="110" y="200" fontFamily={SANS} fontWeight="700" fontSize="40" fill={KIT.dim}>
-          {who} in {YEAR} was
-        </text>
-        <Selected x={110} y={360} text={w.persona} size={fit(w.persona, 1500, 110)} />
-        <text x="110" y="460" fontFamily={SANS} fontWeight="800" fontSize="38" fill={KIT.ink}>
-          {w.why}
-        </text>
-        <text x="104" y="680" fontFamily={SANS} fontWeight="900" fontSize={fit(hero, 500, 200)} fill={KIT.blue} letterSpacing="-6">
-          {hero}
-        </text>
-        <text x="110" y="740" fontFamily={MONO} fontWeight="700" fontSize="26" fill={KIT.dim}>
-          {w.signed !== null && w.signed > 0 ? "transactions signed" : "transfers"}
-          {w.lures > 0 ? ` . ${n(w.lures)} fake tokens sent to it` : ""}
-        </text>
+      <Win x={40} y={76} w={1520} h={728} title={`${words(who, 24)} - ${YEAR}.wrap`} dotted>
+        <rect x={80} y={132} width="96" height="96" fill={C.paper} stroke={C.ink} strokeWidth="3" />
+        <Avatar x={82} y={134} size={92} address={w.address} />
+        <Big x={200} y={184} text={`my ${YEAR} on base`} size={56} />
+        <Mono x={202} y={222} text={who} size={28} bold fill={C.cobalt} />
+        {rank ? <Pill x={1520 - (rank.length * 16 + 36)} y={150} text={rank} /> : null}
+        <Tile x={80} y={250} w={700} h={520} fill={C.yellow} label="power level">
+          <Big x={104} y={440} text={score} size={fit(score, 380, 160)} />
+          <g transform="rotate(-6 640 330) translate(10 -24)">
+            <rect x={506} y={296} width="250" height="80" fill={C.ink} />
+            <rect x={500} y={290} width="250" height="80" fill={C.cobalt} stroke={C.ink} strokeWidth="3" />
+            <text x={625} y={343} textAnchor="middle" fontFamily={SANS} fontWeight="900" fontSize={fit(power.tier, 220, 40)} fill={C.paper}>
+              {power.tier}
+            </text>
+          </g>
+          <Selected x={110} y={570} text={power.label ?? w.persona} size={fit(power.label ?? w.persona, 1100, 64)} />
+          <Mono x={110} y={690} text={words(power.line, 70)} size={Math.max(16, Math.min(24, Math.floor(640 / (Math.min(power.line.length, 70) * 0.6))))} bold />
+          <Mono x={110} y={736} text={power.label ? w.persona : w.why} size={22} fill={KIT.dim} bold />
+        </Tile>
+        <Tile x={RX} y={250} w={RW} h={250} fill={C.ink} label={t ? `trades in ${YEAR}` : words(sub, 40)} ink={C.paper}>
+          <Big x={RX + 24} y={250 + 128} text={trades} size={fit(trades, 300, 100)} fill={C.paper} />
+          {t ? <Mono x={RX + RW - 24} y={250 + 120} text={`${plural(t.buys, "buy")} . ${plural(t.sells, "sell")}`} size={24} bold fill={C.sky} anchor="end" /> : null}
+          {months ? <Bars x={RX + 20} y={250 + 146} w={RW - 40} h={88} values={months} shades={WARM} labelFill={C.paper} peak={C.paper} unread={unread} /> : null}
+        </Tile>
+        {small.map(([label, value, fill, ink], j) => (
+          <Tile key={label} x={RX + j * (third + 32)} y={532} w={third} h={238} fill={fill} label={label} ink={ink === C.red ? C.ink : ink}>
+            <Big x={RX + j * (third + 32) + 22} y={532 + 160} text={value} size={fit(value, third - 44, 80)} fill={ink} />
+          </Tile>
+        ))}
       </Win>
-      {rank ? <Sticker x={1340} y={330} text={rank} sub="of active wallets" /> : null}
-      <FolderIcon x={1250} y={560} label={String(YEAR)} />
-      <FolderIcon x={1400} y={560} label="base" />
-      <Footer x={60} y={CARD_H - 30} text={`wrap yours - ${BRAND.domain}`} />
+      <Footer x={40} y={CARD_H - 26} text={`wrap yours - ${BRAND.domain}/w`} />
+    </svg>
+  );
+}
+
+/**
+ * Base Wrapped's own share picture when no wallet is named (`?do=wrapped`, and the fallback of `/w/`): the
+ * preview's layout with a "?" where a wallet's figures go, never a sample number dressed as somebody's year.
+ */
+export function WrappedTeaser({ width = CARD_W, height = CARD_H }: { width?: number; height?: number }) {
+  const RX = 812;
+  const RW = 708;
+  const third = (RW - 64) / 3;
+  const months = [2, 3, 5, 4, 6, 8, 7, 5, 6, 8, 9, 7];
+  // another shape widens the desk around the same window, never crops it
+  const vw = Math.max(CARD_W, (CARD_H * width) / height);
+  const x0 = (CARD_W - vw) / 2;
+  return (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={`${x0} 0 ${vw} ${CARD_H}`} width={width} height={height} role="img" aria-label={`Base Wrapped ${YEAR}`}>
+      <defs>
+        <DotsPattern />
+        <pattern id="wrap-squares" width="36" height="36" patternUnits="userSpaceOnUse">
+          <rect x="15" y="15" width="6" height="6" fill="#ffffff" opacity="0.16" />
+        </pattern>
+      </defs>
+      <rect x={x0} width={vw} height={CARD_H} fill={C.desk} />
+      <rect x={x0} width={vw} height={CARD_H} fill="url(#wrap-squares)" />
+      <g transform={`translate(${x0} 0)`}>
+        <MenuBar w={vw} />
+      </g>
+      <Win x={40} y={76} w={1520} h={728} title={`your wallet - ${YEAR}.wrap`} dotted>
+        <rect x={80} y={132} width="96" height="96" fill={C.paper} stroke={C.ink} strokeWidth="3" />
+        <Avatar x={82} y={134} size={92} address="0x0" />
+        <Big x={200} y={184} text={`your ${YEAR} on base`} size={56} />
+        <Mono x={202} y={222} text="any address or basename" size={28} bold fill={C.cobalt} />
+        <Pill x={1520 - (13 * 16 + 36)} y={150} text="top ?% . free" />
+        <Tile x={80} y={250} w={700} h={520} fill={C.yellow} label="power level">
+          <Big x={104} y={440} text="????" size={160} />
+          <g transform="rotate(-6 640 330) translate(10 -24)">
+            <rect x={506} y={296} width="250" height="80" fill={C.ink} />
+            <rect x={500} y={290} width="250" height="80" fill={C.cobalt} stroke={C.ink} strokeWidth="3" />
+            <text x={625} y={343} textAnchor="middle" fontFamily={SANS} fontWeight="900" fontSize={40} fill={C.paper}>
+              npc or boss
+            </text>
+          </g>
+          <Selected x={110} y={570} text="what were you?" size={64} />
+          <Mono x={110} y={690} text="ten slides, read straight from base" size={24} bold />
+          <Mono x={110} y={736} text="no wallet connect, nothing to sign" size={22} fill={KIT.dim} bold />
+        </Tile>
+        <Tile x={RX} y={250} w={RW} h={250} fill={C.ink} label={`trades in ${YEAR}`} ink={C.paper}>
+          <Big x={RX + 24} y={250 + 128} text="?" size={100} fill={C.paper} />
+          <Mono x={RX + RW - 24} y={250 + 120} text="busiest month . peak day" size={24} bold fill={C.sky} anchor="end" />
+          <Bars x={RX + 20} y={250 + 146} w={RW - 40} h={88} values={months} shades={WARM} labelFill={C.paper} peak={C.paper} />
+        </Tile>
+        {([["pnl", C.gold, C.ink], ["best x", C.cobalt, C.paper], ["fake tokens", C.red, C.paper]] as const).map(([label, fill, ink], j) => (
+          <Tile key={label} x={RX + j * (third + 32)} y={532} w={third} h={238} fill={fill} label={label} ink={ink}>
+            <Big x={RX + j * (third + 32) + 22} y={532 + 160} text="?" size={80} fill={ink} />
+          </Tile>
+        ))}
+      </Win>
+      <Footer x={40} y={CARD_H - 26} text={`wrap yours - ${BRAND.domain}/w`} />
     </svg>
   );
 }

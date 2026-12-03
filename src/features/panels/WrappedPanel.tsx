@@ -6,7 +6,7 @@ import { resolveTarget } from "@/skills/target";
 import { short } from "@/skills/format";
 import { Gel } from "@/ui/Gel";
 import { useWalletSession } from "@/ui/WalletProvider";
-import { FORMATS, SLIDES, WrappedFramed, wrapLink, wrapPost, type Format } from "@/features/panels/WrappedCard";
+import { FORMATS, SLIDES, WrappedFramed, wrapHome, wrapPost, type Format } from "@/features/panels/WrappedCard";
 import { WRAP_PATH } from "@/server/wrapPath";
 import { YEAR, type Wrapped } from "@/server/wrapped";
 
@@ -76,8 +76,8 @@ export function WrappedPanel() {
     setNote("Saving the picture - attach it to your post.");
   };
 
-  const copy = (w: Wrapped) => {
-    void navigator.clipboard?.writeText(wrapLink(w.address, undefined, slide)).catch(() => {});
+  const copy = () => {
+    void navigator.clipboard?.writeText(wrapHome()).catch(() => {});
     setNote("Link copied.");
   };
 
@@ -120,13 +120,13 @@ export function WrappedPanel() {
             </Gel>
           </div>
           <div className="row">
-            <a className="gel gel--quiet" href={wrapPost(state.w, slide)} onClick={() => void fetch(`${wrapLink(state.w.address, undefined, slide)}.png`).catch(() => null)} target="_blank" rel="noopener noreferrer">
+            <a className="gel gel--quiet" href={wrapPost(state.w)} target="_blank" rel="noopener noreferrer">
               Post on X
             </a>
             <Gel quiet aria-expanded={saving} onClick={() => setSaving(!saving)}>
               Download
             </Gel>
-            <Gel quiet onClick={() => copy(state.w)}>
+            <Gel quiet onClick={copy}>
               Copy link
             </Gel>
           </div>

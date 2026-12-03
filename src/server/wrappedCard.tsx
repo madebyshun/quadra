@@ -28,12 +28,13 @@ export type WrappedCardDeps = {
 
 const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-export function wrapPage(address: string, origin: string, slide: number = SUMMARY): string {
-  const app = `${origin}/?do=wrapped&a=${address}`;
+export function wrapPage(address: string | null, origin: string, slide: number = SUMMARY): string {
+  // the shared link names no wallet (the owner 2026-12-04): its picture is Base Wrapped's own, the window opens empty
+  const app = address ? `${origin}/?do=wrapped&a=${address}` : `${origin}/?do=wrapped`;
   const title = `base wrapped ${YEAR} - quadra`;
   const description = `one wallet's ${YEAR} on base: what kind of wallet it was, its busiest month, and the fake tokens sent to it. wrap any wallet free, no wallet connect.`;
-  const image = `${origin}/w/${address}${slide === SUMMARY ? "" : `-${slide + 1}`}.png`;
-  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", `${origin}/w/${address}`], ["og:type", "website"]]
+  const image = address ? `${origin}/w/${address}${slide === SUMMARY ? "" : `-${slide + 1}`}.png` : `${origin}/og/wrapped.png`;
+  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", address ? `${origin}/w/${address}` : `${origin}/w`], ["og:type", "website"]]
     .map(([p, c]) => `<meta property="${p}" content="${escape(c!)}">`)
     .join("");
   const tw = [["twitter:card", "summary_large_image"], ["twitter:title", title], ["twitter:description", description], ["twitter:image", image]]
@@ -69,6 +70,7 @@ export function wrappedCardHandler(deps: WrappedCardDeps, now: () => number = Da
     const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;
     const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
     const origin = `${proto}://${host}`;
+    if (/^\/w\/?$/.test(url.pathname)) return new Response(wrapPage(null, origin), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": CACHE } });
     const m = ADDRESS.exec(url.pathname);
     if (!m) return new Response("Not a wallet address: /w/0x… (40 hex digits)", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     const address = m[1]!;

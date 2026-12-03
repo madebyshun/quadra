@@ -24133,22 +24133,6 @@ function MenuBar({ w }) {
     ] })
   ] });
 }
-function FolderIcon({ x, y, label }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: `M${x} ${y + 14}h34l8 -10h38v76h-80Z`, fill: "#ffe7a3", stroke: KIT.ink, strokeWidth: "3" }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: `M${x} ${y + 26}h80v54h-80Z`, fill: "#ffd166", stroke: KIT.ink, strokeWidth: "3" }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x - 14, y: y + 92, width: label.length * 15 + 28, height: "34", fill: KIT.paper, stroke: KIT.ink, strokeWidth: "2" }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y: y + 116, fontFamily: MONO, fontWeight: "700", fontSize: "22", fill: KIT.ink, children: label })
-  ] });
-}
-function Sticker({ x, y, text, sub }) {
-  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { transform: `rotate(-7 ${x} ${y})`, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x - 190, y: y - 110, width: "380", height: "220", fill: KIT.ink }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x - 200, y: y - 120, width: "380", height: "220", fill: "#ffe14d", stroke: KIT.ink, strokeWidth: "4" }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x - 10, y: y + 14, textAnchor: "middle", fontFamily: SANS, fontWeight: "900", fontSize: fit(text, 330, 112), fill: KIT.ink, letterSpacing: "-3", children: text }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x - 10, y: y + 66, textAnchor: "middle", fontFamily: MONO, fontWeight: "700", fontSize: "26", fill: KIT.ink, children: sub })
-  ] });
-}
 var FORMATS = {
   story: { w: 1080, h: 1920, label: "story 9:16" },
   portrait: { w: 1080, h: 1350, label: "post 4:5" },
@@ -24647,35 +24631,56 @@ function Kinds({ x, y, w, kinds }) {
 }
 function WrappedOg({ w }) {
   const who = w.name ? words(w.name, 28) : short(w.address);
-  const { hero } = heroOf(w);
+  const { hero, sub } = heroOf(w);
   const rank = rankOf(w);
+  const t = w.trades;
+  const months = t ? monthsOf(t.days) : null;
+  const power = powerOf(t, w.streak ?? 0);
+  const score2 = power.score >= 9e3 ? "9000+" : n(power.score);
+  const trades = t ? `${n(t.swaps)}${t.through ? "+" : ""}` : hero;
+  const fakes = `${n(w.lures)}${w.capped && w.lures > 0 ? "+" : ""}`;
+  const RX = 812;
+  const RW = 708;
+  const third = (RW - 64) / 3;
+  const unread = t?.through ? (/* @__PURE__ */ new Date(`${t.through}T00:00:00Z`)).getUTCMonth() : null;
+  const small = [
+    ["pnl", t?.pnl == null ? "none" : usd2(t.pnl), C.gold, t?.pnl != null && t.pnl < 0 ? C.red : C.ink],
+    ["best x", t?.bestX ? xOf(t.bestX.x) : "none", C.cobalt, C.paper],
+    ["fake tokens", fakes, w.lures > 0 ? C.red : C.green, C.paper]
+  ];
   return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${CARD_W} ${CARD_H}`, width: CARD_W, height: CARD_H, role: "img", "aria-label": `Base Wrapped ${YEAR} for ${w.address}`, children: [
     /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("defs", { children: [
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(DotsPattern, {}),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("pattern", { id: "wrap-desk", width: "22", height: "22", patternUnits: "userSpaceOnUse", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("circle", { cx: "11", cy: "11", r: "2.2", fill: "#ffffff", opacity: "0.22" }) })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("pattern", { id: "wrap-squares", width: "36", height: "36", patternUnits: "userSpaceOnUse", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: "15", y: "15", width: "6", height: "6", fill: "#ffffff", opacity: "0.16" }) })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: CARD_W, height: CARD_H, fill: KIT.blue }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: CARD_W, height: CARD_H, fill: "url(#wrap-desk)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: CARD_W, height: CARD_H, fill: C.desk }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: CARD_W, height: CARD_H, fill: "url(#wrap-squares)" }),
     /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MenuBar, { w: CARD_W }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Win, { x: 60, y: 96, w: 1060, h: 700, title: `${words(who, 24)} - ${YEAR}.wrap`, dotted: true, children: [
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("text", { x: "110", y: "200", fontFamily: SANS, fontWeight: "700", fontSize: "40", fill: KIT.dim, children: [
-        who,
-        " in ",
-        YEAR,
-        " was"
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Win, { x: 40, y: 76, w: 1520, h: 728, title: `${words(who, 24)} - ${YEAR}.wrap`, dotted: true, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: 80, y: 132, width: "96", height: "96", fill: C.paper, stroke: C.ink, strokeWidth: "3" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Avatar, { x: 82, y: 134, size: 92, address: w.address }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: 200, y: 184, text: `my ${YEAR} on base`, size: 56 }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: 202, y: 222, text: who, size: 28, bold: true, fill: C.cobalt }),
+      rank ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Pill, { x: 1520 - (rank.length * 16 + 36), y: 150, text: rank }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: 80, y: 250, w: 700, h: 520, fill: C.yellow, label: "power level", children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: 104, y: 440, text: score2, size: fit(score2, 380, 160) }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { transform: "rotate(-6 640 330) translate(10 -24)", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: 506, y: 296, width: "250", height: "80", fill: C.ink }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: 500, y: 290, width: "250", height: "80", fill: C.cobalt, stroke: C.ink, strokeWidth: "3" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: 625, y: 343, textAnchor: "middle", fontFamily: SANS, fontWeight: "900", fontSize: fit(power.tier, 220, 40), fill: C.paper, children: power.tier })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Selected, { x: 110, y: 570, text: power.label ?? w.persona, size: fit(power.label ?? w.persona, 1100, 64) }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: 110, y: 690, text: words(power.line, 70), size: Math.max(16, Math.min(24, Math.floor(640 / (Math.min(power.line.length, 70) * 0.6)))), bold: true }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: 110, y: 736, text: power.label ? w.persona : w.why, size: 22, fill: KIT.dim, bold: true })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Selected, { x: 110, y: 360, text: w.persona, size: fit(w.persona, 1500, 110) }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: "110", y: "460", fontFamily: SANS, fontWeight: "800", fontSize: "38", fill: KIT.ink, children: w.why }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: "104", y: "680", fontFamily: SANS, fontWeight: "900", fontSize: fit(hero, 500, 200), fill: KIT.blue, letterSpacing: "-6", children: hero }),
-      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("text", { x: "110", y: "740", fontFamily: MONO, fontWeight: "700", fontSize: "26", fill: KIT.dim, children: [
-        w.signed !== null && w.signed > 0 ? "transactions signed" : "transfers",
-        w.lures > 0 ? ` . ${n(w.lures)} fake tokens sent to it` : ""
-      ] })
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: RX, y: 250, w: RW, h: 250, fill: C.ink, label: t ? `trades in ${YEAR}` : words(sub, 40), ink: C.paper, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: RX + 24, y: 250 + 128, text: trades, size: fit(trades, 300, 100), fill: C.paper }),
+        t ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: RX + RW - 24, y: 250 + 120, text: `${plural4(t.buys, "buy")} . ${plural4(t.sells, "sell")}`, size: 24, bold: true, fill: C.sky, anchor: "end" }) : null,
+        months ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bars, { x: RX + 20, y: 250 + 146, w: RW - 40, h: 88, values: months, shades: WARM, labelFill: C.paper, peak: C.paper, unread }) : null
+      ] }),
+      small.map(([label, value2, fill, ink], j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: RX + j * (third + 32), y: 532, w: third, h: 238, fill, label, ink: ink === C.red ? C.ink : ink, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: RX + j * (third + 32) + 22, y: 532 + 160, text: value2, size: fit(value2, third - 44, 80), fill: ink }) }, label))
     ] }),
-    rank ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Sticker, { x: 1340, y: 330, text: rank, sub: "of active wallets" }) : null,
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(FolderIcon, { x: 1250, y: 560, label: String(YEAR) }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(FolderIcon, { x: 1400, y: 560, label: "base" }),
-    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Footer, { x: 60, y: CARD_H - 30, text: `wrap yours - ${BRAND.domain}` })
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Footer, { x: 40, y: CARD_H - 26, text: `wrap yours - ${BRAND.domain}/w` })
   ] });
 }
 function WrappedFramed({ w, i, format: format2 }) {
@@ -24688,11 +24693,11 @@ var ADDRESS3 = /\/w\/(0x[0-9a-fA-F]{40})(?:-([1-9]|10))?(\.png|\.json)?\/?$/;
 var CACHE2 = "public, max-age=3600, s-maxage=86400";
 var escape2 = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 function wrapPage(address2, origin, slide = SUMMARY) {
-  const app = `${origin}/?do=wrapped&a=${address2}`;
+  const app = address2 ? `${origin}/?do=wrapped&a=${address2}` : `${origin}/?do=wrapped`;
   const title = `base wrapped ${YEAR} - quadra`;
   const description = `one wallet's ${YEAR} on base: what kind of wallet it was, its busiest month, and the fake tokens sent to it. wrap any wallet free, no wallet connect.`;
-  const image = `${origin}/w/${address2}${slide === SUMMARY ? "" : `-${slide + 1}`}.png`;
-  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", `${origin}/w/${address2}`], ["og:type", "website"]].map(([p, c]) => `<meta property="${p}" content="${escape2(c)}">`).join("");
+  const image = address2 ? `${origin}/w/${address2}${slide === SUMMARY ? "" : `-${slide + 1}`}.png` : `${origin}/og/wrapped.png`;
+  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", address2 ? `${origin}/w/${address2}` : `${origin}/w`], ["og:type", "website"]].map(([p, c]) => `<meta property="${p}" content="${escape2(c)}">`).join("");
   const tw = [["twitter:card", "summary_large_image"], ["twitter:title", title], ["twitter:description", description], ["twitter:image", image]].map(([p, c]) => `<meta name="${p}" content="${escape2(c)}">`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape2(title)}</title>${og}${tw}<meta http-equiv="refresh" content="0;url=${escape2(app)}"></head><body><a href="${escape2(app)}">open base wrapped</a></body></html>`;
 }
@@ -24714,6 +24719,7 @@ function wrappedCardHandler(deps, now = Date.now, memo = MEMO) {
     const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;
     const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
     const origin = `${proto}://${host}`;
+    if (/^\/w\/?$/.test(url.pathname)) return new Response(wrapPage(null, origin), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": CACHE2 } });
     const m = ADDRESS3.exec(url.pathname);
     if (!m) return new Response("Not a wallet address: /w/0x\u2026 (40 hex digits)", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     const address2 = m[1];

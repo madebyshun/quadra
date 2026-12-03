@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OgCard, OG_H, OG_W, XHeader, XPost, X_POSTS, X_POST_H, X_POST_W } from "@/features/og/OgCard";
 import { OG_PAGES } from "@/server/og";
+import { WrappedTeaser } from "@/features/panels/WrappedCard";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = join(ROOT, "public", "og");
@@ -30,7 +31,9 @@ try {
     if (sourceCards.has(page.id)) {
       writeFileSync(join(BANNERS, `og-${page.id}.svg`), renderToStaticMarkup(<OgCard page={page} artwork="./q001-dot-matrix.svg" />));
     }
-    renderPng(renderToStaticMarkup(<OgCard page={page} artwork={machine} />), join(OUT, `${page.id}.png`), OG_W, OG_H);
+    // Base Wrapped has its own picture, in the slides' look, not the shared card
+    const card = page.id === "wrapped" ? <WrappedTeaser width={OG_W} height={OG_H} /> : <OgCard page={page} artwork={machine} />;
+    renderPng(renderToStaticMarkup(card), join(OUT, `${page.id}.png`), OG_W, OG_H);
   }
   renderPng(renderToStaticMarkup(<XHeader artwork={machine} />), join(BANNERS, "x-header-q001.png"), 1500, 500);
   const posts = join(BANNERS, "x-posts");

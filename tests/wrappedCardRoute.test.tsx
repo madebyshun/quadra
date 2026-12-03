@@ -21,6 +21,13 @@ describe("the Base Wrapped link", () => {
     expect(html).toContain(`url=https://quadracomputer.xyz/?do=wrapped&amp;a=${A}`);
     expect(await (await handle(get(`/w/${A}-3/`, { host: "h" }))).text()).toContain(`http://h/w/${A}-3.png`);
     expect(wrapPage(A, "http://x")).toContain(`http://x/w/${A}.png`);
+    // the shared link: Base Wrapped's own picture, and the window opens empty
+    for (const path of ["/w", "/w/"]) {
+      const home = await (await handle(get(path, { host: "h" }))).text();
+      expect(home).toContain('<meta property="og:image" content="http://h/og/wrapped.png">');
+      expect(home).toContain('<meta property="og:url" content="http://h/w">');
+      expect(home).toContain("url=http://h/?do=wrapped\"");
+    }
   });
 
   it("takes a bare address only", async () => {

@@ -6,6 +6,7 @@ import {
   SUMMARY,
   WrappedFramed,
   WrappedOg,
+  WrappedTeaser,
   avatarOf,
   dayOf,
   fit,
@@ -25,7 +26,7 @@ import {
   usd,
   volumeOf,
   weekdaysOf,
-  wrapLink,
+  wrapHome,
   wrapPost,
   xOf,
   type Format,
@@ -80,9 +81,25 @@ describe("the Base Wrapped slides", () => {
     expect(text(draw(CUT, 8))).toContain("1+");
   });
 
+  it("has its own share picture for no wallet, with no figure invented, widened (never cropped) to another shape", () => {
+    const own = renderToStaticMarkup(<WrappedTeaser />);
+    expect(text(own)).toContain("what were you?");
+    expect(own).toContain('viewBox="0 0 1600 900"');
+    expect(renderToStaticMarkup(<WrappedTeaser width={1200} height={630} />)).toMatch(/viewBox="-57\.1\d* 0 1714\.2\d* 900"/);
+  });
+
   it("previews a bare link in landscape", () => {
-    expect(text(renderToStaticMarkup(<WrappedOg w={RICH} />))).toContain("fake tokens sent to it");
-    expect(text(renderToStaticMarkup(<WrappedOg w={EMPTY} />))).toContain("transfers");
+    const rich = text(renderToStaticMarkup(<WrappedOg w={RICH} />));
+    for (const s of ["9000+", "over 9000", "money printer", "1,500", "900 buys . 600 sells", "+$32k", "140x", "top 0.2%"]) expect(rich).toContain(s);
+    const empty = text(renderToStaticMarkup(<WrappedOg w={EMPTY} />));
+    expect(empty).toContain("nothing moved on base");
+    expect(empty).toContain("not yet");
+    expect(empty).not.toContain("top ");
+    const cut = text(renderToStaticMarkup(<WrappedOg w={CUT} />));
+    expect(cut).toContain("7+");
+    expect(cut).toContain("1+");
+    expect(cut).toContain("-&lt;$0.01");
+    expect(text(renderToStaticMarkup(<WrappedOg w={{ ...VAULT, streak: undefined as never, lures: 2, capped: false }} />))).not.toContain("2+");
   });
 });
 
@@ -151,19 +168,19 @@ describe("the card's words", () => {
     expect(avatarOf("0xzz")).toEqual(avatarOf("0x0"));
   });
 
-  it("links a slide, and posts the year in its own figures", () => {
-    expect(wrapLink(RICH.address, "https://q.xyz")).toBe(`https://q.xyz/w/${RICH.address}`);
-    expect(wrapLink(RICH.address, "https://q.xyz", 2)).toBe(`https://q.xyz/w/${RICH.address}-3`);
-    expect(wrapLink(RICH.address)).toBe(`${window.location.origin}/w/${RICH.address}`);
-    const post = decodeURIComponent(wrapPost(RICH, 0, "https://q.xyz"));
+  it("shares Base Wrapped's own link, never the wallet's, and posts the year in its own figures", () => {
+    expect(wrapHome("https://q.xyz")).toBe("https://q.xyz/w");
+    expect(wrapHome()).toBe(`${window.location.origin}/w`);
+    const post = decodeURIComponent(wrapPost(RICH, "https://q.xyz"));
     expect(post).toContain("jesse.base.eth's 2026 on base: power level 9,000, money printer, top 0.2% of active base wallets");
     expect(post).toContain("- 1,500 trades, +$32k realized");
     expect(post).toContain("- best x: 140x on $ZORA");
     expect(post).toContain("- 3 fake tokens sent to it");
-    expect(post).toContain(`https://q.xyz/w/${RICH.address}-1`);
+    expect(post.endsWith("what were you? https://q.xyz/w")).toBe(true);
+    expect(post.toLowerCase()).not.toContain(RICH.address.toLowerCase());
     const quiet = decodeURIComponent(wrapPost({ ...EMPTY, streak: undefined as never }));
     expect(quiet).toContain("power level 0, the ghost");
     expect(quiet).not.toContain("busiest");
-    expect(decodeURIComponent(wrapPost({ ...CUT, trades: { ...CUT.trades!, pnl: null } }))).toContain("- 7 trades\n");
+    expect(decodeURIComponent(wrapPost({ ...CUT, trades: { ...CUT.trades!, pnl: null } }))).toContain("- 7+ trades\n");
   });
 });
