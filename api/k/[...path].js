@@ -20239,7 +20239,7 @@ async function keyCheck(text) {
   }
   body.push(heldRow(balance, ethPrice, tokens));
   const exposed = body.some((r) => r.tone === "warn");
-  const verdict = exposed ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is broken today.", { tone: "warn" }) : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
+  const verdict = exposed ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is confirmed broken.", { tone: "warn" }) : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
   return {
     title: `Key Check \u2014 ${address2}`,
     rows: [verdict, row("Address", address2, { href: explorer.address(address2) }), ...body],
@@ -22478,7 +22478,7 @@ function KeySvg({ c, when, block = null, showHeld = false, origin }) {
   return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${CARD_W} ${CARD_H}`, width: CARD_W, height: CARD_H, role: "img", "aria-label": `Key Check card for ${c.address}`, children: [
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(DotsPattern, {}) }),
     /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(HalftoneSky, { w: CARD_W, h: CARD_H }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Win, { x: 90, y: 70, w: 1060, h: 720, title: `Key Check \u2014 ${who}`, dotted: true, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Win, { x: 90, y: 70, w: 1060, h: 720, title: `key check - ${who}`, dotted: true, children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("text", { x: "150", y: "158", fontFamily: MONO, fontWeight: "700", fontSize: "30", fill: KIT.ink, children: [
         who,
         " is"
@@ -22504,7 +22504,7 @@ function KeySvg({ c, when, block = null, showHeld = false, origin }) {
         " of ",
         PERSONAS.length
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("text", { x: "1355", y: "356", textAnchor: "middle", fontFamily: MONO, fontWeight: "700", fontSize: "18", fill: KIT.ink, children: "nothing is broken today" })
+      /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("text", { x: "1355", y: "356", textAnchor: "middle", fontFamily: MONO, fontWeight: "700", fontSize: "18", fill: KIT.ink, children: "nothing is confirmed broken" })
     ] }),
     /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Win, { x: 1190, y: 430, w: 330, h: 360, title: "Scan to check", children: [
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Qr, { x: 1265, y: 484, size: 180, qr }),
@@ -22512,7 +22512,7 @@ function KeySvg({ c, when, block = null, showHeld = false, origin }) {
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("text", { x: "1355", y: "730", textAnchor: "middle", fontFamily: SANS, fontWeight: "700", fontSize: "18", fill: KIT.red, children: "no wallet, nothing to sign" }),
       /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("text", { x: "1355", y: "764", textAnchor: "middle", fontFamily: MONO, fontSize: "15", fill: KIT.dim, children: block !== null ? `base block ${block.toLocaleString("en-US")}` : when })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Footer, { x: 90, y: CARD_H - 34, text: `Check any wallet free \u2192 ${BRAND.domain}` })
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Footer, { x: 90, y: CARD_H - 34, text: `check any wallet free - ${BRAND.domain}` })
   ] });
 }
 

@@ -23,7 +23,7 @@ const PASSKEY = "passkey (P-256): its public key is stored in this wallet on cha
 const jesse: Report = {
   title: `Key Check — ${JESSE}`,
   rows: [
-    row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is broken today.", { tone: "warn" }),
+    row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is confirmed broken.", { tone: "warn" }),
     row("Address", JESSE),
     row("Name", "jesse.base.eth resolves to this address"),
     row("What it is", "a Coinbase Smart Wallet, 4 owners: as exposed as its owners"),
@@ -134,7 +134,7 @@ describe("the Key Check card", () => {
   it("posts the type and the figure, with a link that runs the same check, and never says safe", () => {
     expect(keyLink(JESSE)).toBe(`${window.location.origin}/k/${JESSE}`);
     expect(keyLink(JESSE, "https://q.xyz")).toBe(`https://q.xyz/k/${JESSE}`);
-    expect(decodeURIComponent(keyPost(keyCard(treasury)!))).toContain('0xD5C1…3FAB is "the delegator": 6 months, public key on base since 3 jun 2026. nothing is broken today');
+    expect(decodeURIComponent(keyPost(keyCard(treasury)!))).toContain('0xD5C1…3FAB is "the delegator": 6 months, public key on base since 3 jun 2026. nothing is confirmed broken');
     const quiet = decodeURIComponent(keyPost(keyCard(withRows(clean))!));
     expect(quiet).toContain('is "the ghost": no signature seen on the chains read. not a guarantee.');
     expect(quiet).not.toMatch(/\bsafe\b/i);

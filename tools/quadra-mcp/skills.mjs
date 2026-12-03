@@ -9277,7 +9277,7 @@ async function keyCheck(text) {
   }
   body.push(heldRow(balance, ethPrice, tokens));
   const exposed = body.some((r) => r.tone === "warn");
-  const verdict = exposed ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is broken today.", { tone: "warn" }) : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
+  const verdict = exposed ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is confirmed broken.", { tone: "warn" }) : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
   return {
     title: `Key Check \u2014 ${address}`,
     rows: [verdict, row("Address", address, { href: explorer.address(address) }), ...body],

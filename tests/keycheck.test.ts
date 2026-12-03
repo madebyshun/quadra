@@ -297,7 +297,7 @@ describe("the first signature", () => {
 });
 
 describe("keyCheck", () => {
-  it("a 7702 wallet that has sent transactions: exposed, and nothing is broken today", async () => {
+  it("a 7702 wallet that has sent transactions: exposed, and nothing is confirmed broken", async () => {
     world({ [KEY]: { code: `0xef0100${DELEGATE.slice(2)}`, nonce: { Base: "0xb8", Ethereum: "0x4" } } });
     const r = await keyCheck(KEY);
     const text = reportText(r);
@@ -305,7 +305,7 @@ describe("keyCheck", () => {
     expect(text).toContain("sent 184 tx on Base, 4 tx on Ethereum");
     expect(text).toMatch(/Public since +\d+ \w+ 2026 on Base \(.+\): an EIP-7702 authorization it signed, sent by another account, block 42/);
     expect(text).toMatch(/Held on Base +\$2,000\.00: 1 ETH \(\$2,000\.00\)/);
-    expect(text).toMatch(/Nothing is broken today/);
+    expect(text).toMatch(/Nothing is confirmed broken/);
     expect(r.notes.join(" ")).toMatch(/fresh address/);
   });
 

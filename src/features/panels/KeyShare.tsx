@@ -132,7 +132,7 @@ export function keyPost(c: KeyCard): string {
   const who = c.name ?? short(c.address);
   const text =
     c.headline === "KEY ON CHAIN"
-      ? `${who} is "${c.persona}": ${c.hero}, ${c.heroSub}. nothing is broken today, but public keys are first in line if elliptic curves ever fall. what type is yours? check any wallet, no connect: ${keyLink(c.address)}`
+      ? `${who} is "${c.persona}": ${c.hero}, ${c.heroSub}. nothing is confirmed broken, but public keys are first in line if elliptic curves ever fall. what type is yours? check any wallet, no connect: ${keyLink(c.address)}`
       : `${who} is "${c.persona}": ${c.heroSub}. not a guarantee. what type is yours? check any wallet, no connect: ${keyLink(c.address)}`;
   return `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
 }
@@ -158,7 +158,7 @@ export function KeySvg({ c, when, block = null, showHeld = false, origin }: { c:
       </defs>
       <HalftoneSky w={CARD_W} h={CARD_H} />
 
-      <Win x={90} y={70} w={1060} h={720} title={`Key Check — ${who}`} dotted>
+      <Win x={90} y={70} w={1060} h={720} title={`key check - ${who}`} dotted>
         {/* the type of wallet: the thing people share */}
         <text x="150" y="158" fontFamily={MONO} fontWeight="700" fontSize="30" fill={KIT.ink}>
           {who} is
@@ -200,7 +200,7 @@ export function KeySvg({ c, when, block = null, showHeld = false, origin }: { c:
           type {PERSONAS.indexOf(c.persona as (typeof PERSONAS)[number]) + 1} of {PERSONAS.length}
         </text>
         <text x="1355" y="356" textAnchor="middle" fontFamily={MONO} fontWeight="700" fontSize="18" fill={KIT.ink}>
-          nothing is broken today
+          nothing is confirmed broken
         </text>
       </Win>
       <Win x={1190} y={430} w={330} h={360} title="Scan to check">
@@ -216,7 +216,7 @@ export function KeySvg({ c, when, block = null, showHeld = false, origin }: { c:
         </text>
       </Win>
 
-      <Footer x={90} y={CARD_H - 34} text={`Check any wallet free → ${BRAND.domain}`} />
+      <Footer x={90} y={CARD_H - 34} text={`check any wallet free - ${BRAND.domain}`} />
     </svg>
   );
 }

@@ -351,7 +351,7 @@ export async function keyCheck(text: string): Promise<Report> {
 
   const exposed = body.some((r) => r.tone === "warn");
   const verdict = exposed
-    ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is broken today.", { tone: "warn" })
+    ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is confirmed broken.", { tone: "warn" })
     : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
 
   return {
