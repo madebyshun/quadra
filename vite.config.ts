@@ -17,6 +17,7 @@ import { API_PATH } from "./src/server/apiPath";
 import type { apiHandler } from "./src/server/api";
 import { INDEXER_PATH } from "./src/server/indexerPath";
 import { KEY_PATH } from "./src/server/keyCardPath";
+import { WRAP_PATH } from "./src/server/wrapPath";
 import type { keyCardHandler } from "./src/server/keyCard";
 import type { indexerHandler } from "./src/server/indexer";
 
@@ -78,6 +79,23 @@ function devKeyCard(): Plugin {
           (mod) => asMiddleware(KEY_PATH, (mod as { keyCardHandler: typeof keyCardHandler }).keyCardHandler())(req, res, next),
           next,
         );
+      });
+    },
+  };
+}
+
+/** Base Wrapped (`src/server/wrappedCard.tsx`): the Alchemy key from `.env.local`, server-only (hard rule 14). */
+function devWrapped(env: Record<string, string>): Plugin {
+  return {
+    name: "dev-wrapped",
+    configureServer(server) {
+      server.middlewares.use(WRAP_PATH, (req, res, next) => {
+        Promise.all([server.ssrLoadModule("/src/server/wrappedCard.tsx"), server.ssrLoadModule("/src/server/wrapped.ts")]).then(([card, data]) => {
+          const { wrappedCardHandler } = card as typeof import("./src/server/wrappedCard");
+          const { alchemy, alchemyBatch, codesFrom, wrappedOf } = data as typeof import("./src/server/wrapped");
+          const key = env.ALCHEMY_API_KEY;
+          asMiddleware(WRAP_PATH, wrappedCardHandler({ wrap: key ? (a) => wrappedOf(a, { call: alchemy(key), codes: codesFrom(alchemyBatch(key)), batch: alchemyBatch(key) }) : null }))(req, res, next);
+        }, next);
       });
     },
   };
@@ -210,7 +228,7 @@ const UPSTREAM = "https://blueagent.dev";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot(), devKeyCard()],
+  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot(), devKeyCard(), devWrapped(env)],
   /**
    * Tests read NO .env file. MEASURED 2026-09-30: once the owner put a WalletConnect id in
    * `.env.local`, Vitest loaded it and the suite's behaviour (and coverage) depended on whose

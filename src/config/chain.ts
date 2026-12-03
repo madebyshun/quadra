@@ -229,6 +229,8 @@ export const FLAGS = {
   card: true,
   /** Blue Agent's weekend scorecard and diary, shown and credited (2026-11-12) — reads blueagent.dev through /api/weekend */
   weekend: true,
+  /** Base Wrapped 2026: any wallet's year, read from the chain (2026-12-03) */
+  wrapped: true,
   /** Treasury Basket — a basket of stocks and crypto bought into the user's own wallet (2026-11-13) */
   basket: true,
   /**

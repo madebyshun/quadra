@@ -14,6 +14,7 @@ import { ChatPanel } from "@/features/panels/ChatPanel";
 import { CoinsPanel } from "@/features/panels/CoinsPanel";
 import { StocksLaunchPanel } from "@/features/panels/StocksLaunchPanel";
 import { ProfilePanel } from "@/features/panels/ProfilePanel";
+import { WrappedPanel } from "@/features/panels/WrappedPanel";
 import { MarketsPanel } from "@/features/panels/MarketsPanel";
 import { SwapPanel } from "@/features/panels/SwapPanel";
 import { BridgePanel } from "@/features/panels/BridgePanel";
@@ -64,6 +65,7 @@ const EXPLAIN: Partial<Record<Feature["id"], string>> = {
 
   profile:
     "Your wallet as you would want to read it — or anybody's: what it holds, the coins it launched here and the fees waiting, and what moved through it, with fake look-alike tokens called out.",
+  wrapped: "Any wallet's 2026 on Base, read from the chain: the kind of wallet it was, its busiest month, the token it moved most, and the fake tokens sent to it.",
   taskmgr: "This computer's CPU is Base. Watch it work: every block, how full it is, what gas costs, and which launchpads are busiest right now.",
   trash: "Pools on Base that lost almost all their liquidity in the last three hours. You cannot restore them. You can find out why.",
   rugsweeper: "Minesweeper on the newest launches on Base. The mines are real: launches the radar flags red.",
@@ -112,6 +114,7 @@ const BUILT: Partial<Record<Feature["id"], () => ReactNode>> = {
   weekend: () => <WeekendPanel />,
   basket: () => <BasketPanel />,
   profile: () => <ProfilePanel />,
+  wrapped: () => <WrappedPanel />,
   inference: () => <InferencePanel />,
   x402: () => <X402Panel />,
   hooks: () => <HooksPanel />,

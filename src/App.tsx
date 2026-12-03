@@ -54,6 +54,7 @@ import {
  * receipt of a payment out of sight — the same defect Send had with its own button.
  */
 const TALL_PANELS: ReadonlySet<WindowId> = new Set<WindowId>([
+  "wrapped",
   "trade",
   "coins",
   "stocks",
@@ -107,7 +108,10 @@ function openAction(id: WindowId): { type: "open"; id: WindowId; origin: Origin;
    * Prose may shrink to fit; a workbench keeps at least the room every panel gets.
    * Sparse folders open compactly to fit their icon rows without a huge blank tail.
    */
-  const height = resolveDoc(id) !== null
+  // Base Wrapped is a picture: it takes the whole height the screen has, past the page cap
+  const height = id === "wrapped"
+    ? Math.min(Math.max(DEFAULT_HEIGHT, window.innerHeight - 120), 800)
+    : resolveDoc(id) !== null
     ? pageHeight(window.innerHeight)
     : folderH !== null
       ? Math.min(folderH, pageHeight(window.innerHeight))
@@ -115,6 +119,12 @@ function openAction(id: WindowId): { type: "open"; id: WindowId; origin: Origin;
         ? Math.max(DEFAULT_HEIGHT, pageHeight(window.innerHeight))
         : DEFAULT_HEIGHT;
   const origin = centeredOrigin(window.innerWidth, window.innerHeight, height);
+  if (id === "wrapped") {
+    // as wide as its 9:16 card at this height, plus the window's padding, so the card fills it side to side
+    const width = Math.min(window.innerWidth - 16, Math.max(420, Math.round(((height - 200) * 9) / 16) + 64));
+    const x = Math.max(8, Math.round((window.innerWidth - width) / 2));
+    return { type: "open", id, origin: { ...origin, x, width, maxX: Math.max(x, window.innerWidth - 8 - width) }, height };
+  }
   if (!tokenWin && !WIDE_PANELS.has(id)) return { type: "open", id, origin, height };
   const targetWidth = tokenWin || LANDSCAPE_PANELS.has(id) ? LANDSCAPE_WIDTH : WIDE_WIDTH;
   // centeredOrigin always fits a width to the viewport; a wide window takes more of it, never less

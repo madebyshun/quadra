@@ -264,6 +264,20 @@ const GLYPHS: Record<IconId, JSX.Element> = {
       </g>
     </>
   ),
+  wrapped: (
+    <>
+      {/* a gift box: the year, wrapped */}
+      <g {...BODY} fill="#ff6b5a">
+        <path d="M4.5 10.5h15v9.5h-15Z" />
+      </g>
+      <g {...BODY} fill="#ffcc33">
+        <path d="M3.5 7.5h17v3h-17Z" />
+      </g>
+      <g {...LINE} strokeWidth={1.3}>
+        <path d="M12 7.5V20M12 7.5c-1.5-3-5-3.5-5-1.5S10 7.5 12 7.5c1.5-3 5-3.5 5-1.5S14 7.5 12 7.5" />
+      </g>
+    </>
+  ),
   explore: (
     <>
       {/* a globe: the wider Base, outside this app */}

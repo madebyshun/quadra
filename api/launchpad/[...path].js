@@ -1277,14 +1277,14 @@ function pad(hexOrBytes, { dir, size: size2 = 32 } = {}) {
 function padHex(hex_, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
     return hex_;
-  const hex3 = hex_.replace("0x", "");
-  if (hex3.length > size2 * 2)
+  const hex4 = hex_.replace("0x", "");
+  if (hex4.length > size2 * 2)
     throw new SizeExceedsPaddingSizeError({
-      size: Math.ceil(hex3.length / 2),
+      size: Math.ceil(hex4.length / 2),
       targetSize: size2,
       type: "hex"
     });
-  return `0x${hex3[dir === "right" ? "padEnd" : "padStart"](size2 * 2, "0")}`;
+  return `0x${hex4[dir === "right" ? "padEnd" : "padStart"](size2 * 2, "0")}`;
 }
 function padBytes(bytes, { dir, size: size2 = 32 } = {}) {
   if (size2 === null)
@@ -1367,21 +1367,21 @@ function assertSize(hexOrBytes, { size: size2 }) {
       maxSize: size2
     });
 }
-function hexToBigInt(hex3, opts = {}) {
+function hexToBigInt(hex4, opts = {}) {
   const { signed: signed2 } = opts;
   if (opts.size)
-    assertSize(hex3, { size: opts.size });
-  const value2 = BigInt(hex3);
+    assertSize(hex4, { size: opts.size });
+  const value2 = BigInt(hex4);
   if (!signed2)
     return value2;
-  const size2 = Math.ceil((hex3.length - 2) / 2);
+  const size2 = Math.ceil((hex4.length - 2) / 2);
   const max = (1n << BigInt(size2) * 8n - 1n) - 1n;
   if (value2 <= max)
     return value2;
   return value2 - BigInt(`0x${"f".padStart(size2 * 2, "f")}`) - 1n;
 }
-function hexToNumber(hex3, opts = {}) {
-  const value2 = hexToBigInt(hex3, opts);
+function hexToNumber(hex4, opts = {}) {
+  const value2 = hexToBigInt(hex4, opts);
   const number = Number(value2);
   if (!Number.isSafeInteger(number))
     throw new IntegerOutOfRangeError({
@@ -1413,24 +1413,24 @@ function toHex2(value2, opts = {}) {
   return bytesToHex(value2, opts);
 }
 function boolToHex(value2, opts = {}) {
-  const hex3 = `0x${Number(value2)}`;
+  const hex4 = `0x${Number(value2)}`;
   if (typeof opts.size === "number") {
-    assertSize(hex3, { size: opts.size });
-    return pad(hex3, { size: opts.size });
+    assertSize(hex4, { size: opts.size });
+    return pad(hex4, { size: opts.size });
   }
-  return hex3;
+  return hex4;
 }
 function bytesToHex(value2, opts = {}) {
   let string = "";
   for (let i = 0; i < value2.length; i++) {
     string += hexes[value2[i]];
   }
-  const hex3 = `0x${string}`;
+  const hex4 = `0x${string}`;
   if (typeof opts.size === "number") {
-    assertSize(hex3, { size: opts.size });
-    return pad(hex3, { dir: "right", size: opts.size });
+    assertSize(hex4, { size: opts.size });
+    return pad(hex4, { dir: "right", size: opts.size });
   }
-  return hex3;
+  return hex4;
 }
 function numberToHex(value_, opts = {}) {
   const { signed: signed2, size: size2 } = opts;
@@ -1455,10 +1455,10 @@ function numberToHex(value_, opts = {}) {
       value: `${value_}${suffix}`
     });
   }
-  const hex3 = `0x${(signed2 && value2 < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value2) : value2).toString(16)}`;
+  const hex4 = `0x${(signed2 && value2 < 0 ? (1n << BigInt(size2 * 8)) + BigInt(value2) : value2).toString(16)}`;
   if (size2)
-    return pad(hex3, { size: size2 });
-  return hex3;
+    return pad(hex4, { size: size2 });
+  return hex4;
 }
 function stringToHex(value_, opts = {}) {
   const value2 = encoder.encode(value_);
@@ -1505,12 +1505,12 @@ function charCodeToBase16(char) {
   return void 0;
 }
 function hexToBytes(hex_, opts = {}) {
-  let hex3 = hex_;
+  let hex4 = hex_;
   if (opts.size) {
-    assertSize(hex3, { size: opts.size });
-    hex3 = pad(hex3, { dir: "right", size: opts.size });
+    assertSize(hex4, { size: opts.size });
+    hex4 = pad(hex4, { dir: "right", size: opts.size });
   }
-  let hexString = hex3.slice(2);
+  let hexString = hex4.slice(2);
   if (hexString.length % 2)
     hexString = `0${hexString}`;
   const length = hexString.length / 2;
@@ -1526,8 +1526,8 @@ function hexToBytes(hex_, opts = {}) {
   return bytes;
 }
 function numberToBytes(value2, opts) {
-  const hex3 = numberToHex(value2, opts);
-  return hexToBytes(hex3);
+  const hex4 = numberToHex(value2, opts);
+  return hexToBytes(hex4);
 }
 function stringToBytes(value2, opts = {}) {
   const bytes = encoder2.encode(value2);
@@ -1559,10 +1559,10 @@ var init_toBytes = __esm({
 });
 
 // node_modules/@noble/hashes/esm/_u64.js
-function fromBig(n, le = false) {
+function fromBig(n2, le = false) {
   if (le)
-    return { h: Number(n & U32_MASK64), l: Number(n >> _32n & U32_MASK64) };
-  return { h: Number(n >> _32n & U32_MASK64) | 0, l: Number(n & U32_MASK64) | 0 };
+    return { h: Number(n2 & U32_MASK64), l: Number(n2 >> _32n & U32_MASK64) };
+  return { h: Number(n2 >> _32n & U32_MASK64) | 0, l: Number(n2 & U32_MASK64) | 0 };
 }
 function split(lst, le = false) {
   const len = lst.length;
@@ -1601,9 +1601,9 @@ var init_cryptoNode = __esm({
 function isBytes(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
 }
-function anumber(n) {
-  if (!Number.isSafeInteger(n) || n < 0)
-    throw new Error("positive integer expected, got " + n);
+function anumber(n2) {
+  if (!Number.isSafeInteger(n2) || n2 < 0)
+    throw new Error("positive integer expected, got " + n2);
 }
 function abytes(b, ...lengths) {
   if (!isBytes(b))
@@ -2864,8 +2864,8 @@ var init_cursor2 = __esm({
 function bytesToBigInt(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex3 = bytesToHex(bytes);
-  return hexToBigInt(hex3, opts);
+  const hex4 = bytesToHex(bytes);
+  return hexToBigInt(hex4, opts);
 }
 function bytesToBool(bytes_, opts = {}) {
   let bytes = bytes_;
@@ -2880,8 +2880,8 @@ function bytesToBool(bytes_, opts = {}) {
 function bytesToNumber(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
-  const hex3 = bytesToHex(bytes);
-  return hexToNumber(hex3, opts);
+  const hex4 = bytesToHex(bytes);
+  return hexToNumber(hex4, opts);
 }
 function bytesToString(bytes_, opts = {}) {
   let bytes = bytes_;
@@ -3727,14 +3727,14 @@ var init_sha2 = __esm({
         this.H = SHA256_IV[7] | 0;
       }
       get() {
-        const { A, B, C, D, E, F, G, H } = this;
-        return [A, B, C, D, E, F, G, H];
+        const { A, B, C: C2, D, E, F, G, H } = this;
+        return [A, B, C2, D, E, F, G, H];
       }
       // prettier-ignore
-      set(A, B, C, D, E, F, G, H) {
+      set(A, B, C2, D, E, F, G, H) {
         this.A = A | 0;
         this.B = B | 0;
-        this.C = C | 0;
+        this.C = C2 | 0;
         this.D = D | 0;
         this.E = E | 0;
         this.F = F | 0;
@@ -3751,30 +3751,30 @@ var init_sha2 = __esm({
           const s1 = rotr(W2, 17) ^ rotr(W2, 19) ^ W2 >>> 10;
           SHA256_W[i] = s1 + SHA256_W[i - 7] + s0 + SHA256_W[i - 16] | 0;
         }
-        let { A, B, C, D, E, F, G, H } = this;
+        let { A, B, C: C2, D, E, F, G, H } = this;
         for (let i = 0; i < 64; i++) {
           const sigma1 = rotr(E, 6) ^ rotr(E, 11) ^ rotr(E, 25);
           const T12 = H + sigma1 + Chi(E, F, G) + SHA256_K[i] + SHA256_W[i] | 0;
           const sigma0 = rotr(A, 2) ^ rotr(A, 13) ^ rotr(A, 22);
-          const T2 = sigma0 + Maj(A, B, C) | 0;
+          const T2 = sigma0 + Maj(A, B, C2) | 0;
           H = G;
           G = F;
           F = E;
           E = D + T12 | 0;
-          D = C;
-          C = B;
+          D = C2;
+          C2 = B;
           B = A;
           A = T12 + T2 | 0;
         }
         A = A + this.A | 0;
         B = B + this.B | 0;
-        C = C + this.C | 0;
+        C2 = C2 + this.C | 0;
         D = D + this.D | 0;
         E = E + this.E | 0;
         F = F + this.F | 0;
         G = G + this.G | 0;
         H = H + this.H | 0;
-        this.set(A, B, C, D, E, F, G, H);
+        this.set(A, B, C2, D, E, F, G, H);
       }
       roundClean() {
         clean(SHA256_W);
@@ -3833,23 +3833,23 @@ function abool(title, value2) {
     throw new Error(title + " boolean expected, got " + value2);
 }
 function numberToHexUnpadded(num) {
-  const hex3 = num.toString(16);
-  return hex3.length & 1 ? "0" + hex3 : hex3;
+  const hex4 = num.toString(16);
+  return hex4.length & 1 ? "0" + hex4 : hex4;
 }
-function hexToNumber2(hex3) {
-  if (typeof hex3 !== "string")
-    throw new Error("hex string expected, got " + typeof hex3);
-  return hex3 === "" ? _0n2 : BigInt("0x" + hex3);
+function hexToNumber2(hex4) {
+  if (typeof hex4 !== "string")
+    throw new Error("hex string expected, got " + typeof hex4);
+  return hex4 === "" ? _0n2 : BigInt("0x" + hex4);
 }
 function bytesToHex2(bytes) {
   abytes2(bytes);
   if (hasHexBuiltin)
     return bytes.toHex();
-  let hex3 = "";
+  let hex4 = "";
   for (let i = 0; i < bytes.length; i++) {
-    hex3 += hexes2[bytes[i]];
+    hex4 += hexes2[bytes[i]];
   }
-  return hex3;
+  return hex4;
 }
 function asciiToBase16(ch) {
   if (ch >= asciis._0 && ch <= asciis._9)
@@ -3860,21 +3860,21 @@ function asciiToBase16(ch) {
     return ch - (asciis.a - 10);
   return;
 }
-function hexToBytes2(hex3) {
-  if (typeof hex3 !== "string")
-    throw new Error("hex string expected, got " + typeof hex3);
+function hexToBytes2(hex4) {
+  if (typeof hex4 !== "string")
+    throw new Error("hex string expected, got " + typeof hex4);
   if (hasHexBuiltin)
-    return Uint8Array.fromHex(hex3);
-  const hl = hex3.length;
+    return Uint8Array.fromHex(hex4);
+  const hl = hex4.length;
   const al = hl / 2;
   if (hl % 2)
     throw new Error("hex string expected, got unpadded hex of length " + hl);
   const array = new Uint8Array(al);
   for (let ai = 0, hi = 0; ai < al; ai++, hi += 2) {
-    const n1 = asciiToBase16(hex3.charCodeAt(hi));
-    const n2 = asciiToBase16(hex3.charCodeAt(hi + 1));
+    const n1 = asciiToBase16(hex4.charCodeAt(hi));
+    const n2 = asciiToBase16(hex4.charCodeAt(hi + 1));
     if (n1 === void 0 || n2 === void 0) {
-      const char = hex3[hi] + hex3[hi + 1];
+      const char = hex4[hi] + hex4[hi + 1];
       throw new Error('hex string expected, got non-hex character "' + char + '" at index ' + hi);
     }
     array[ai] = n1 * 16 + n2;
@@ -3888,22 +3888,22 @@ function bytesToNumberLE(bytes) {
   abytes2(bytes);
   return hexToNumber2(bytesToHex2(Uint8Array.from(bytes).reverse()));
 }
-function numberToBytesBE(n, len) {
-  return hexToBytes2(n.toString(16).padStart(len * 2, "0"));
+function numberToBytesBE(n2, len) {
+  return hexToBytes2(n2.toString(16).padStart(len * 2, "0"));
 }
-function numberToBytesLE(n, len) {
-  return numberToBytesBE(n, len).reverse();
+function numberToBytesLE(n2, len) {
+  return numberToBytesBE(n2, len).reverse();
 }
-function ensureBytes(title, hex3, expectedLength) {
+function ensureBytes(title, hex4, expectedLength) {
   let res;
-  if (typeof hex3 === "string") {
+  if (typeof hex4 === "string") {
     try {
-      res = hexToBytes2(hex3);
+      res = hexToBytes2(hex4);
     } catch (e) {
       throw new Error(title + " must be hex string or Uint8Array, cause: " + e);
     }
-  } else if (isBytes2(hex3)) {
-    res = Uint8Array.from(hex3);
+  } else if (isBytes2(hex4)) {
+    res = Uint8Array.from(hex4);
   } else {
     throw new Error(title + " must be hex string or Uint8Array");
   }
@@ -3927,16 +3927,16 @@ function concatBytes3(...arrays) {
   }
   return res;
 }
-function inRange(n, min, max) {
-  return isPosBig(n) && isPosBig(min) && isPosBig(max) && min <= n && n < max;
+function inRange(n2, min, max) {
+  return isPosBig(n2) && isPosBig(min) && isPosBig(max) && min <= n2 && n2 < max;
 }
-function aInRange(title, n, min, max) {
-  if (!inRange(n, min, max))
-    throw new Error("expected valid " + title + ": " + min + " <= n < " + max + ", got " + n);
+function aInRange(title, n2, min, max) {
+  if (!inRange(n2, min, max))
+    throw new Error("expected valid " + title + ": " + min + " <= n < " + max + ", got " + n2);
 }
-function bitLen(n) {
+function bitLen(n2) {
   let len;
-  for (len = 0; n > _0n2; n >>= _1n2, len += 1)
+  for (len = 0; n2 > _0n2; n2 >>= _1n2, len += 1)
     ;
   return len;
 }
@@ -4027,8 +4027,8 @@ var init_utils3 = __esm({
     typeof Uint8Array.from([]).toHex === "function" && typeof Uint8Array.fromHex === "function";
     hexes2 = /* @__PURE__ */ Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
     asciis = { _0: 48, _9: 57, A: 65, F: 70, a: 97, f: 102 };
-    isPosBig = (n) => typeof n === "bigint" && _0n2 <= n;
-    bitMask = (n) => (_1n2 << BigInt(n)) - _1n2;
+    isPosBig = (n2) => typeof n2 === "bigint" && _0n2 <= n2;
+    bitMask = (n2) => (_1n2 << BigInt(n2)) - _1n2;
     u8n = (len) => new Uint8Array(len);
     u8fr = (arr) => Uint8Array.from(arr);
     validatorFns = {
@@ -4520,29 +4520,29 @@ function invert(number, modulo) {
     const q = b / a;
     const r = b % a;
     const m = x - u * q;
-    const n = y - v * q;
-    b = a, a = r, x = u, y = v, u = m, v = n;
+    const n2 = y - v * q;
+    b = a, a = r, x = u, y = v, u = m, v = n2;
   }
   const gcd = b;
   if (gcd !== _1n3)
     throw new Error("invert: does not exist");
   return mod(x, modulo);
 }
-function sqrt3mod4(Fp, n) {
+function sqrt3mod4(Fp, n2) {
   const p1div4 = (Fp.ORDER + _1n3) / _4n;
-  const root = Fp.pow(n, p1div4);
-  if (!Fp.eql(Fp.sqr(root), n))
+  const root = Fp.pow(n2, p1div4);
+  if (!Fp.eql(Fp.sqr(root), n2))
     throw new Error("Cannot find square root");
   return root;
 }
-function sqrt5mod8(Fp, n) {
+function sqrt5mod8(Fp, n2) {
   const p5div8 = (Fp.ORDER - _5n) / _8n;
-  const n2 = Fp.mul(n, _2n2);
-  const v = Fp.pow(n2, p5div8);
-  const nv = Fp.mul(n, v);
+  const n22 = Fp.mul(n2, _2n2);
+  const v = Fp.pow(n22, p5div8);
+  const nv = Fp.mul(n2, v);
   const i = Fp.mul(Fp.mul(nv, _2n2), v);
   const root = Fp.mul(nv, Fp.sub(i, Fp.ONE));
-  if (!Fp.eql(Fp.sqr(root), n))
+  if (!Fp.eql(Fp.sqr(root), n2))
     throw new Error("Cannot find square root");
   return root;
 }
@@ -4565,15 +4565,15 @@ function tonelliShanks(P) {
     return sqrt3mod4;
   let cc = _Fp.pow(Z, Q);
   const Q1div2 = (Q + _1n3) / _2n2;
-  return function tonelliSlow(Fp, n) {
-    if (Fp.is0(n))
-      return n;
-    if (FpLegendre(Fp, n) !== 1)
+  return function tonelliSlow(Fp, n2) {
+    if (Fp.is0(n2))
+      return n2;
+    if (FpLegendre(Fp, n2) !== 1)
       throw new Error("Cannot find square root");
     let M = S;
     let c = Fp.mul(Fp.ONE, cc);
-    let t = Fp.pow(n, Q);
-    let R = Fp.pow(n, Q1div2);
+    let t = Fp.pow(n2, Q);
+    let R = Fp.pow(n2, Q1div2);
     while (!Fp.eql(t, Fp.ONE)) {
       if (Fp.is0(t))
         return Fp.ZERO;
@@ -4649,9 +4649,9 @@ function FpInvertBatch(Fp, nums, passZero = false) {
   }, invertedAcc);
   return inverted;
 }
-function FpLegendre(Fp, n) {
+function FpLegendre(Fp, n2) {
   const p1mod2 = (Fp.ORDER - _1n3) / _2n2;
-  const powered = Fp.pow(n, p1mod2);
+  const powered = Fp.pow(n2, p1mod2);
   const yes = Fp.eql(powered, Fp.ONE);
   const zero = Fp.eql(powered, Fp.ZERO);
   const no = Fp.eql(powered, Fp.neg(Fp.ONE));
@@ -4659,10 +4659,10 @@ function FpLegendre(Fp, n) {
     throw new Error("invalid Legendre symbol result");
   return yes ? 1 : zero ? 0 : -1;
 }
-function nLength(n, nBitLength) {
+function nLength(n2, nBitLength) {
   if (nBitLength !== void 0)
     anumber(nBitLength);
-  const _nBitLength = nBitLength !== void 0 ? nBitLength : n.toString(2).length;
+  const _nBitLength = nBitLength !== void 0 ? nBitLength : n2.toString(2).length;
   const nByteLength = Math.ceil(_nBitLength / 8);
   return { nBitLength: _nBitLength, nByteLength };
 }
@@ -4703,10 +4703,10 @@ function Field(ORDER, bitLen2, isLE2 = false, redef = {}) {
     subN: (lhs, rhs) => lhs - rhs,
     mulN: (lhs, rhs) => lhs * rhs,
     inv: (num) => invert(num, ORDER),
-    sqrt: redef.sqrt || ((n) => {
+    sqrt: redef.sqrt || ((n2) => {
       if (!sqrtP)
         sqrtP = FpSqrt(ORDER);
-      return sqrtP(f, n);
+      return sqrtP(f, n2);
     }),
     toBytes: (num) => isLE2 ? numberToBytesLE(num, BYTES) : numberToBytesBE(num, BYTES),
     fromBytes: (bytes) => {
@@ -4795,10 +4795,10 @@ function calcWOpts(W, scalarBits) {
   const shiftBy = BigInt(W);
   return { windows, windowSize, mask, maxNumber, shiftBy };
 }
-function calcOffsets(n, window2, wOpts) {
+function calcOffsets(n2, window2, wOpts) {
   const { windowSize, mask, maxNumber, shiftBy } = wOpts;
-  let wbits = Number(n & mask);
-  let nextN = n >> shiftBy;
+  let wbits = Number(n2 & mask);
+  let nextN = n2 >> shiftBy;
   if (wbits > windowSize) {
     wbits -= maxNumber;
     nextN += _1n4;
@@ -4837,13 +4837,13 @@ function wNAF(c, bits) {
       return getW(elm) !== 1;
     },
     // non-const time multiplication ladder
-    unsafeLadder(elm, n, p = c.ZERO) {
+    unsafeLadder(elm, n2, p = c.ZERO) {
       let d = elm;
-      while (n > _0n4) {
-        if (n & _1n4)
+      while (n2 > _0n4) {
+        if (n2 & _1n4)
           p = p.add(d);
         d = d.double();
-        n >>= _1n4;
+        n2 >>= _1n4;
       }
       return p;
     },
@@ -4882,13 +4882,13 @@ function wNAF(c, bits) {
      * @param n scalar (we don't check here, but should be less than curve order)
      * @returns real and fake (for const-time) points
      */
-    wNAF(W, precomputes, n) {
+    wNAF(W, precomputes, n2) {
       let p = c.ZERO;
       let f = c.BASE;
       const wo = calcWOpts(W, bits);
       for (let window2 = 0; window2 < wo.windows; window2++) {
-        const { nextN, offset, isZero, isNeg, isNegF, offsetF } = calcOffsets(n, window2, wo);
-        n = nextN;
+        const { nextN, offset, isZero, isNeg, isNegF, offsetF } = calcOffsets(n2, window2, wo);
+        n2 = nextN;
         if (isZero) {
           f = f.add(constTimeNegate(isNegF, precomputes[offsetF]));
         } else {
@@ -4905,13 +4905,13 @@ function wNAF(c, bits) {
      * @param acc accumulator point to add result of multiplication
      * @returns point
      */
-    wNAFUnsafe(W, precomputes, n, acc = c.ZERO) {
+    wNAFUnsafe(W, precomputes, n2, acc = c.ZERO) {
       const wo = calcWOpts(W, bits);
       for (let window2 = 0; window2 < wo.windows; window2++) {
-        if (n === _0n4)
+        if (n2 === _0n4)
           break;
-        const { nextN, offset, isZero, isNeg } = calcOffsets(n, window2, wo);
-        n = nextN;
+        const { nextN, offset, isZero, isNeg } = calcOffsets(n2, window2, wo);
+        n2 = nextN;
         if (isZero) {
           continue;
         } else {
@@ -4930,15 +4930,15 @@ function wNAF(c, bits) {
       }
       return comp;
     },
-    wNAFCached(P, n, transform) {
+    wNAFCached(P, n2, transform) {
       const W = getW(P);
-      return this.wNAF(W, this.getPrecomputes(W, P, transform), n);
+      return this.wNAF(W, this.getPrecomputes(W, P, transform), n2);
     },
-    wNAFCachedUnsafe(P, n, transform, prev) {
+    wNAFCachedUnsafe(P, n2, transform, prev) {
       const W = getW(P);
       if (W === 1)
-        return this.unsafeLadder(P, n, prev);
-      return this.wNAFUnsafe(W, this.getPrecomputes(W, P, transform), n, prev);
+        return this.unsafeLadder(P, n2, prev);
+      return this.wNAFUnsafe(W, this.getPrecomputes(W, P, transform), n2, prev);
     },
     // We calculate precomputes for elliptic curve point multiplication
     // using windowed method. This specifies window size and
@@ -5189,8 +5189,8 @@ function weierstrassPoints(opts) {
      * Converts hash string or Uint8Array to Point.
      * @param hex short/long ECDSA hex
      */
-    static fromHex(hex3) {
-      const P = Point.fromAffine(fromBytes(ensureBytes("pointHex", hex3)));
+    static fromHex(hex4) {
+      const P = Point.fromAffine(fromBytes(ensureBytes("pointHex", hex4)));
       P.assertValidity();
       return P;
     }
@@ -5334,8 +5334,8 @@ function weierstrassPoints(opts) {
     is0() {
       return this.equals(Point.ZERO);
     }
-    wNAF(n) {
-      return wnaf.wNAFCached(this, n, Point.normalizeZ);
+    wNAF(n2) {
+      return wnaf.wNAFCached(this, n2, Point.normalizeZ);
     }
     /**
      * Non-constant-time multiplication. Uses double-and-add algorithm.
@@ -5545,15 +5545,15 @@ function weierstrass(curveDef) {
       Object.freeze(this);
     }
     // pair (bytes of r, bytes of s)
-    static fromCompact(hex3) {
+    static fromCompact(hex4) {
       const l = nByteLength;
-      hex3 = ensureBytes("compactSignature", hex3, l * 2);
-      return new Signature(slcNum(hex3, 0, l), slcNum(hex3, l, 2 * l));
+      hex4 = ensureBytes("compactSignature", hex4, l * 2);
+      return new Signature(slcNum(hex4, 0, l), slcNum(hex4, l, 2 * l));
     }
     // DER encoded ECDSA signature
     // https://bitcoin.stackexchange.com/questions/57644/what-are-the-parts-of-a-bitcoin-transaction-input-script
-    static fromDER(hex3) {
-      const { r, s } = DER.toSig(ensureBytes("DER", hex3));
+    static fromDER(hex4) {
+      const { r, s } = DER.toSig(ensureBytes("DER", hex4));
       return new Signature(r, s);
     }
     /**
@@ -5727,8 +5727,8 @@ function weierstrass(curveDef) {
   const defaultVerOpts = { lowS: CURVE.lowS, prehash: false };
   function sign2(msgHash, privKey, opts = defaultSigOpts) {
     const { seed, k2sig } = prepSig(msgHash, privKey, opts);
-    const C = CURVE;
-    const drbg = createHmacDrbg(C.hash.outputLen, C.nByteLength, C.hmac);
+    const C2 = CURVE;
+    const drbg = createHmacDrbg(C2.hash.outputLen, C2.nByteLength, C2.hmac);
     return drbg(seed, k2sig);
   }
   Point.BASE._setWindowSize(8);
@@ -5870,12 +5870,12 @@ var init_weierstrass = __esm({
           const { Err: E } = DER;
           if (num < _0n5)
             throw new E("integer: negative integers are not allowed");
-          let hex3 = numberToHexUnpadded(num);
-          if (Number.parseInt(hex3[0], 16) & 8)
-            hex3 = "00" + hex3;
-          if (hex3.length & 1)
+          let hex4 = numberToHexUnpadded(num);
+          if (Number.parseInt(hex4[0], 16) & 8)
+            hex4 = "00" + hex4;
+          if (hex4.length & 1)
             throw new E("unexpected DER parsing assertion: unpadded hex");
-          return hex3;
+          return hex4;
         },
         decode(data) {
           const { Err: E } = DER;
@@ -5886,9 +5886,9 @@ var init_weierstrass = __esm({
           return bytesToNumberBE(data);
         }
       },
-      toSig(hex3) {
+      toSig(hex4) {
         const { Err: E, _int: int, _tlv: tlv } = DER;
-        const data = ensureBytes("signature", hex3);
+        const data = ensureBytes("signature", hex4);
         const { v: seqBytes, l: seqLeftBytes } = tlv.decode(48, data);
         if (seqLeftBytes.length)
           throw new E("invalid signature: left bytes after parsing");
@@ -5986,22 +5986,22 @@ var init_secp256k1 = __esm({
         // Endomorphism, see above
         beta: BigInt("0x7ae96a2b657c07106e64479eac3434e99cf0497512f58995c1396c28719501ee"),
         splitScalar: (k) => {
-          const n = secp256k1N;
+          const n2 = secp256k1N;
           const a1 = BigInt("0x3086d221a7d46bcde86c90e49284eb15");
           const b1 = -_1n6 * BigInt("0xe4437ed6010e88286f547fa90abfe4c3");
           const a2 = BigInt("0x114ca50f7a8e2f3f657c1108d9d44cfd8");
           const b2 = a1;
           const POW_2_128 = BigInt("0x100000000000000000000000000000000");
-          const c1 = divNearest(b2 * k, n);
-          const c2 = divNearest(-b1 * k, n);
-          let k1 = mod(k - c1 * a1 - c2 * a2, n);
-          let k2 = mod(-c1 * b1 - c2 * b2, n);
+          const c1 = divNearest(b2 * k, n2);
+          const c2 = divNearest(-b1 * k, n2);
+          let k1 = mod(k - c1 * a1 - c2 * a2, n2);
+          let k2 = mod(-c1 * b1 - c2 * b2, n2);
           const k1neg = k1 > POW_2_128;
           const k2neg = k2 > POW_2_128;
           if (k1neg)
-            k1 = n - k1;
+            k1 = n2 - k1;
           if (k2neg)
-            k2 = n - k2;
+            k2 = n2 - k2;
           if (k1 > POW_2_128 || k2 > POW_2_128) {
             throw new Error("splitScalar: Endomorphism failed, k=" + k);
           }
@@ -6017,7 +6017,7 @@ var require_react_production_min = __commonJS({
   "node_modules/react/cjs/react.production.min.js"(exports) {
     "use strict";
     var l = Symbol.for("react.element");
-    var n = Symbol.for("react.portal");
+    var n2 = Symbol.for("react.portal");
     var p = Symbol.for("react.fragment");
     var q = Symbol.for("react.strict_mode");
     var r = Symbol.for("react.profiler");
@@ -6039,7 +6039,7 @@ var require_react_production_min = __commonJS({
     }, enqueueReplaceState: function() {
     }, enqueueSetState: function() {
     } };
-    var C = Object.assign;
+    var C2 = Object.assign;
     var D = {};
     function E(a, b, e) {
       this.props = a;
@@ -6066,7 +6066,7 @@ var require_react_production_min = __commonJS({
     }
     var H = G.prototype = new F();
     H.constructor = G;
-    C(H, E.prototype);
+    C2(H, E.prototype);
     H.isPureReactComponent = true;
     var I = Array.isArray;
     var J = Object.prototype.hasOwnProperty;
@@ -6090,7 +6090,7 @@ var require_react_production_min = __commonJS({
     function O(a) {
       return "object" === typeof a && null !== a && a.$$typeof === l;
     }
-    function escape2(a) {
+    function escape3(a) {
       var b = { "=": "=0", ":": "=2" };
       return "$" + a.replace(/[=:]/g, function(a2) {
         return b[a2];
@@ -6098,7 +6098,7 @@ var require_react_production_min = __commonJS({
     }
     var P = /\/+/g;
     function Q(a, b) {
-      return "object" === typeof a && null !== a && null != a.key ? escape2("" + a.key) : b.toString(36);
+      return "object" === typeof a && null !== a && null != a.key ? escape3("" + a.key) : b.toString(36);
     }
     function R(a, b, e, d, c) {
       var k = typeof a;
@@ -6113,7 +6113,7 @@ var require_react_production_min = __commonJS({
         case "object":
           switch (a.$$typeof) {
             case l:
-            case n:
+            case n2:
               h = true;
           }
       }
@@ -6187,7 +6187,7 @@ var require_react_production_min = __commonJS({
     exports.act = X;
     exports.cloneElement = function(a, b, e) {
       if (null === a || void 0 === a) throw Error("React.cloneElement(...): The argument must be a React element, but you passed " + a + ".");
-      var d = C({}, a.props), c = a.key, k = a.ref, h = a._owner;
+      var d = C2({}, a.props), c = a.key, k = a.ref, h = a._owner;
       if (null != b) {
         void 0 !== b.ref && (k = b.ref, h = K.current);
         void 0 !== b.key && (c = "" + b.key);
@@ -6303,13 +6303,13 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
     "use strict";
     var ea = require_react();
     var fa = __require("stream");
-    var n = Object.prototype.hasOwnProperty;
+    var n2 = Object.prototype.hasOwnProperty;
     var ha = /^[:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD][:A-Z_a-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u02FF\u0370-\u037D\u037F-\u1FFF\u200C-\u200D\u2070-\u218F\u2C00-\u2FEF\u3001-\uD7FF\uF900-\uFDCF\uFDF0-\uFFFD\-.0-9\u00B7\u0300-\u036F\u203F-\u2040]*$/;
     var ia = {};
     var ja = {};
     function ka(a) {
-      if (n.call(ja, a)) return true;
-      if (n.call(ia, a)) return false;
+      if (n2.call(ja, a)) return true;
+      if (n2.call(ia, a)) return false;
       if (ha.test(a)) return ja[a] = true;
       ia[a] = true;
       return false;
@@ -6499,7 +6499,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
     function ua(a, b, c) {
       if ("object" !== typeof c) throw Error("The `style` prop expects a mapping from style properties to values, not a string. For example, style={{marginRight: spacing + 'em'}} when using JSX.");
       b = true;
-      for (var d in c) if (n.call(c, d)) {
+      for (var d in c) if (n2.call(c, d)) {
         var f = c[d];
         if (null != f && "boolean" !== typeof f && "" !== f) {
           if (0 === d.indexOf("--")) {
@@ -6509,7 +6509,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
             e = d;
             var g = ta.get(e);
             void 0 !== g ? e = g : (g = u(e.replace(pa, "-$1").toLowerCase().replace(qa, "-ms-")), ta.set(e, g), e = g);
-            f = "number" === typeof f ? 0 === f || n.call(
+            f = "number" === typeof f ? 0 === f || n2.call(
               t,
               d
             ) ? "" + f : f + "px" : u(("" + f).trim());
@@ -6587,7 +6587,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
     function wa(a, b, c, d) {
       a.push(z(c));
       var f = c = null, e;
-      for (e in b) if (n.call(b, e)) {
+      for (e in b) if (n2.call(b, e)) {
         var g = b[e];
         if (null != g) switch (e) {
           case "children":
@@ -6620,7 +6620,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
         case "select":
           a.push(z("select"));
           var e = null, g = null;
-          for (l in c) if (n.call(c, l)) {
+          for (l in c) if (n2.call(c, l)) {
             var h = c[l];
             if (null != h) switch (l) {
               case "children":
@@ -6644,7 +6644,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
           a.push(z("option"));
           var k = h = null, m = null;
           var l = null;
-          for (e in c) if (n.call(c, e)) {
+          for (e in c) if (n2.call(c, e)) {
             var p = c[e];
             if (null != p) switch (e) {
               case "children":
@@ -6676,7 +6676,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
         case "textarea":
           a.push(z("textarea"));
           l = g = e = null;
-          for (h in c) if (n.call(c, h) && (k = c[h], null != k)) switch (h) {
+          for (h in c) if (n2.call(c, h) && (k = c[h], null != k)) switch (h) {
             case "children":
               l = k;
               break;
@@ -6704,7 +6704,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
         case "input":
           a.push(z("input"));
           k = l = h = e = null;
-          for (g in c) if (n.call(c, g) && (m = c[g], null != m)) switch (g) {
+          for (g in c) if (n2.call(c, g) && (m = c[g], null != m)) switch (g) {
             case "children":
             case "dangerouslySetInnerHTML":
               throw Error("input is a self-closing tag and must neither have `children` nor use `dangerouslySetInnerHTML`.");
@@ -6729,7 +6729,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
           return null;
         case "menuitem":
           a.push(z("menuitem"));
-          for (var B in c) if (n.call(c, B) && (e = c[B], null != e)) switch (B) {
+          for (var B in c) if (n2.call(c, B) && (e = c[B], null != e)) switch (B) {
             case "children":
             case "dangerouslySetInnerHTML":
               throw Error("menuitems cannot have `children` nor `dangerouslySetInnerHTML`.");
@@ -6746,7 +6746,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
         case "title":
           a.push(z("title"));
           e = null;
-          for (p in c) if (n.call(c, p) && (g = c[p], null != g)) switch (p) {
+          for (p in c) if (n2.call(c, p) && (g = c[p], null != g)) switch (p) {
             case "children":
               e = g;
               break;
@@ -6761,7 +6761,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
         case "pre":
           a.push(z(b));
           g = e = null;
-          for (k in c) if (n.call(c, k) && (h = c[k], null != h)) switch (k) {
+          for (k in c) if (n2.call(c, k) && (h = c[k], null != h)) switch (k) {
             case "children":
               e = h;
               break;
@@ -6795,12 +6795,12 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
         case "track":
         case "wbr":
           a.push(z(b));
-          for (var C in c) if (n.call(c, C) && (e = c[C], null != e)) switch (C) {
+          for (var C2 in c) if (n2.call(c, C2) && (e = c[C2], null != e)) switch (C2) {
             case "children":
             case "dangerouslySetInnerHTML":
               throw Error(b + " is a self-closing tag and must neither have `children` nor use `dangerouslySetInnerHTML`.");
             default:
-              w(a, d, C, e);
+              w(a, d, C2, e);
           }
           a.push("/>");
           return null;
@@ -6819,7 +6819,7 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
           if (-1 === b.indexOf("-") && "string" !== typeof c.is) return wa(a, c, b, d);
           a.push(z(b));
           g = e = null;
-          for (m in c) if (n.call(c, m) && (h = c[m], null != h)) switch (m) {
+          for (m in c) if (n2.call(c, m) && (h = c[m], null != h)) switch (m) {
             case "children":
               e = h;
               break;
@@ -7562,8 +7562,8 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
                   null === l ? V(h, p) : (l.pendingTasks--, l.forceClientRender || (l.forceClientRender = true, l.errorDigest = B, l.parentFlushed && h.clientRenderedBoundaries.push(l)));
                   h.allPendingTasks--;
                   if (0 === h.allPendingTasks) {
-                    var C = h.onAllReady;
-                    C();
+                    var C2 = h.onAllReady;
+                    C2();
                   }
                 }
               } finally {
@@ -7700,8 +7700,8 @@ var require_react_dom_server_legacy_node_production_min = __commonJS({
           }
           if (l || p) {
             d.push(",");
-            var C = Ea(l || "");
-            d.push(C);
+            var C2 = Ea(l || "");
+            d.push(C2);
           }
           if (p) {
             d.push(",");
@@ -8264,7 +8264,7 @@ var require_react_dom_server_node_production_min = __commonJS({
         case "option":
           g = f.selectedValue;
           a.push(N("option"));
-          var m = h = null, n = null;
+          var m = h = null, n2 = null;
           var p = null;
           for (e in c) if (y.call(c, e)) {
             var v = c[e];
@@ -8273,7 +8273,7 @@ var require_react_dom_server_node_production_min = __commonJS({
                 h = v;
                 break;
               case "selected":
-                n = v;
+                n2 = v;
                 break;
               case "dangerouslySetInnerHTML":
                 p = v;
@@ -8291,7 +8291,7 @@ var require_react_dom_server_node_production_min = __commonJS({
             }
           }
           else "" + g === c && a.push(Ja);
-          else n && a.push(Ja);
+          else n2 && a.push(Ja);
           a.push(L);
           M(a, p, h);
           return h;
@@ -8326,24 +8326,24 @@ var require_react_dom_server_node_production_min = __commonJS({
         case "input":
           a.push(N("input"));
           m = p = h = e = null;
-          for (g in c) if (y.call(c, g) && (n = c[g], null != n)) switch (g) {
+          for (g in c) if (y.call(c, g) && (n2 = c[g], null != n2)) switch (g) {
             case "children":
             case "dangerouslySetInnerHTML":
               throw Error("input is a self-closing tag and must neither have `children` nor use `dangerouslySetInnerHTML`.");
             case "defaultChecked":
-              m = n;
+              m = n2;
               break;
             case "defaultValue":
-              h = n;
+              h = n2;
               break;
             case "checked":
-              p = n;
+              p = n2;
               break;
             case "value":
-              e = n;
+              e = n2;
               break;
             default:
-              K(a, d, g, n);
+              K(a, d, g, n2);
           }
           null !== p ? K(a, d, "checked", p) : null !== m && K(a, d, "checked", m);
           null !== e ? K(a, d, "value", e) : null !== h && K(a, d, "value", h);
@@ -8351,12 +8351,12 @@ var require_react_dom_server_node_production_min = __commonJS({
           return null;
         case "menuitem":
           a.push(N("menuitem"));
-          for (var C in c) if (y.call(c, C) && (e = c[C], null != e)) switch (C) {
+          for (var C2 in c) if (y.call(c, C2) && (e = c[C2], null != e)) switch (C2) {
             case "children":
             case "dangerouslySetInnerHTML":
               throw Error("menuitems cannot have `children` nor `dangerouslySetInnerHTML`.");
             default:
-              K(a, d, C, e);
+              K(a, d, C2, e);
           }
           a.push(L);
           return null;
@@ -8441,7 +8441,7 @@ var require_react_dom_server_node_production_min = __commonJS({
           if (-1 === b.indexOf("-") && "string" !== typeof c.is) return Ka(a, c, b, d);
           a.push(N(b));
           g = e = null;
-          for (n in c) if (y.call(c, n) && (h = c[n], null != h)) switch (n) {
+          for (n2 in c) if (y.call(c, n2) && (h = c[n2], null != h)) switch (n2) {
             case "children":
               e = h;
               break;
@@ -8455,7 +8455,7 @@ var require_react_dom_server_node_production_min = __commonJS({
             case "suppressHydrationWarning":
               break;
             default:
-              ha(n) && "function" !== typeof h && "symbol" !== typeof h && a.push(I, n, J, F(h), H);
+              ha(n2) && "function" !== typeof h && "symbol" !== typeof h && a.push(I, n2, J, F(h), H);
           }
           a.push(L);
           M(a, g, e);
@@ -9028,14 +9028,14 @@ var require_react_dom_server_node_production_min = __commonJS({
               var h = { id: null, rootSegmentID: -1, parentFlushed: false, pendingTasks: 0, forceClientRender: false, completedSegments: [], byteSize: 0, fallbackAbortableTasks: g, errorDigest: null }, m = Sc(a, f.chunks.length, h, f.formatContext, false, false);
               f.children.push(m);
               f.lastPushedText = false;
-              var n = Sc(a, 0, null, f.formatContext, false, false);
-              n.parentFlushed = true;
+              var n2 = Sc(a, 0, null, f.formatContext, false, false);
+              n2.parentFlushed = true;
               b.blockedBoundary = h;
-              b.blockedSegment = n;
+              b.blockedSegment = n2;
               try {
-                if (Yc(a, b, d), n.lastPushedText && n.textEmbedded && n.chunks.push(za), n.status = 1, Zc(h, n), 0 === h.pendingTasks) break a;
+                if (Yc(a, b, d), n2.lastPushedText && n2.textEmbedded && n2.chunks.push(za), n2.status = 1, Zc(h, n2), 0 === h.pendingTasks) break a;
               } catch (p) {
-                n.status = 4, h.forceClientRender = true, h.errorDigest = Y(a, p);
+                n2.status = 4, h.forceClientRender = true, h.errorDigest = Y(a, p);
               } finally {
                 b.blockedBoundary = c, b.blockedSegment = f;
               }
@@ -9219,13 +9219,13 @@ var require_react_dom_server_node_production_min = __commonJS({
                 Z(h, g, g.node), m.lastPushedText && m.textEmbedded && m.chunks.push(za), g.abortSet.delete(g), m.status = 1, bd(h, g.blockedBoundary, m);
               } catch (E) {
                 if (Ec(), "object" === typeof E && null !== E && "function" === typeof E.then) {
-                  var n = g.ping;
-                  E.then(n, n);
+                  var n2 = g.ping;
+                  E.then(n2, n2);
                 } else {
                   g.abortSet.delete(g);
                   m.status = 4;
-                  var p = g.blockedBoundary, v = E, C = Y(h, v);
-                  null === p ? Tc(h, v) : (p.pendingTasks--, p.forceClientRender || (p.forceClientRender = true, p.errorDigest = C, p.parentFlushed && h.clientRenderedBoundaries.push(p)));
+                  var p = g.blockedBoundary, v = E, C2 = Y(h, v);
+                  null === p ? Tc(h, v) : (p.pendingTasks--, p.forceClientRender || (p.forceClientRender = true, p.errorDigest = C2, p.parentFlushed && h.clientRenderedBoundaries.push(p)));
                   h.allPendingTasks--;
                   if (0 === h.allPendingTasks) {
                     var D = h.onAllReady;
@@ -9355,13 +9355,13 @@ var require_react_dom_server_node_production_min = __commonJS({
         for (e = 0; e < f.length; e++) {
           var g = f[e];
           d = b;
-          var h = a.responseState, m = g.id, n = g.errorDigest, p = g.errorMessage, v = g.errorComponentStack;
+          var h = a.responseState, m = g.id, n2 = g.errorDigest, p = g.errorMessage, v = g.errorComponentStack;
           r(d, h.startInlineScript);
           h.sentClientRenderFunction ? r(d, Kb) : (h.sentClientRenderFunction = true, r(d, Jb));
           if (null === m) throw Error("An ID must have been assigned before we can complete the boundary.");
           r(d, m);
           r(d, Lb);
-          if (n || p || v) r(d, Nb), r(d, Pb(n || ""));
+          if (n2 || p || v) r(d, Nb), r(d, Pb(n2 || ""));
           if (p || v) r(d, Nb), r(d, Pb(p || ""));
           v && (r(d, Nb), r(d, Pb(v)));
           if (!w(d, Mb)) {
@@ -9372,14 +9372,14 @@ var require_react_dom_server_node_production_min = __commonJS({
           }
         }
         f.splice(0, e);
-        var C = a.completedBoundaries;
-        for (e = 0; e < C.length; e++) if (!hd(a, b, C[e])) {
+        var C2 = a.completedBoundaries;
+        for (e = 0; e < C2.length; e++) if (!hd(a, b, C2[e])) {
           a.destination = null;
           e++;
-          C.splice(0, e);
+          C2.splice(0, e);
           return;
         }
-        C.splice(0, e);
+        C2.splice(0, e);
         ca(b);
         k = new Uint8Array(2048);
         l = 0;
@@ -9484,7 +9484,7 @@ var require_react_dom_server_node_production_min = __commonJS({
       f = b ? b.progressiveChunkSize : void 0;
       d = b ? b.onError : void 0;
       h = b ? b.onAllReady : void 0;
-      var m = b ? b.onShellReady : void 0, n = b ? b.onShellError : void 0;
+      var m = b ? b.onShellReady : void 0, n2 = b ? b.onShellError : void 0;
       b = [];
       c = /* @__PURE__ */ new Set();
       g = {
@@ -9505,7 +9505,7 @@ var require_react_dom_server_node_production_min = __commonJS({
         onError: void 0 === d ? Oc : d,
         onAllReady: void 0 === h ? X : h,
         onShellReady: void 0 === m ? X : m,
-        onShellError: void 0 === n ? X : n,
+        onShellError: void 0 === n2 ? X : n2,
         onFatalError: X
       };
       e = Sc(g, 0, null, e, false, false);
@@ -9563,7 +9563,7 @@ var require_react_jsx_runtime_production_min = __commonJS({
     var k = Symbol.for("react.element");
     var l = Symbol.for("react.fragment");
     var m = Object.prototype.hasOwnProperty;
-    var n = f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
+    var n2 = f.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED.ReactCurrentOwner;
     var p = { key: true, ref: true, __self: true, __source: true };
     function q(c, a, g) {
       var b, d = {}, e = null, h = null;
@@ -9572,7 +9572,7 @@ var require_react_jsx_runtime_production_min = __commonJS({
       void 0 !== a.ref && (h = a.ref);
       for (b in a) m.call(a, b) && !p.hasOwnProperty(b) && (d[b] = a[b]);
       if (c && c.defaultProps) for (b in a = c.defaultProps, a) void 0 === d[b] && (d[b] = a[b]);
-      return { $$typeof: k, type: c, key: e, ref: h, props: d, _owner: n.current };
+      return { $$typeof: k, type: c, key: e, ref: h, props: d, _owner: n2.current };
     }
     exports.Fragment = l;
     exports.jsx = q;
@@ -10375,12 +10375,12 @@ var require_galois_field = __commonJS({
         EXP_TABLE[i] = EXP_TABLE[i - 255];
       }
     })();
-    exports.log = function log(n) {
-      if (n < 1) throw new Error("log(" + n + ")");
-      return LOG_TABLE[n];
+    exports.log = function log(n2) {
+      if (n2 < 1) throw new Error("log(" + n2 + ")");
+      return LOG_TABLE[n2];
     };
-    exports.exp = function exp(n) {
-      return EXP_TABLE[n];
+    exports.exp = function exp(n2) {
+      return EXP_TABLE[n2];
     };
     exports.mul = function mul(x, y) {
       if (x === 0 || y === 0) return 0;
@@ -11147,8 +11147,8 @@ var require_segments = __commonJS({
           currentNodeIds.push(key);
           table[key] = { node, lastCount: 0 };
           graph[key] = {};
-          for (let n = 0; n < prevNodeIds.length; n++) {
-            const prevNodeId = prevNodeIds[n];
+          for (let n2 = 0; n2 < prevNodeIds.length; n2++) {
+            const prevNodeId = prevNodeIds[n2];
             if (table[prevNodeId] && table[prevNodeId].node.mode === node.mode) {
               graph[prevNodeId][key] = getSegmentBitsLength(table[prevNodeId].lastCount + node.length, node.mode) - getSegmentBitsLength(table[prevNodeId].lastCount, node.mode);
               table[prevNodeId].lastCount += node.length;
@@ -11160,8 +11160,8 @@ var require_segments = __commonJS({
         }
         prevNodeIds = currentNodeIds;
       }
-      for (let n = 0; n < prevNodeIds.length; n++) {
-        graph[prevNodeIds[n]].end = 0;
+      for (let n2 = 0; n2 < prevNodeIds.length; n2++) {
+        graph[prevNodeIds[n2]].end = 0;
       }
       return { map: graph, table };
     }
@@ -13561,16 +13561,16 @@ var require_png = __commonJS({
 var require_utils2 = __commonJS({
   "node_modules/qrcode/lib/renderer/utils.js"(exports) {
     "use strict";
-    function hex2rgba(hex3) {
-      if (typeof hex3 === "number") {
-        hex3 = hex3.toString();
+    function hex2rgba(hex4) {
+      if (typeof hex4 === "number") {
+        hex4 = hex4.toString();
       }
-      if (typeof hex3 !== "string") {
+      if (typeof hex4 !== "string") {
         throw new Error("Color should be defined as hex string");
       }
-      let hexCode = hex3.slice().replace("#", "").split("");
+      let hexCode = hex4.slice().replace("#", "").split("");
       if (hexCode.length < 3 || hexCode.length === 5 || hexCode.length > 8) {
-        throw new Error("Invalid hex color: " + hex3);
+        throw new Error("Invalid hex color: " + hex4);
       }
       if (hexCode.length === 3 || hexCode.length === 4) {
         hexCode = Array.prototype.concat.apply([], hexCode.map(function(c) {
@@ -14552,8 +14552,8 @@ function toChecksumAddress(value2) {
   }
   return out;
 }
-function carriesChecksum(hex3) {
-  return hex3 !== hex3.toLowerCase() && hex3 !== hex3.toUpperCase();
+function carriesChecksum(hex4) {
+  return hex4 !== hex4.toLowerCase() && hex4 !== hex4.toUpperCase();
 }
 function notAnAddress(value2) {
   return `That is not a 20-byte hex address: "${value2}". Chain plus address identifies an account; a name or a ticker never does.`;
@@ -14563,9 +14563,9 @@ function checkAddress(value2) {
   if (!hasAddressShape(trimmed)) {
     return { kind: "malformed", why: notAnAddress(trimmed) };
   }
-  const hex3 = trimmed.slice(2);
-  const lowercased = `0x${hex3.toLowerCase()}`;
-  if (!carriesChecksum(hex3)) {
+  const hex4 = trimmed.slice(2);
+  const lowercased = `0x${hex4.toLowerCase()}`;
+  if (!carriesChecksum(hex4)) {
     return { kind: "unchecked", address: lowercased };
   }
   if (toChecksumAddress(trimmed) !== trimmed) {
@@ -14898,12 +14898,12 @@ var RpcRefusal = class extends Error {
     this.said = said;
   }
 };
-function readRpc(chain, method, body) {
-  if (body.error) {
-    const said = typeof body.error.message === "string" ? body.error.message : "no reason given";
+function readRpc(chain, method, body2) {
+  if (body2.error) {
+    const said = typeof body2.error.message === "string" ? body2.error.message : "no reason given";
     throw new RpcRefusal(`The ${chain} RPC refused ${method}: ${said}.`, said);
   }
-  return body.result;
+  return body2.result;
 }
 function quantity(value2, what) {
   if (typeof value2 !== "string" || !/^0x[0-9a-fA-F]+$/.test(value2)) {
@@ -14930,8 +14930,8 @@ var objAt = (v, key) => {
 var strOf = (v) => typeof v === "string" && v !== "" ? v : null;
 var bigOf = (v) => typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : null;
 var numOf = (v) => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
+  const n2 = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n2) ? n2 : null;
 };
 var listOf = (v) => Array.isArray(v) ? v : [];
 
@@ -14948,9 +14948,9 @@ function partyOf(v) {
     isContract: v.is_contract === true
   };
 }
-function parseTokenBalances(body) {
+function parseTokenBalances(body2) {
   const out = [];
-  for (const item of listOf(body)) {
+  for (const item of listOf(body2)) {
     const token = objAt(item, "token");
     const address2 = strOf(token.address_hash);
     const decimals = numOf(token.decimals);
@@ -14973,28 +14973,28 @@ function priced(balances) {
 async function tokenBalances(address2) {
   return parseTokenBalances(await getJson(SERVICE, `${BLOCKSCOUT}/addresses/${address2}/token-balances`));
 }
-function parseToken(body) {
-  if (!isObj(body)) return null;
-  const address2 = strOf(body.address_hash);
-  const decimals = numOf(body.decimals);
+function parseToken(body2) {
+  if (!isObj(body2)) return null;
+  const address2 = strOf(body2.address_hash);
+  const decimals = numOf(body2.decimals);
   if (!address2 || decimals === null) return null;
   return {
     address: address2,
-    symbol: strOf(body.symbol) ?? "?",
-    name: strOf(body.name) ?? "?",
+    symbol: strOf(body2.symbol) ?? "?",
+    name: strOf(body2.name) ?? "?",
     decimals,
-    totalSupply: bigOf(body.total_supply),
-    holders: numOf(body.holders_count),
-    price: numOf(body.exchange_rate),
-    type: strOf(body.type)
+    totalSupply: bigOf(body2.total_supply),
+    holders: numOf(body2.holders_count),
+    price: numOf(body2.exchange_rate),
+    type: strOf(body2.type)
   };
 }
 async function tokenInfo(address2) {
   return parseToken(await getJson(SERVICE, `${BLOCKSCOUT}/tokens/${address2}`));
 }
-function parseHolders(body) {
+function parseHolders(body2) {
   const out = [];
-  for (const item of listOf(isObj(body) ? body.items : null)) {
+  for (const item of listOf(isObj(body2) ? body2.items : null)) {
     const holder = partyOf(isObj(item) ? item.address : null);
     const raw = bigOf(isObj(item) ? item.value : null);
     if (holder && raw !== null) out.push({ holder, raw });
@@ -16134,6 +16134,17 @@ var KNOWN_LAUNCHPADS = {
   ...Object.fromEntries(Object.entries(FLAUNCH_CONTRACTS).map(([addr2, name]) => [addr2.toLowerCase(), { id: "flaunch", name }])),
   ...Object.fromEntries(Object.entries(FLAUNCH_HOOKS).map(([addr2, name]) => [addr2.toLowerCase(), { id: "flaunch", name }]))
 };
+var COIN_TEMPLATES = {
+  "0x36853f9f48faee51bd3db15db21eb4b9038bb795": { kind: "creator", pad: "zora", source: "CreatorCoin" },
+  "0x88cc4e08c7608723f3e44e17ac669fb43b6a8313": { kind: "creator", pad: "zora", source: "CreatorCoin" },
+  "0x7cad62748ddf516cf85bc2c05c14786d84cf861c": { kind: "creator", pad: "zora", source: "ContentCoin" },
+  "0xbecae78d441fba11017bb7a8798d018b0977f76d": { kind: "creator", pad: "zora", source: "Coin" },
+  "0xca72309aaf706d290e08608b1af47943902f69b2": { kind: "creator", pad: "zora", source: "CoinV4" },
+  "0x7145f8aeef1f6510e92164038e1b6f8cb2c42cbb": { kind: null, pad: "zora", source: "Wow" },
+  "0x766e0671bbbf59370c35a8882366a2085b46eb7b": { kind: "ai", pad: "virtuals", source: "AgentToken" },
+  "0x7bab5d2e3ebde7293888b3f4c022aaaad88ae2db": { kind: "ai", pad: "virtuals", source: "AgentTokenV2" },
+  "0x950ff75579560e8f391406274790fcb8bf749aa8": { kind: "ai", pad: "virtuals", source: "AgentTokenV4" }
+};
 
 // src/skills/origin.ts
 var SERVICE2 = "Blockscout";
@@ -16146,9 +16157,9 @@ var ARCHIVE_RPC = [
   "https://base-rpc.publicnode.com"
 ];
 var PULLS = /^(removeLiquidity|decreaseLiquidity)/i;
-function parseHistory(body) {
-  if (!isObj(body) || !Array.isArray(body.items)) throw new Error("Blockscout did not send the launcher's history.");
-  const txs = body.items.flatMap((t) => {
+function parseHistory(body2) {
+  if (!isObj(body2) || !Array.isArray(body2.items)) throw new Error("Blockscout did not send the launcher's history.");
+  const txs = body2.items.flatMap((t) => {
     if (!isObj(t)) return [];
     const at = Date.parse(strOf(t.timestamp) ?? "");
     return [
@@ -16162,7 +16173,7 @@ function parseHistory(body) {
       }
     ];
   });
-  return { txs, complete: !isObj(body.next_page_params) };
+  return { txs, complete: !isObj(body2.next_page_params) };
 }
 function summarize(address2, factory, history) {
   const me = address2.toLowerCase();
@@ -16184,10 +16195,10 @@ function summarize(address2, factory, history) {
 async function poolLaunch(pool, createdAt) {
   const block = BigInt(blockAt(Math.floor(createdAt / 1e3)));
   const slack = BigInt(BLOCK_SLACK);
-  const hex3 = (n) => `0x${(n < 0n ? 0n : n).toString(16)}`;
+  const hex4 = (n2) => `0x${(n2 < 0n ? 0n : n2).toString(16)}`;
   const probe = async (from, to) => {
     const logs = await rpcOn(BASE.name, ARCHIVE_RPC, "eth_getLogs", [
-      { address: UNISWAP_V4_POOL_MANAGER, topics: [INITIALIZE_TOPIC, pool], fromBlock: hex3(from), toBlock: hex3(to) }
+      { address: UNISWAP_V4_POOL_MANAGER, topics: [INITIALIZE_TOPIC, pool], fromBlock: hex4(from), toBlock: hex4(to) }
     ]);
     const first = listOf(logs)[0];
     return isObj(first) ? strOf(first.transactionHash) : null;
@@ -16251,8 +16262,8 @@ async function originOf(token, pairs, pad3 = null) {
 
 // src/skills/dexscreener.ts
 var SERVICE3 = "DexScreener";
-function parseMarkets(body) {
-  return listOf(body).filter(isObj).map((p) => ({
+function parseMarkets(body2) {
+  return listOf(body2).filter(isObj).map((p) => ({
     dex: strOf(p.dexId) ?? "?",
     pair: strOf(p.pairAddress),
     priceUsd: numOf(p.priceUsd),
@@ -16328,8 +16339,8 @@ async function launchedBetween(from, to) {
   }
   return tokens;
 }
-function parseLaunchLogs(body, factory) {
-  const items = listOf(isObj(body) ? body.items : null);
+function parseLaunchLogs(body2, factory) {
+  const items = listOf(isObj(body2) ? body2.items : null);
   const launches = items.flatMap((i) => {
     if (!isObj(i)) return [];
     const topics = listOf(i.topics).filter((t) => typeof t === "string");
@@ -16341,7 +16352,7 @@ function parseLaunchLogs(body, factory) {
     if (!token || !creator || !Number.isFinite(block)) return [];
     return [{ factory, token, creator, block, at: Number.isNaN(at) ? null : new Date(at), tx: strOf(i.transaction_hash) ?? "" }];
   });
-  return { launches, more: isObj(body) && isObj(body.next_page_params) };
+  return { launches, more: isObj(body2) && isObj(body2.next_page_params) };
 }
 var LOG_PAGES = 4;
 var LOG_TIMEOUT_MS = 8e3;
@@ -16349,17 +16360,17 @@ async function launchesOn(factory, creator) {
   const mine = [];
   let url = `${BLOCKSCOUT}/addresses/${factory}/logs`;
   for (let page = 0; page < LOG_PAGES; page++) {
-    let body;
+    let body2;
     try {
-      body = await getJson("Blockscout", url, LOG_TIMEOUT_MS);
+      body2 = await getJson("Blockscout", url, LOG_TIMEOUT_MS);
     } catch (e) {
       if (page === 0) throw e;
       return { launches: mine, complete: false };
     }
-    const { launches, more } = parseLaunchLogs(body, factory);
+    const { launches, more } = parseLaunchLogs(body2, factory);
     mine.push(...launches.filter((l) => creator === null || l.creator.toLowerCase() === creator.toLowerCase()));
     if (!more) return { launches: mine, complete: true };
-    const next = body.next_page_params;
+    const next = body2.next_page_params;
     url = `${BLOCKSCOUT}/addresses/${factory}/logs?${new URLSearchParams(Object.entries(next).map(([k, v]) => [k, String(v)]))}`;
   }
   return { launches: mine, complete: false };
@@ -16524,11 +16535,11 @@ function price(value2) {
 }
 var SUBSCRIPT = "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089";
 var SUBSCRIPT_FROM = 4;
-function compact(n, sig = 4) {
-  if (n === null || n === void 0 || !Number.isFinite(n) || n < 0) return "not read";
-  if (n === 0) return "0";
-  if (n >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-  const [mantissa, exp] = n.toExponential(sig + 3).split("e");
+function compact(n2, sig = 4) {
+  if (n2 === null || n2 === void 0 || !Number.isFinite(n2) || n2 < 0) return "not read";
+  if (n2 === 0) return "0";
+  if (n2 >= 1) return n2.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const [mantissa, exp] = n2.toExponential(sig + 3).split("e");
   const zeros = -Number(exp) - 1;
   if (zeros < 0) return `0.${"9".repeat(sig)}`;
   const digits = mantissa.replace(".", "").slice(0, sig).replace(/0+$/, "");
@@ -16536,8 +16547,8 @@ function compact(n, sig = 4) {
   const count2 = String(zeros).split("").map((d) => SUBSCRIPT[Number(d)]).join("");
   return `0.0${count2}${digits}`;
 }
-function quoteWords(n) {
-  return compact(n);
+function quoteWords(n2) {
+  return compact(n2);
 }
 var explorer = {
   address: (a) => `${BASE.explorer}/address/${a}`,
@@ -16549,7 +16560,7 @@ var explorer = {
 var ZERO2 = "0x0000000000000000000000000000000000000000";
 var DEAD = "0x000000000000000000000000000000000000dead";
 var same2 = (a, b) => a.toLowerCase() === b.toLowerCase();
-var pct = (n) => `${Number(n.toFixed(2))}%`;
+var pct = (n2) => `${Number(n2.toFixed(2))}%`;
 async function read(abi, to, functionName, args) {
   const data = encodeFunctionData({ abi, functionName, args });
   return decodeFunctionResult({ abi, functionName, data: await ethCall(to, data) });
@@ -16778,8 +16789,8 @@ function parseLaunches(logs) {
     return { pool: r.pool, token: tokenIs0 ? r.c0 : r.c1, quote: tokenIs0 ? r.c1 : r.c0, hook: r.hook, block: r.block };
   });
 }
-function parseHookInfo(body) {
-  return isObj(body) ? { name: strOf(body.name), verified: body.is_verified === true } : { name: null, verified: false };
+function parseHookInfo(body2) {
+  return isObj(body2) ? { name: strOf(body2.name), verified: body2.is_verified === true } : { name: null, verified: false };
 }
 function takesSwapCut(hook) {
   return readHookAddress(hook).granted.some((p) => SWAP_CUT.has(p.name));
@@ -16809,7 +16820,7 @@ function padName(hook, info) {
   if (info?.name) return info.name;
   return `hook ${short(hook)}`;
 }
-var plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+var plural = (n2, one, many) => `${n2} ${n2 === 1 ? one : many}`;
 var activity = (m) => m ? (m.buys24h ?? 0) + (m.sells24h ?? 0) : 0;
 function launchRow(s, pad3, latest) {
   const m = s.market;
@@ -16896,8 +16907,8 @@ var SERVICE4 = "GoPlus";
 function flagOf(v) {
   return v === "1" ? "yes" : v === "0" ? "no" : "unknown";
 }
-function parseScan(body, token) {
-  const result = objAt(body, "result");
+function parseScan(body2, token) {
+  const result = objAt(body2, "result");
   const r = objAt(result, token.toLowerCase());
   if (Object.keys(r).length === 0) return null;
   const top = listOf(r.holders)[0];
@@ -16922,11 +16933,11 @@ function parseScan(body, token) {
   };
 }
 async function scan(token) {
-  const body = await getJson(
+  const body2 = await getJson(
     SERVICE4,
     `https://api.gopluslabs.io/api/v1/token_security/8453?contract_addresses=${token}`
   );
-  return parseScan(body, token);
+  return parseScan(body2, token);
 }
 
 // src/skills/chaintoken.ts
@@ -16952,17 +16963,17 @@ async function askQuote(service, url, init2) {
   } catch {
     throw new Error(`${service} could not be reached. Nothing was quoted.`);
   }
-  let body;
+  let body2;
   try {
-    body = await res.json();
+    body2 = await res.json();
   } catch {
     throw new Error(`${service} answered with something that is not JSON. Nothing was quoted.`);
   }
   if (!res.ok) {
-    const said = isObj(body) ? strOf(body.message) : null;
+    const said = isObj(body2) ? strOf(body2.message) : null;
     throw new Error(`${service}: ${said ?? `it answered ${res.status}`}.`);
   }
-  return body;
+  return body2;
 }
 function rawAmount(v) {
   return typeof v === "string" && /^(0|[1-9][0-9]*)$/.test(v) ? BigInt(v) : null;
@@ -17164,8 +17175,8 @@ var SIM_ETH_IN = 10n ** 16n;
 var NATIVE4 = "0x0000000000000000000000000000000000000000";
 var ETH_PSEUDO = "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
 var TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
-function stepsOf(body) {
-  return listOf(objAt({ body }, "body").steps).flatMap(
+function stepsOf(body2) {
+  return listOf(objAt({ body: body2 }, "body").steps).flatMap(
     (s) => listOf(isObj(s) ? s.items : null).flatMap((i) => {
       const d = objAt(i, "data");
       const to = strOf(d.to);
@@ -17193,7 +17204,7 @@ function poolRouter(pool, now = Date.now) {
   };
 }
 async function relayQuote(sell, buy, amount) {
-  const body = await askQuote("Relay", `${RELAY.api}/quote`, {
+  const body2 = await askQuote("Relay", `${RELAY.api}/quote`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -17208,9 +17219,9 @@ async function relayQuote(sell, buy, amount) {
       slippageTolerance: "1500"
     })
   });
-  const steps = stepsOf(body);
+  const steps = stepsOf(body2);
   if (steps.length === 0) throw new Error("Relay: the quote carried no transaction.");
-  return { steps, out: rawAmount(objAt(objAt(body, "details"), "currencyOut").amount) ?? 0n };
+  return { steps, out: rawAmount(objAt(objAt(body2, "details"), "currencyOut").amount) ?? 0n };
 }
 function parseSimulation(result) {
   return listOf(objAt({ r: listOf(result)[0] }, "r").calls).map((c) => {
@@ -17324,7 +17335,7 @@ var DAY_MS = 864e5;
 var CONCENTRATED = 0.5;
 var SERIAL = 5;
 var BURN = /* @__PURE__ */ new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead", "0xdead000000000000000042069420694206942069"]);
-var plural2 = (n, one, many) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+var plural2 = (n2, one, many) => `${n2.toLocaleString("en-US")} ${n2 === 1 ? one : many}`;
 var pct2 = (f) => `${(f * 100).toFixed(Math.abs(f) < 0.1 ? 2 : 1)}%`;
 var NO_MARKET = /impact is too high/i;
 function tradeRows(t) {
@@ -17598,7 +17609,7 @@ async function tokenVerdict(input, now) {
   const [fee, referrer] = await Promise.all([v3FeeOf(launchpad, address2), v3ReferrerOf(launchpad, address2)]);
   const token = info ?? null;
   const resolvedPad = padFromOrigin(other ?? null, origin ?? null);
-  const body = [
+  const body2 = [
     ...launchpadRows(launchpad, fee, referrer),
     ...launchpad ? [] : launchpadRow(resolvedPad),
     ...tradeRows(trip),
@@ -17608,10 +17619,10 @@ async function tokenVerdict(input, now) {
     ...poolValueRows(value2),
     ...marketRows(pairs ?? null, now, stockQuote(value2))
   ];
-  const red = body.filter((r) => r.tone === "bad").map((r) => r.label);
+  const red = body2.filter((r) => r.tone === "bad").map((r) => r.label);
   return {
     title: token ? `${token.symbol} \u2014 Token Verdict` : `Token Verdict \u2014 ${address2}`,
-    rows: [row("Token", token ? `${token.name} (${token.symbol})` : address2, { href: explorer.token(address2) }), verdictRow(body), ...body],
+    rows: [row("Token", token ? `${token.name} (${token.symbol})` : address2, { href: explorer.token(address2) }), verdictRow(body2), ...body2],
     notes: [
       ...red.length ? [`Red: ${red.join("; ")}.`] : [],
       "The trade is simulated on Base at this block from an address nobody holds a key to \u2014 0.01 ETH in, everything back out. Nothing was signed or sent. A token can change its rules after you buy.",
@@ -17657,9 +17668,9 @@ function codeOf(label) {
   return label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 function gateOf(rows) {
-  const body = rows.filter((r) => r.label !== "Token" && r.label !== "Verdict");
-  const reasons = body.flatMap((r) => r.tone === "bad" ? [`${codeOf(r.label)}:block`] : r.tone === "warn" ? [`${codeOf(r.label)}:caution`] : []);
-  const decision = body.some((r) => r.tone === "bad") ? "block" : body.some((r) => r.tone === "warn") ? "caution" : "allow";
+  const body2 = rows.filter((r) => r.label !== "Token" && r.label !== "Verdict");
+  const reasons = body2.flatMap((r) => r.tone === "bad" ? [`${codeOf(r.label)}:block`] : r.tone === "warn" ? [`${codeOf(r.label)}:caution`] : []);
+  const decision = body2.some((r) => r.tone === "bad") ? "block" : body2.some((r) => r.tone === "warn") ? "caution" : "allow";
   return { decision, reasons };
 }
 var TONE = { allow: "ok", caution: "warn", block: "bad" };
@@ -17679,7 +17690,7 @@ async function tokenGate(input, now) {
     ],
     notes: [
       "allow = no red or amber line; caution = an amber line, or a check that could not run; block = a red line. A decision for a machine to branch on \u2014 not advice.",
-      ...verdict.notes.filter((n) => !n.startsWith("Red:"))
+      ...verdict.notes.filter((n2) => !n2.startsWith("Red:"))
     ],
     sources: verdict.sources,
     next: [{ label: "The full verdict", command: `verdict ${input.trim()}` }, ...(verdict.next ?? []).filter((s) => !s.command.startsWith("verdict"))]
@@ -17701,8 +17712,8 @@ var SNIPE_SECONDS = 4;
 var FRESH_NONCE = 5;
 var SPRAY = 20;
 var HOLDER_WARN = 10;
-function parseLogs(body) {
-  return listOf(body).flatMap((l) => {
+function parseLogs(body2) {
+  return listOf(body2).flatMap((l) => {
     if (!isObj(l)) return [];
     const topics = listOf(l.topics).filter((t) => typeof t === "string");
     const data = strOf(l.data);
@@ -17755,7 +17766,7 @@ var pct3 = (part, whole) => {
   const p = whole === 0n ? 0 : Number(part * 1000000n / whole) / 1e4;
   return p === 0 && part > 0n ? 1e-6 : p;
 };
-var share = (n) => n > 0 && n < 0.01 ? "<0.01%" : `${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+var share = (n2) => n2 > 0 && n2 < 0.01 ? "<0.01%" : `${n2.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 function forensicRows(f, wallets, supply, symbol, token) {
   const rows = [];
   const early = f.buys.slice(0, EARLY);
@@ -17826,7 +17837,7 @@ async function rangeOf(pairs, now) {
 }
 async function walletOf(address2, token) {
   const [nonce2, code, holds] = await Promise.all([
-    rpc("eth_getTransactionCount", [address2, "latest"]).then((n) => Number(quantity(n, "a nonce")), () => null),
+    rpc("eth_getTransactionCount", [address2, "latest"]).then((n2) => Number(quantity(n2, "a nonce")), () => null),
     rpc("eth_getCode", [address2, "latest"]).then((c) => String(c), () => void 0),
     ethCall(token, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [address2] })).then((d) => BigInt(d), () => null)
   ]);
@@ -17853,15 +17864,15 @@ async function forensics(input, now) {
   const firstBuyers = [...new Set(found.buys.map((b) => b.buyer))].slice(0, EARLY);
   const wallets = [];
   for (let i = 0; i < firstBuyers.length; i += 5) wallets.push(...await Promise.all(firstBuyers.slice(i, i + 5).map((b) => walletOf(b, token))));
-  const body = forensicRows(found, wallets, supply, info.symbol, token);
+  const body2 = forensicRows(found, wallets, supply, info.symbol, token);
   const pool = deepest(pairs);
   return {
     title: `${info.symbol} \u2014 Launch Forensics`,
     rows: [
-      verdictOf(body),
+      verdictOf(body2),
       row("Token", `${info.name} (${info.symbol})`, { href: explorer.token(token) }),
       row("Window", `${(range.to - range.from + 1).toLocaleString("en-US")} blocks (~${minutesBetween(range.from, range.to + 1)} min) from block ${launchBlock.toLocaleString("en-US")}, pool on ${pool.dex} vs ${pool.quote} \u2014 ${found.buys.length} buys`),
-      ...body
+      ...body2
     ],
     notes: [
       "A buy is a transaction in which tokens left a pool, and its buyer the address whose balance rose in it. One operator is several of the first buyers sharing an EIP-7702 delegate or the same contract code \u2014 the shape of a wallet farm, not proof of one owner.",
@@ -17902,13 +17913,13 @@ async function launcherReport(input, now) {
   const { what, origin } = await find(address2);
   const launcher = origin?.launcher ?? null;
   const here = launcher ? await launchesBy(launcher.address).catch(() => null) : null;
-  const body = [
+  const body2 = [
     ...originRows(origin, now),
     ...launcher === null ? [] : here === null ? [row(`On ${BRAND.name}'s launchpad`, "not checked \u2014 its launches could not be read", { tone: "warn" })] : [row(`On ${BRAND.name}'s launchpad`, `${here.launches.length}${here.complete ? "" : "+"} ${here.launches.length === 1 ? "launch" : "launches"}`)]
   ];
   return {
     title: `Launcher \u2014 ${what === "token" ? `of ${address2}` : address2}`,
-    rows: [reputationRow(body), row(what === "token" ? "Token" : "Wallet", address2, { href: what === "token" ? explorer.token(address2) : explorer.address(address2) }), ...body],
+    rows: [reputationRow(body2), row(what === "token" ? "Token" : "Wallet", address2, { href: what === "token" ? explorer.token(address2) : explorer.address(address2) }), ...body2],
     notes: [
       "A launcher that has taken liquidity out of a pool before is red; a new wallet, or one that launches token after token, is amber. Read from the wallet's own history on Blockscout \u2014 the newest page when it is long.",
       '"No red flags found" is about the record, not a promise about the next launch.'
@@ -18018,9 +18029,9 @@ function read_compressed_payload(s) {
 function unsafe_atob(s) {
   let lookup = [];
   [..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"].forEach((c, i) => lookup[c.charCodeAt(0)] = i);
-  let n = s.length;
-  let ret = new Uint8Array(6 * n >> 3);
-  for (let i = 0, pos = 0, width = 0, carry = 0; i < n; i++) {
+  let n2 = s.length;
+  let ret = new Uint8Array(6 * n2 >> 3);
+  for (let i = 0, pos = 0, width = 0, carry = 0; i < n2; i++) {
     carry = carry << 6 | lookup[s.charCodeAt(i)];
     width += 6;
     if (width >= 8) {
@@ -18032,22 +18043,22 @@ function unsafe_atob(s) {
 function signed(i) {
   return i & 1 ? ~i >> 1 : i >> 1;
 }
-function read_deltas(n, next) {
-  let v = Array(n);
-  for (let i = 0, x = 0; i < n; i++) v[i] = x += signed(next());
+function read_deltas(n2, next) {
+  let v = Array(n2);
+  for (let i = 0, x = 0; i < n2; i++) v[i] = x += signed(next());
   return v;
 }
 function read_sorted(next, prev = 0) {
   let ret = [];
   while (true) {
     let x = next();
-    let n = next();
-    if (!n) break;
+    let n2 = next();
+    if (!n2) break;
     prev += x;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n2; i++) {
       ret.push(prev + i);
     }
-    prev += n + 1;
+    prev += n2 + 1;
   }
   return ret;
 }
@@ -18080,10 +18091,10 @@ function read_array_while(next) {
   }
   return v;
 }
-function read_transposed(n, w, next) {
-  let m = Array(n).fill().map(() => []);
+function read_transposed(n2, w, next) {
+  let m = Array(n2).fill().map(() => []);
   for (let i = 0; i < w; i++) {
-    read_deltas(n, next).forEach((x, j) => m[j].push(x));
+    read_deltas(n2, next).forEach((x, j) => m[j].push(x));
   }
   return m;
 }
@@ -18101,8 +18112,8 @@ function read_linear_table(w, next) {
   });
 }
 function read_replacement_table(w, next) {
-  let n = 1 + next();
-  let m = read_transposed(n, 1 + w, next);
+  let n2 = 1 + next();
+  let m = read_transposed(n2, 1 + w, next);
   return m.map((v) => [v[0], v.slice(1)]);
 }
 function read_trie(next) {
@@ -18155,9 +18166,9 @@ function str_from_cps(cps) {
   return buf.join("");
 }
 function compare_arrays(a, b) {
-  let n = a.length;
-  let c = n - b.length;
-  for (let i = 0; c == 0 && i < n; i++) c = a[i] - b[i];
+  let n2 = a.length;
+  let c = n2 - b.length;
+  for (let i = 0; c == 0 && i < n2; i++) c = a[i] - b[i];
   return c;
 }
 var COMPRESSED = "AEUDWAHSCGYATwDVADIAdgAiADQAFAAtABQAIQAPACcADQASAAsAGQAJABIACQARAAUACwAFAAwABQAQAAMABwAEAAoABQAJAAIACgABAAQAFAALAAIACwABAAIAAQAHAAMAAwAEAAsADAAMAAwACwANAA0AAwAKAAkABAAdAAYAZwDTAecDNACxCmIB8xhZAqfoC190UGcThgBurwf7PT09Pb09AjgJum8OjDllxHYUKXAPxzq6tABAxgK8ysUvWAgMPT09PT09PSs6LT2HcgWXWwFLoSMEEEl5RFVMKvO0XQ8ExDdJMnIgPi89uj00MsvBXxEPAGPCDwBnQKoEbwRwBHEEcgRzBHQEdQR2BHcEeAR6BHsEfAR+BIAEgfndBQoBYgULAWIFDAFiBNcE2ATZBRAFEQUvBdALFAsVDPcNBw13DYcOMA4xDjMB4BllHI0B2grbAMDpHLkQ7QHVAPRNQQFnGRUEg0yEB2uaJEMAJpIBpob5AERSMAKNoAXqaQLRBMCzEiC+AZ4EWRJJFbEu7QDQLARtEbgECxDwAb/RyAk1AV4nD2cEQQKTAzsAGpobPgAahAGPCrysdy0OAKwAfFIcBAQFUmoA/PtZADkBIadVj2UMUgx5Il4ANQC9vLIBDAHUGVsQ8wCzfQIbGVcCHBZHAZ8CBAgXOhG7AqMZ4M7+1M0UAPDNAWsC+mcJDe8AAQA99zkEXLICyQozAo6lAobcP5JvjQLFzwKD9gU/OD8FEQCtEQL6bW+nAKUEvzjDHsuRyUvOFHcacUz5AqIFRSE2kzsBEQCuaQL5DQTlcgO6twSpTiUgCwIFCAUXBHQEqQV6swAVxUlmTmsCwjqsP/wKJQmXb793UgZBEBsnpRD3DDMBtQE7De1L2ATxBjsEyR99GRkPzZWcCKUt3QztJuMuoYBaI/UqgwXtS/Q83QtNUWgPWQtlCeM6Y4FOAyEBDSKLCt0NOQhtEPMKyWsN5RFFBzkD1UmaAKUHAQsRHTUVtSYQYqwLCTl3Bvsa9guPJq8TKXr8BdMaIQZNASka/wDPLueFsFoxXBxPXwYDCyUjxxSoUCANJUC3eEgaGwcVJakCkUNwSodRNh6TIfY8PQ1mLhNRfAf1PAUZTwuBPJ5Gq0UOEdI+jT1IIklMLAQ1fywvJ4sJzw+FDLl8cgFZCSEJsQxxEzERFzfFCDkHGS2XJCcVCCFGlWCaBPefA/MT0QMLBT8JQQcTA7UcLRMuFSkFDYEk1wLzNtUuswKPVoABFwXLDyUf3xBQR+AO6QibAmUDgyXrAC0VIQAXIpsIQ2MAX4/YUwUuywjHamwjdANnFOdhEXMHkQ5XB6ccMxW/HOFwyF4Lhggoo68JWwF1CZkBXwTjCAk1W4ygIEFnU4tYGJsgYUE/XfwCMQxlFZ9EvYd4AosPaxIbATUBcwc5DQECdxHtEWsQlQjrhgQ1tTP4OiUETyGDIBEKJwNPbM4LJyb5DPhpAaMSYgMMND137merYLYkF/0HGTLFQWAh8QuST80MnBrBGEJULhnkB78D8xrzJ+pBVwX/A6MDEzpNM+4EvQtpCIsJPwBJDqMXB9cYagpxjNABMYsBt5kDV5GDAm+PBjcHCwBnC4cFeeUAHQKnCKMABQDPA1cAOQKtB50AGQCFQQE9AycvASHlAo8DkwgxywGVLwHzKQQbwwwVAPc3bkoCw7ECgGpmogXdWAKOAkk1AU0lBAVOR1EDr3HhANsASwYT30cBFatKyxrjQwHfbysAxwD7AAU1BwVBAc0B820AtwFfCzEJorO1AU3pKQCDABVrAdcCiQDdADUAf/EBUwBNBVn5BdMCT0kBETEYK1dhAbsDHwEzAQ0AeQbLjaXJBx8EbQfTAhAbFeEC7y4HtQEDIt8TzULFAr3eVaFgAmSBAmJCW02vWzcgAqH3AmiYAmYJAp+EOBsLAmY7AmYmBG4EfwN/EwN+kjkGOXcXOYI6IyMCbB0CMjY4CgJtxwJtru+KM2dFKwFnAN4A4QBKBQeYDI0A/gvCAA21AncvAnaiPwJ5S0MCeLodXNtFrkbXAnw/AnrIAn0JAnzwBVkFIEgASH1jJAKBbQKAAAKABQJ/rklYSlsVF0rMAtEBAtDMSycDiE8Dh+ZExZEyAvKhXQMDA65LzkwtJQPPTUxNrwKLPwKK2MEbBx1DZwW3Ao43Ao5cQJeBAo7ZAo5ceFG0UzUKUtRUhQKT+wKTDADpABxVHlWvVdAGLBsplYYy4XhmRTs5ApefAu+yWCGoAFklApaPApZ8nACpWaxaCYFNADsClrUClk5cRFzRApnLAplkXMpdBxkCnJs5wjqdApwWAp+bAp64igAdDzEqDwKd8QKekgC1PWE0Ye8CntMCoG4BqQKenx8Cnk6lY8hkJyUrAievAiZ+AqD7AqBMAqLdAqHEAqYvAqXOAqf/AH0Cp/JofGixAANJahxq0QKs4wKsrgKtZwKtAgJXHQJV3AKx4dcDH05slwKyvQ0CsugXbOBtY21IXwMlzQK2XDs/bpADKUUCuF4CuUcVArkqd3A2cOECvRkCu9pwlgMyEQK+iHICAzNxAr4acyJzTwLDywLDBHOCdEs1RXTgAzynAzyaAz2/AsV8AsZHAsYQiQLIaVECyEQCyU8CyS4CZJ0C3dJ4eWF4rnklS9ADGKNnAgJh9BnzlSR7C16SXrsRAs9rAs9sL0tT0vMTnwDGrQLPcwEp6gNOEn5LBQLcJwLbigLSTwNSXANTXwEBA1WMgIk/AMsW7WBFghyC04LOg40C2scC2d6EEIRJpzwDhqUALwNkDoZxWfkAVQLfZQLeuHN3AuIv7RQB8zAnAfSbAfLShwLr8wLpcHkC6vkC6uQA+UcBuQLuiQLrnJaqlwMC7j8DheCYeXDgcaEC8wMAaQOOFpmTAvcTA5FuA5KHAveYAvnZAvhmmhyaq7s3mx4DnYMC/voBGwA5nxyfswMFjQOmagOm2QDRxQMGaqGIogUJAwxJAtQAPwMA4UEXUwER8wNrB5dnBQCTLSu3r73bAYmZFH8RBDkB+ykFIQ6dCZ8Akv0TtRQrxQL3LScApQC3BbmOkRc/xqdtQS4UJo0uAUMBgPwBtSYAdQMOBG0ALAIWDKEAAAoCPQJqA90DfgSRASBFBSF8CgAFAEQAEwA2EgJ3AQAF1QNr7wrFAgD3Cp8nv7G35QGRIUFCAekUfxE0wIkABAAbAFoCRQKEiwAGOlM6lI1tALg6jzrQAI04wTrcAKUA6ADLATqBOjs5/Dn5O3aJOls7nok6bzkYAVYBMwFsBS81XTWeNa01ZjV1NbY1xTWCNZE10jXhNZ41rTXuNf01sjXBNgI2ETXGNdU2FjYnNd417TYuNj02LjUtITY6Nj02PDbJNwgEkDxXNjg23TcgNw82yiA3iTcwCgSwPGc2JDcZN2w6jTchQtRDB0LgQwscDw8JmyhtKFFVBgDpfwDpsAD+mxQ91wLpNSMArQC9BbeOkRdLxptzBL8MDAMMAQgDAAkKCwsLCQoGBAVVBI/DvwDz9b29kaUCb0QtsRTNLt4eGBcSHAMZFhYZEhYEARAEBUEcQRxBHEEcQRxBHEEaQRxBHEFCSTxBPElISUhBNkM2QTYbNklISVmBVIgELgEaJZkC7aMAoQCjBcGOmxdNxrsBvwGJAaQcEZ0ePCklMAAhMvAIMAL54gC7Bm8EescjzQMpARQpKgDUHqSvAj5Gqwr7YrMUACT9AN3rpF27H7fsd/twPt4l+UW1yQYKBt2Cgy7qJpGiLcdE2P1cQSImUbqJ6ICH27H4knQMIRMrFkHu3sx6tC35Y+eLIh4e4CMKJ4DfyV+8mfta499RCAJ0xfeZR8PsoYOApva9pjGn4PhvyZS7/h5JLuhaucfjuU+Z584wwqNO4hWYmaBCcjgQPale1bjoHzMUbut/zTgxHxBnAyrdKpF4IRMASLBtD/jviyLeCgj8twWjAd3HchN/uqaeRYeHJgl7JEY9/cTrvtfybx/r3Y/NtxJ9dp+MTVmiS9bwBH73s8Di56/Ma+mTPMHq4T1yEG1fWcqr0u+hrGnJEvU1JJAm/maQSrKrazIyvSkDFkj8UUlfBq8baniTGPng6YZRL661rDNw4w/1g2figG0IhXnL7wosd/sVNo5dYSmMBTP5c7rYLjRdCwg8quwljOMPf63D8ICAL0r71XRiyFHdgwHbwfgnPOf4Lzjf2v+j+IiDHG2isp5yUnzSDyDRb4i/Vs0qHSHq8PiEQ/JnBP7PxnjN0j6gT4AVAeRx/1o9VnEUlUwvFrzJqHk9jxAw4sYxCnrxaeBdCFFKbnE7z+x54F5W7ZZsU6kx8Qocul6FoAHHy01FGL/nne61mn4+uYXfQ1Uccn+HMLKE+cZzT8BB1E3FRskOgJrRsq25rauLm8+uamXpkS/bTy6y1wDbCrW4eD532kTWrtNUmVVZOIn/C+/JR9KVR5iG9TY8iaT67ubm/whL1xbKZoqtY+a6fNxMJrg211bGYJDUkYMNWA0BMB++9zOm6Eik4roqs9CCEFW0lyAK0PbvlzvoxrZuY/OEhNW/l/63U15Od/RSvmDvXpGLiVmeGi5PDSH2bYz5o2g6wFDQ2FbZgYgTF8rPlvA1ifjZD3NLtFdXdpSIJvgKR7GpjJWG7GZGawPomIH8B5tUmtHH9LpM+/KQKunEPa1GiQkCXv4Cnm9DLORo2joicHdPDZ64obQrPZ5bgqckkj0G6/NEiPYBY4bCkL7W8G5YzsUb6GakFjykSPkT7JGeLeB6uJOGMm+x7N381BCDfbJFx0dtLgV9Q477BfL1fvitX5anV/oYfxeYl+eF5x5bB8+Ep/L2nsmd56aKF4aAD4GbJWsdKyBW22xEmAD3XdbtsMyAFoR5mOla0gEd9U/YVB7zvHGpHbQonay9Sv0bQ8iZ8piaXVrKc5AG1AmqqgaEvzHSP2Wux7aZTWh6quVDVU01JtMIVRdCFwlSbbqqhoFlyzsotQzRexFvZ/MqUSFu3OhRIuNBbufvBpdVgb8XdGJ48/lJPCZ7dsOujTTbKPSEvGXkOnG2Xdi8/nM3EMRqITd5QeU7iOjKqC7URJY6TnLsHij22xAHKnVRD5MDtBYnoGFqZGMDmXCW6Oj+BAWw14hESY/xLF6bLku06AHkiXTHPCFZ0f9YSqqo27eAhhS67OrA2Het4M9JM3jm/yRX6bYxnfmzYl5qQdHxN08FsNuWDrWd4vMUY2QD3hr8vS73SCTkFoXZR3xNzOQt8d/6HfjBmXqvrE6EGkLzK6YK2U2/ksU/iUH+LvVIsJI+ri2AL/klo+ShdDyfs5A83i2prkMs51IKR7ZcqjZJi5X3+bd8GlyWvtddxKEoEqSgEO7A8jIgf2nH0h8FjM7oB6yte3X5mpL0i/E4Rx0CotKnILJj/vJqo4VkPQ93jRtRVfaitQPqldl5xRYPq8387Z0DcnZvOeION0Ht1+P27kFLGQIcLBX4FG3sffccNHh5cPfzp9INoRtqVtdViJfg8RjnXiIz/MNqEN6zvzX3hMzyWC7oSoXIT14ubc0abPX8Rp9GVa5NI/8iv+6ela1oTncbdimRKnrbRffDR/X4nH+bgqAuHWl7hOaeXPWVzIeRl7ga+JzD4Sx3mlj/q6Ra/E2HhDf21eEzTLNGfCZsY+/yxZzQzIAuijG65ii4O/waAJCrEJaWd/DRAKMQ5678Dw5AT7RCKzdadIwd8LsD+DgPBASmWsUlf8R0k1w/2k4lO2Wpb4zMI6EJVJs0xk/wn8/fRUPqrDKhbjHR41SqgFMx5RGMPuduFwlu5lK89tW11sTqiX/5EfGs5nO+y9FKvgXKPOEmgE05EKNL6Sjb3xS40H3BVPhm0ESOZgAjZoymc8be0inDVo4JdJVf+NKd3tN/CaB7GShhH27qf95NoFZVX/6ZkR2lX+CgWrQ2INgkh+bbMz68+uJ3Clsh8HSMPEQtAt+BBE6fXDab7KIlsKxU1lIXW/KWVstpdPanJ0pdXpQinDyUQjtY7ZVcfiecRxRDMAUhHFU2cEaciQ+htiPMPx1kdvtWG9T44w3r037ljHBFJdYR0r55qvMRixtAEFJAqA4T1ES87FAx7UozXasytg8MftZYt0rjYgLe6EJ5aWvy2qscBSBQ7yehoJIA3wIIZ9ukfkyBb6qnue5ko8W50rpV4kXqWjI5nbGRXrNW0tBZHXlY48nSgcUXBHWT4GcgLZJoLlKJnV96kCYpq9eWHh7xJzkCAyrQuQ5AJ0qq/uZ3toJglNterev+Qm0KXxPg/+YbFRJdfhbp1wOnVOEYdVHTya6CtO0afhEaBhx3oHwCb5Kq6RwHDzFMl2vfjL8GwzcCoTj7wZe+UFnYDV2yKpPU9dba29gYBdNqJg/KXozO+CJTlKmlKhnqTf5doeS35DZFV+cYJQVjd+oVY/Gtc/6XPzUxb1gMqf6cEjNNoRC8AObrp+fx0cVtGu4ffC2TgXRC8zPl8moUHCB5HZ25d87mlsiiK0aNwBtcEQjRNBT/QrXbw/8aVXdKMHn9EqYEKEyxSGTpYQOaes1G1Qq8pDgqkZtlO2HRyCXpmeM7TSrRPkAh004BfisVpF6zP44n2Jvxz/gOVocNCyy9V6lkod28QM4pbaMvVJigD/w3BrsjSJrXlqc4ulBYOCceiBN4b/gHajYyupbhEt63a619Ay4wsL6a6w6B+A7TnoyE7BliWHJfzVxxIKM/W3M/J8Bx99Op863Q8eNuIMGRx++VbYfjm+VGYBA3Ap/KEu/wxBNBpJJncwHPG45V8Gh98ZIrGCc20MwijGowZbcS7d1nEgcOW5cddZpHL2XPAIRbColiheZzXTvBxZOY3iMSDSKDrICyJ/iQs1vdplVdH/JrLJsQ2jtTnfCrITIghq3KFX3qAgLWAIp8IffNSdTYptnbGfc8s+qcr3zyzyHp1aJg+jxTF4kD1ry5Wauv5V3xnOGwTFecNzXSLHBW20/pCQjk4uorD0plIhMSTc79+/r4RKPClRYTBYex1Ob5crtfvRQBBv6re/6FhtCqtduag67glqRA77/3ulblh9YRtMdDxkCyJDeNnAuCLPQFmdRRWJtH20Z8DstfJf+5oj5SSB64d0iF5/Ya4KfTWxfivj9Ap2/zbYaTo/1gO3tM6RYsCZharMBFr7Fm61mLSrQnEI4OF1gbVS4k/JE9UotOrnLJZuswoWodCSV8zbybkJSVIP7n8UaE9xCR39rJZmf27HOAPVOGc9pdkQUcRrI0qyVF9Z3j1RHDbxIfwbWzmPVjwIdPJvtmBYwEQIUsIW1S939hcVikK00ozPRI02cqhzVUNzpOxVdrwRPvlh1aIOf0xFEqD3YkGnCnFah/cFN3J2gB7N+bZSGawwkKFu1tpQMrp1W+27YNkyT0TpcFpTqgOqqLabrgcCUPxh97mREOGy4xItzQ9xSl6rq+8BZsHcrQFReS+QeMxJ3P6CnL9EP/eOLDjumLhvrcQrpPiknsofbzBv9gTP0lU+TIVwE6E7CcKfT36q+ZiEOHJ9ayf0dyUJLezAb2M8aNHwd0+OJmsVgTzRWA";
@@ -18479,9 +18490,9 @@ function check_fenced(cps) {
   let cp = cps[0];
   let prev = FENCED.get(cp);
   if (prev) throw error_placement(`leading ${prev}`);
-  let n = cps.length;
+  let n2 = cps.length;
   let last = -1;
-  for (let i = 1; i < n; i++) {
+  for (let i = 1; i < n2; i++) {
     cp = cps[i];
     let match = FENCED.get(cp);
     if (match) {
@@ -18490,7 +18501,7 @@ function check_fenced(cps) {
       prev = match;
     }
   }
-  if (last == n) throw error_placement(`trailing ${prev}`);
+  if (last == n2) throw error_placement(`trailing ${prev}`);
 }
 function safe_str_from_cps(cps, max = Infinity, quoter = quote_cp) {
   let buf = [];
@@ -18500,8 +18511,8 @@ function safe_str_from_cps(cps, max = Infinity, quoter = quote_cp) {
     cps = [...cps.slice(0, max), 8230, ...cps.slice(-max)];
   }
   let prev = 0;
-  let n = cps.length;
-  for (let i = 0; i < n; i++) {
+  let n2 = cps.length;
+  for (let i = 0; i < n2; i++) {
     let cp = cps[i];
     if (should_escape(cp)) {
       buf.push(str_from_cps(cps.slice(prev, i)));
@@ -18509,7 +18520,7 @@ function safe_str_from_cps(cps, max = Infinity, quoter = quote_cp) {
       prev = i + 1;
     }
   }
-  buf.push(str_from_cps(cps.slice(prev, n)));
+  buf.push(str_from_cps(cps.slice(prev, n2)));
   return buf.join("");
 }
 function is_combining_mark(cp, only_nsm) {
@@ -18761,8 +18772,8 @@ async function nameOf(address2) {
 }
 
 // src/skills/profile.ts
-function parseTransfers(body) {
-  return listOf(isObj(body) ? body.items : null).flatMap((i) => {
+function parseTransfers(body2) {
+  return listOf(isObj(body2) ? body2.items : null).flatMap((i) => {
     if (!isObj(i)) return [];
     const token = objAt(i, "token");
     const address2 = strOf(token.address_hash);
@@ -18870,14 +18881,14 @@ var settled2 = (p) => p.catch(() => void 0);
 var notChecked = (label, what) => row(label, `not checked \u2014 ${what} could not be read`, { tone: "warn" });
 async function sendCheck(recipientText, senderText = "") {
   const typed = recipientText.trim();
-  const body = [];
+  const body2 = [];
   if (hasAddressShape(typed)) {
     const c = checkAddress(typed);
     if (c.kind === "mismatch") {
       const r = [row("Checksum", "the capitalisation contradicts the address's own checksum \u2014 a typo or a tampered copy", { tone: "bad" })];
       return { title: `Send Check \u2014 ${typed}`, rows: [decisionRow(r), ...r], notes: ["Nothing else was read: a contradicted checksum is enough to stop."], sources: ["EIP-55 (computed here)"] };
     }
-    body.push(
+    body2.push(
       c.kind === "checksummed" ? row("Checksum", "matches \u2014 no character was mistyped", { tone: "ok" }) : row("Checksum", "none to check (all one case) \u2014 compare every character", { tone: "warn" })
     );
   }
@@ -18890,16 +18901,16 @@ async function sendCheck(recipientText, senderText = "") {
     sender ? settled2(transfersOf(sender)) : Promise.resolve(null)
   ]);
   const token = kind?.kind === "contract" ? await chainToken(address2).then((t) => ({ symbol: t.symbol }), () => null) : null;
-  if (target.via) body.push(row("Name", `${target.via} resolves to this address`));
-  body.push(kind ? kindRow(kind, token) : notChecked("What is there", "the account's code"));
-  body.push(name ? nameRow(name) : notChecked("Basename", "the reverse record"));
+  if (target.via) body2.push(row("Name", `${target.via} resolves to this address`));
+  body2.push(kind ? kindRow(kind, token) : notChecked("What is there", "the account's code"));
+  body2.push(name ? nameRow(name) : notChecked("Basename", "the reverse record"));
   if (sender) {
-    if (address2.toLowerCase() === sender.toLowerCase()) body.push(row("Your history", "this is your own address", { tone: "warn" }));
-    else body.push(moved ? historyRow(address2, historyOf(sender, moved)) : notChecked("Your history", "your token history"));
+    if (address2.toLowerCase() === sender.toLowerCase()) body2.push(row("Your history", "this is your own address", { tone: "warn" }));
+    else body2.push(moved ? historyRow(address2, historyOf(sender, moved)) : notChecked("Your history", "your token history"));
   }
   return {
     title: `Send Check \u2014 ${address2}`,
-    rows: [decisionRow(body), row("Recipient", address2, { href: explorer.address(address2) }), ...body],
+    rows: [decisionRow(body2), row("Recipient", address2, { href: explorer.address(address2) }), ...body2],
     notes: [
       "Address poisoning sends you fake transfers from look-alike addresses so that you copy one from your history. Copy an address from where it was given to you, never from a list of past transactions.",
       ...sender ? ["Your history is the newest page of your token transfers; a look-alike of an older counterparty can be missed."] : ["Give your own address too, and the check also looks for look-alikes of the addresses you really pay."],
@@ -18908,7 +18919,7 @@ async function sendCheck(recipientText, senderText = "") {
     sources: ["EIP-55 (computed here)", "Base (account code, Basenames)", ...sender ? ["Blockscout (your token transfers)"] : []],
     next: [
       // no button to pay an address the check says not to pay
-      ...body.some((r) => r.tone === "bad") ? [] : [{ label: "Send to it", command: `send ${address2}` }],
+      ...body2.some((r) => r.tone === "bad") ? [] : [{ label: "Send to it", command: `send ${address2}` }],
       { label: "Its profile", command: `profile ${address2}` }
     ]
   };
@@ -19062,9 +19073,9 @@ function stocksHandler(fetchImpl = fetch) {
 // src/adapters/http/markets.ts
 var SERVER_HEADER = "x-quadra";
 var DEXSCREENER = "https://api.dexscreener.com/tokens/v1";
-function parseSpots(body) {
+function parseSpots(body2) {
   const out = /* @__PURE__ */ new Map();
-  for (const p of listOf(body)) {
+  for (const p of listOf(body2)) {
     if (!isObj(p)) continue;
     const base = objAt(p, "baseToken");
     const token = strOf(base.address)?.toLowerCase();
@@ -19088,26 +19099,26 @@ function parseSpots(body) {
   return out;
 }
 var POOL_ID = /^0x[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$/;
-function parseBaseStocks(body) {
+function parseBaseStocks(body2) {
   const out = /* @__PURE__ */ new Map();
-  for (const t of listOf(isObj(body) ? body.tokens : null)) {
+  for (const t of listOf(isObj(body2) ? body2.tokens : null)) {
     if (!isObj(t)) continue;
     const symbol = strOf(t.symbol);
     const address2 = strOf(t.contract_address);
     const decimals = numOf(t.decimals);
     const multiplier = numOf(t.multiplier);
     if (!symbol || !address2 || !/^0x[0-9a-fA-F]{40}$/.test(address2) || decimals === null || !Number.isInteger(decimals) || multiplier === null) continue;
-    const ticker = symbol.replace(/c$/, "");
+    const ticker2 = symbol.replace(/c$/, "");
     const checksummed = toChecksumAddress(address2.toLowerCase());
     const navAt = new Date(strOf(t.nav_price_updated_at) ?? NaN);
-    out.set(ticker, {
-      ticker,
+    out.set(ticker2, {
+      ticker: ticker2,
       symbol,
-      name: strOf(t.name) ?? ticker,
+      name: strOf(t.name) ?? ticker2,
       address: checksummed,
       decimals,
       multiplier,
-      paused: listOf(t.paused_features).filter((n) => typeof n === "number"),
+      paused: listOf(t.paused_features).filter((n2) => typeof n2 === "number"),
       nav: numOf(t.nav_price),
       navAt: Number.isNaN(navAt.getTime()) ? null : navAt,
       icon: strOf(t.icon_url)
@@ -19118,10 +19129,10 @@ function parseBaseStocks(body) {
 var catalog = null;
 var stocksUrl = () => typeof document === "undefined" ? COINBASE_STOCKS : `${STOCKS_PATH}/base`;
 var STOCK_PAGES = 10;
-function nextPageOf(body) {
-  if (!isObj(body)) return null;
-  const t = strOf(body.next_page_token);
-  return t && listOf(body.tokens).length > 0 ? t : null;
+function nextPageOf(body2) {
+  if (!isObj(body2)) return null;
+  const t = strOf(body2.next_page_token);
+  return t && listOf(body2.tokens).length > 0 ? t : null;
 }
 async function readStockPage(url, headers) {
   let res;
@@ -19130,14 +19141,14 @@ async function readStockPage(url, headers) {
   } catch {
     throw new Error("This app's server could not be reached for the list of stocks on Base.");
   }
-  let body;
+  let body2;
   try {
-    body = await res.json();
+    body2 = await res.json();
   } catch {
     throw new Error("The list of stocks on Base needs this app's server, which is not running here.");
   }
-  if (!res.ok) throw new Error(`Coinbase's list of stocks on Base is unavailable right now (${strOf(isObj(body) ? body.detail : null) ?? `HTTP ${res.status}`}).`);
-  return body;
+  if (!res.ok) throw new Error(`Coinbase's list of stocks on Base is unavailable right now (${strOf(isObj(body2) ? body2.detail : null) ?? `HTTP ${res.status}`}).`);
+  return body2;
 }
 async function stockPage(token) {
   const query = token === null ? "" : `?page_token=${encodeURIComponent(token)}`;
@@ -19154,9 +19165,9 @@ function baseStocks() {
       const all = /* @__PURE__ */ new Map();
       let token = null;
       for (let i = 0; i < STOCK_PAGES; i++) {
-        const body = await stockPage(token);
-        for (const [k, v] of parseBaseStocks(body)) all.set(k, v);
-        token = nextPageOf(body);
+        const body2 = await stockPage(token);
+        for (const [k, v] of parseBaseStocks(body2)) all.set(k, v);
+        token = nextPageOf(body2);
         if (token === null) break;
       }
       return all;
@@ -19206,11 +19217,11 @@ function metadataProblem(m) {
   return null;
 }
 function contractUri(m) {
-  const json3 = { name: m.name.trim(), symbol: m.symbol.trim() };
-  if (m.description.trim()) json3.description = m.description.trim();
-  if (m.image.trim()) json3.image = m.image.trim();
-  if (m.website.trim()) json3.external_link = m.website.trim();
-  const utf82 = new TextEncoder().encode(JSON.stringify(json3));
+  const json4 = { name: m.name.trim(), symbol: m.symbol.trim() };
+  if (m.description.trim()) json4.description = m.description.trim();
+  if (m.image.trim()) json4.image = m.image.trim();
+  if (m.website.trim()) json4.external_link = m.website.trim();
+  const utf82 = new TextEncoder().encode(JSON.stringify(json4));
   return `data:application/json;base64,${btoa(String.fromCharCode(...utf82))}`;
 }
 function newSalt() {
@@ -19446,12 +19457,12 @@ function referrerRow(referrer, approved) {
     ...href
   });
 }
-function stepRows(n, what, tx) {
+function stepRows(n2, what, tx) {
   return [
-    row(`Step ${n}`, what),
-    row(`Step ${n} to`, tx.to, { href: explorer.address(tx.to) }),
-    row(`Step ${n} value`, `${(tx.value ?? 0n).toString()} wei`),
-    row(`Step ${n} data`, tx.data ?? "0x")
+    row(`Step ${n2}`, what),
+    row(`Step ${n2} to`, tx.to, { href: explorer.address(tx.to) }),
+    row(`Step ${n2} value`, `${(tx.value ?? 0n).toString()} wei`),
+    row(`Step ${n2} data`, tx.data ?? "0x")
   ];
 }
 async function prepareLaunch(args) {
@@ -19487,12 +19498,12 @@ async function prepareLaunch(args) {
     ] : []
   ];
   const launch = launchTx2(factory, meta, salt, pair, firstBuy, fee, referrer ?? void 0);
-  const pct6 = fee === void 0 ? "1%" : feePercent(fee);
+  const pct7 = fee === void 0 ? "1%" : feePercent(fee);
   const v3Rows = fee !== void 0 && check.opening ? [
-    row("Fee", `${pct6} of every trade, chosen for this coin (1% or 3%)`),
+    row("Fee", `${pct7} of every trade, chosen for this coin (1% or 3%)`),
     row(
       "Opening protection",
-      `for the first ${check.opening.window} s the fee falls from ${feePercent(check.opening.startFee)} to ${pct6} \u2014 a sniper pays most of it; the creator's own first buy inside the launch pays only ${pct6}`,
+      `for the first ${check.opening.window} s the fee falls from ${feePercent(check.opening.startFee)} to ${pct7} \u2014 a sniper pays most of it; the creator's own first buy inside the launch pays only ${pct7}`,
       { tone: "ok" }
     )
   ] : [];
@@ -19524,7 +19535,7 @@ async function prepareLaunch(args) {
     notes: [
       "Nothing was signed or sent. Send each step from the creator's own wallet, in order, waiting for each to confirm \u2014 and simulate it first (eth_call), as this app does before every transaction.",
       "The salt is random and binds the token's address to this creator: anyone else sending this calldata gets a different token, or none.",
-      referrer !== null && approved === true ? `Public: the token, the creator's address, its referrer and every trade are visible on Base. The creator earns 80% of the pool's ${pct6} fee, the referrer 5%, ${BRAND.name} the rest (~15%).` : `Public: the token, the creator's address and every trade are visible on Base. The creator earns 80% of the pool's ${pct6} fee; ${BRAND.name} 20%.`,
+      referrer !== null && approved === true ? `Public: the token, the creator's address, its referrer and every trade are visible on Base. The creator earns 80% of the pool's ${pct7} fee, the referrer 5%, ${BRAND.name} the rest (~15%).` : `Public: the token, the creator's address and every trade are visible on Base. The creator earns 80% of the pool's ${pct7} fee; ${BRAND.name} 20%.`,
       ...stock ? [`${pair.symbol} is a Coinbase stock token: Coinbase restricts who may hold it (eligible persons outside the U.S.).`] : []
     ],
     sources: [`Base (the launchpad${stock ? ", the pair's token" : ""} and the creator's balances, read directly)`],
@@ -19591,21 +19602,21 @@ var MORPHO_ORACLE_ABI = parseAbi(["function price() view returns (uint256)"]);
 var SCORECARD = "https://blueagent.dev/api/x402/weekend-scorecard";
 var WEEKENDS = 52;
 var tickerOf = (symbol) => /^[A-Z]{1,6}c$/.test(symbol) ? symbol.slice(0, -1) : null;
-function worstGap(body, ticker) {
+function worstGap(body2, ticker2) {
   let worst = null;
   let seen = 0;
-  for (const w of listOf(isObj(body) ? body.weekends : null).filter(isObj)) {
+  for (const w of listOf(isObj(body2) ? body2.weekends : null).filter(isObj)) {
     for (const r of listOf(w.rows).filter(isObj)) {
-      if (r.ticker !== ticker || typeof r.open_gap_pct !== "number" || !Number.isFinite(r.open_gap_pct)) continue;
+      if (r.ticker !== ticker2 || typeof r.open_gap_pct !== "number" || !Number.isFinite(r.open_gap_pct)) continue;
       seen += 1;
       if (r.open_gap_pct < 0 && (worst === null || r.open_gap_pct < worst.pct)) worst = { pct: r.open_gap_pct, friday: strOf(w.friday) ?? "?", weekends: 0 };
     }
   }
   return worst ? { ...worst, weekends: seen } : null;
 }
-async function scorecardFor(ticker) {
-  const res = typeof document === "undefined" ? await fetch(SCORECARD, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticker, weekends: WEEKENDS }) }) : await fetch(`/api/weekend/scorecard?ticker=${ticker}&weekends=${WEEKENDS}`, { headers: { "x-quadra": "1" } });
-  if (!res.ok) throw new Error(`Blue Agent's weekend record for ${ticker} could not be read (${res.status}).`);
+async function scorecardFor(ticker2) {
+  const res = typeof document === "undefined" ? await fetch(SCORECARD, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticker: ticker2, weekends: WEEKENDS }) }) : await fetch(`/api/weekend/scorecard?ticker=${ticker2}&weekends=${WEEKENDS}`, { headers: { "x-quadra": "1" } });
+  if (!res.ok) throw new Error(`Blue Agent's weekend record for ${ticker2} could not be read (${res.status}).`);
   return res.json();
 }
 async function worstGaps(symbols) {
@@ -19901,8 +19912,8 @@ var QUIET = 0.5;
 var QUOTE_ACCOUNT = "0x000000000000000000000000000000000000dEaD";
 var TOKEN_PAIRS = "https://api.dexscreener.com/token-pairs/v1/base";
 var POOLS_SHOWN = 4;
-function parseQuote(body) {
-  const details = isObj(body) && isObj(body.details) ? body.details : {};
+function parseQuote(body2) {
+  const details = isObj(body2) && isObj(body2.details) ? body2.details : {};
   const out = isObj(details.currencyOut) ? strOf(details.currencyOut.amount) : null;
   if (out === null || !/^\d+$/.test(out)) throw new Error("Relay: its quote has no amount out.");
   const percent = (k) => {
@@ -19937,7 +19948,7 @@ function refusal2(label, e) {
   return row(label, `not quoted \u2014 ${said}`, { tone: "warn" });
 }
 var loud = (impact) => impact === null ? "warn" : Math.abs(impact) > LOUD ? "bad" : Math.abs(impact) > QUIET ? "warn" : "ok";
-var pct5 = (n) => n === null ? "not given" : `${Math.abs(n).toFixed(2)}%`;
+var pct5 = (n2) => n2 === null ? "not given" : `${Math.abs(n2).toFixed(2)}%`;
 var DEX_NAMES = { aero: "Aerodrome Slipstream", aerodrome: "Aerodrome", uniswap: "Uniswap" };
 var venue = (m) => `${DEX_NAMES[m.dex] ?? m.dex} vs ${m.quote}`;
 async function tokenFrom(input) {
@@ -19955,7 +19966,7 @@ async function depthReport(input) {
   const { token, via } = await tokenFrom(input);
   const [info, pairs] = await Promise.all([chainToken(token), getJson("DexScreener", `${TOKEN_PAIRS}/${token}`).then(
     // only pools that price THIS token (a pool pricing another coin in it is that coin's market)
-    (body) => parseMarkets(body).filter((m) => m.base?.toLowerCase() === token.toLowerCase()),
+    (body2) => parseMarkets(body2).filter((m) => m.base?.toLowerCase() === token.toLowerCase()),
     () => null
   )]);
   const best = pairs === null ? null : deepest(pairs.filter((m) => m.priceUsd !== null));
@@ -20044,9 +20055,9 @@ async function sentFrom(address2, chains = ["Base", ...OTHER_CHAINS.map((c) => c
     })
   );
 }
-function ownerOf(hex3) {
-  const bytes = (hex3.length - 2) / 2;
-  if (bytes === 32) return { kind: "address", address: toChecksumAddress(`0x${hex3.slice(-40)}`) };
+function ownerOf(hex4) {
+  const bytes = (hex4.length - 2) / 2;
+  if (bytes === 32) return { kind: "address", address: toChecksumAddress(`0x${hex4.slice(-40)}`) };
   if (bytes === 64) return { kind: "passkey" };
   return { kind: "unknown", bytes };
 }
@@ -20063,8 +20074,8 @@ async function readSafe(address2) {
 async function readSmartWallet(address2) {
   try {
     const [next] = decodeAbiParameters([{ type: "uint256" }], await ethCall(address2, SELECTOR.nextOwnerIndex));
-    const n = Number(next < BigInt(MAX_OWNERS) ? next : BigInt(MAX_OWNERS));
-    const raw = await Promise.all(Array.from({ length: n }, (_, i) => ethCall(address2, `${SELECTOR.ownerAtIndex}${uint(i)}`)));
+    const n2 = Number(next < BigInt(MAX_OWNERS) ? next : BigInt(MAX_OWNERS));
+    const raw = await Promise.all(Array.from({ length: n2 }, (_, i) => ethCall(address2, `${SELECTOR.ownerAtIndex}${uint(i)}`)));
     const owners = raw.map((r) => decodeAbiParameters([{ type: "bytes" }], r)[0]).filter((b) => b !== "0x").map(ownerOf);
     return owners.length > 0 ? { owners, more: next > BigInt(MAX_OWNERS) } : null;
   } catch {
@@ -20129,7 +20140,7 @@ var HISTORY_CHAINS = [
   { name: "Base", id: 8453, rpcs: HISTORY_RPC },
   { name: "Ethereum", id: 1, rpcs: ETH_HISTORY_RPC }
 ];
-var hex = (n) => `0x${n.toString(16)}`;
+var hex = (n2) => `0x${n2.toString(16)}`;
 function signerIn(txs, address2, delegate, chainId = 8453) {
   const me = address2.toLowerCase();
   const own = txs.find((t) => isObj(t) && strOf(t.from)?.toLowerCase() === me);
@@ -20192,9 +20203,9 @@ function heldRow(eth, ethPrice, tokens) {
   let total = 0;
   if (eth === null) parts.push("ETH not checked");
   else {
-    const n = Number(eth) / 1e18;
-    if (ethPrice !== null) total += n * ethPrice;
-    parts.push(`${tokenAmount(eth, 18)} ETH${ethPrice !== null && eth > 0n ? ` (${usd(n * ethPrice)})` : ""}`);
+    const n2 = Number(eth) / 1e18;
+    if (ethPrice !== null) total += n2 * ethPrice;
+    parts.push(`${tokenAmount(eth, 18)} ETH${ethPrice !== null && eth > 0n ? ` (${usd(n2 * ethPrice)})` : ""}`);
   }
   if (tokens === null) parts.push("tokens not checked");
   else {
@@ -20223,26 +20234,26 @@ async function keyCheck(text) {
     ethUsd(),
     tokenBalances(address2).catch(() => null)
   ]);
-  const body = [];
-  if (target.via) body.push(row("Name", `${target.via} resolves to this address`));
+  const body2 = [];
+  if (target.via) body2.push(row("Name", `${target.via} resolves to this address`));
   let control = null;
   if (kind === null) {
-    body.push(row("What it is", "not checked: the account's code could not be read", { tone: "warn" }));
+    body2.push(row("What it is", "not checked: the account's code could not be read", { tone: "warn" }));
   } else {
     control = await controlOf(address2, kind);
-    body.push(whatRow(control));
+    body2.push(whatRow(control));
     if (control.kind === "wallet" || control.kind === "delegated") {
-      body.push(keyRow("Public key", sent));
-      if (sent.some((s) => HISTORY_CHAINS.some((c) => c.name === s.chain) && (s.count ?? 0n) > 0n)) body.push(sinceRow(await earliestSigned(address2, sent), Date.now()));
+      body2.push(keyRow("Public key", sent));
+      if (sent.some((s) => HISTORY_CHAINS.some((c) => c.name === s.chain) && (s.count ?? 0n) > 0n)) body2.push(sinceRow(await earliestSigned(address2, sent), Date.now()));
     }
-    body.push(...await ownerRows(control, address2));
+    body2.push(...await ownerRows(control, address2));
   }
-  body.push(heldRow(balance, ethPrice, tokens));
-  const exposed = body.some((r) => r.tone === "warn");
+  body2.push(heldRow(balance, ethPrice, tokens));
+  const exposed = body2.some((r) => r.tone === "warn");
   const verdict = exposed ? row("Key exposure", "exposed or not fully checked: see the amber lines. Nothing is confirmed broken.", { tone: "warn" }) : row("Key exposure", "no exposure found on the chains checked. That is not a guarantee.", { tone: "ok" });
   return {
     title: `Key Check \u2014 ${address2}`,
-    rows: [verdict, row("Address", address2, { href: explorer.address(address2) }), ...body],
+    rows: [verdict, row("Address", address2, { href: explorer.address(address2) }), ...body2],
     notes: [
       "Nothing here means a key can be broken today. It shows which keys are already public, the ones first in line if elliptic-curve signatures ever fall, to a quantum computer or anything else.",
       "Not seen is not never: a key is also revealed by any off-chain signature (sign-in, permits, marketplace orders) and by transactions on chains not read here.",
@@ -20303,7 +20314,7 @@ function reportText(report) {
   return [
     `== ${report.title} ==`,
     ...report.rows.map((r) => `${r.tone ? `${MARK[r.tone]} ` : "  "}${r.label.padEnd(width)} ${r.value}`),
-    ...report.notes.length ? ["", ...report.notes.map((n) => `  ${n}`)] : [],
+    ...report.notes.length ? ["", ...report.notes.map((n2) => `  ${n2}`)] : [],
     `  sources: ${report.sources.join(", ")}`
   ].join("\n");
 }
@@ -20316,8 +20327,8 @@ var CORS = {
   "access-control-allow-origin": "*",
   "access-control-expose-headers": `${PAYMENT_REQUIRED}, ${PAYMENT_RESPONSE}`
 };
-function answer(status, body, headers = {}) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...CORS, ...headers } });
+function answer(status, body2, headers = {}) {
+  return new Response(JSON.stringify(body2), { status, headers: { "content-type": "application/json", ...CORS, ...headers } });
 }
 function problem3(status, detail, extra = {}) {
   return answer(status, { status, detail, origin: "quadra-server", ...extra });
@@ -20470,8 +20481,8 @@ function checkStep(step, req, pair) {
   if (value2 !== expected) refuse(`the swap sends ${value2} wei of ETH, not ${expected}.`);
   return { label: `Swap ${req.sell.symbol} for ${req.buy.symbol}`, tx: { to, data, value: value2 } };
 }
-function checkSwap(body, req) {
-  const items = listOf(objAt({ body }, "body").steps).flatMap((s) => {
+function checkSwap(body2, req) {
+  const items = listOf(objAt({ body: body2 }, "body").steps).flatMap((s) => {
     const step = isObj(s) ? s : refuse("a step is not an object.");
     const id = strOf(step.id);
     if (id !== "approve" && id !== "swap") refuse(`it has a step called "${String(id)}", which a same-chain swap does not need.`);
@@ -20480,7 +20491,7 @@ function checkSwap(body, req) {
   if (!items.some((i) => i.id === "swap")) refuse("it has no swap step.");
   const pair = { current: null };
   const steps = items.map((i) => checkStep(i, req, pair));
-  const details = objAt(body, "details");
+  const details = objAt(body2, "details");
   const into = objAt(details, "currencyIn");
   const outOf = objAt(details, "currencyOut");
   const bought = strOf(objAt(outOf, "currency").address);
@@ -20493,7 +20504,7 @@ function checkSwap(body, req) {
 }
 async function quoteSwap(req, treasury = CONTRACTS.treasury) {
   if (sameAddress(tokenOf(req.sell), tokenOf(req.buy))) throw new Error("Pick two different tokens.");
-  const body = await askQuote("Relay", `${RELAY.api}/quote`, {
+  const body2 = await askQuote("Relay", `${RELAY.api}/quote`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -20509,7 +20520,7 @@ async function quoteSwap(req, treasury = CONTRACTS.treasury) {
       ...treasury ? { appFees: [{ recipient: treasury, fee: String(FEE_BPS) }] } : {}
     })
   });
-  return { ...checkSwap(body, req), feeOn: treasury !== null };
+  return { ...checkSwap(body2, req), feeOn: treasury !== null };
 }
 
 // src/lib/basket.ts
@@ -20666,8 +20677,8 @@ function creatorOf(v) {
   const tokens = listOf(v.tokens).flatMap((t) => addr(t) ?? []);
   return { creator, launches: count(v.launches), tokens };
 }
-function parseIndex(body) {
-  const b = isObj(body) ? body : {};
+function parseIndex(body2) {
+  const b = isObj(body2) ? body2 : {};
   return {
     syncedTo: numOf(b.syncedTo) ?? 0,
     behind: numOf(b.behind),
@@ -20699,9 +20710,9 @@ function resolveAmountFromBalance(amountText, asset, balance) {
   if (clean2 === "all" || clean2 === "max" || clean2 === "100%") return spendable;
   if (clean2 === "half") return spendable / 2n;
   if (clean2.endsWith("%")) {
-    const pct6 = Number(clean2.slice(0, -1));
-    if (!Number.isFinite(pct6) || pct6 <= 0 || pct6 > 100) throw new Error(`Invalid percentage "${amountText}".`);
-    return spendable * BigInt(Math.round(pct6 * 100)) / 10000n;
+    const pct7 = Number(clean2.slice(0, -1));
+    if (!Number.isFinite(pct7) || pct7 <= 0 || pct7 > 100) throw new Error(`Invalid percentage "${amountText}".`);
+    return spendable * BigInt(Math.round(pct7 * 100)) / 10000n;
   }
   return parseAmount(clean2, asset.decimals);
 }
@@ -20788,8 +20799,8 @@ async function launchedCoin(lower) {
 function extractSlippage(text, fallbackBps) {
   const m = text.match(/(?:^|\s)(?:slippage|slip)\s+(\d+(?:\.\d+)?)%?(?=\s|$)/i);
   if (!m) return { text, slippageBps: fallbackBps };
-  const pct6 = Number(m[1]);
-  const slippageBps = Number.isFinite(pct6) && pct6 > 0 && pct6 <= 20 ? Math.round(pct6 * 100) : fallbackBps;
+  const pct7 = Number(m[1]);
+  const slippageBps = Number.isFinite(pct7) && pct7 > 0 && pct7 <= 20 ? Math.round(pct7 * 100) : fallbackBps;
   return { text: text.replace(m[0], " ").trim(), slippageBps };
 }
 function normalizeNaturalInput(raw) {
@@ -21375,8 +21386,8 @@ function clientIp(request) {
   const fwd = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return fwd || request.headers.get("x-real-ip")?.trim() || "unknown";
 }
-function json(status, body) {
-  return new Response(JSON.stringify(body, null, 2), {
+function json(status, body2) {
+  return new Response(JSON.stringify(body2, null, 2), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", ...CORS2 }
   });
@@ -21393,16 +21404,16 @@ function botHandler(now = Date.now) {
     if (recent.length >= BOT_RATE_LIMIT.max) return json(429, { ok: false, error: "Too many commands. Try again in a minute." });
     recent.push(t);
     hits.set(ip, recent);
-    let body;
+    let body2;
     try {
-      body = await request.json();
+      body2 = await request.json();
     } catch {
       return json(400, { ok: false, error: "Request body must be valid JSON: { command: string, account?: string, referrer?: string }." });
     }
-    if (!body || typeof body !== "object" || Array.isArray(body)) {
+    if (!body2 || typeof body2 !== "object" || Array.isArray(body2)) {
       return json(400, { ok: false, error: "Request body must be a JSON object with a `command` string." });
     }
-    const rec = body;
+    const rec = body2;
     const command = typeof rec.command === "string" ? rec.command : "";
     const account = typeof rec.account === "string" ? rec.account : void 0;
     const referrer = typeof rec.referrer === "string" ? rec.referrer : void 0;
@@ -21499,8 +21510,8 @@ var CORS3 = {
 };
 var ok = (id, result) => ({ jsonrpc: "2.0", id, result });
 var fail = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
-function json2(status, body) {
-  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...CORS3 } });
+function json2(status, body2) {
+  return new Response(JSON.stringify(body2), { status, headers: { "content-type": "application/json", ...CORS3 } });
 }
 var WC_META = "xyz.quadracomputer/walletconnectProjectId";
 var ACCOUNT_HINT = "Optional. Leave it out: the signing card asks the user to connect a wallet and builds the transactions for THAT wallet. Never ask the user to type an address for this.";
@@ -21628,17 +21639,17 @@ function mcpHandler(deps = {}) {
     if (recent.length >= MCP_RATE_LIMIT.max) return json2(429, fail(null, -32e3, "Too many requests. Try again in a minute."));
     recent.push(t);
     hits.set(ip, recent);
-    let body;
+    let body2;
     try {
-      body = await request.json();
+      body2 = await request.json();
     } catch {
       return json2(400, fail(null, -32700, "The body is not JSON."));
     }
-    if (Array.isArray(body)) {
-      const out = (await Promise.all(body.map((m) => answer2(m ?? {}, projectId, sponsor2, ip)))).filter((a) => a !== null);
+    if (Array.isArray(body2)) {
+      const out = (await Promise.all(body2.map((m) => answer2(m ?? {}, projectId, sponsor2, ip)))).filter((a) => a !== null);
       return out.length ? json2(200, out) : new Response(null, { status: 202, headers: CORS3 });
     }
-    const one = await answer2(body ?? {}, projectId, sponsor2, ip);
+    const one = await answer2(body2 ?? {}, projectId, sponsor2, ip);
     return one ? json2(200, one) : new Response(null, { status: 202, headers: CORS3 });
   };
 }
@@ -21654,14 +21665,14 @@ function pem(secret) {
   const m = /-----BEGIN ([A-Z ]+)-----([\s\S]*?)-----END \1-----/.exec(secret.replace(/\\n/g, "\n"));
   return m ? { label: m[1], der: fromBase64(m[2].replace(/\s+/g, "")) } : null;
 }
-function derLength(n) {
-  return n < 128 ? [n] : n < 256 ? [129, n] : [130, n >> 8, n & 255];
+function derLength(n2) {
+  return n2 < 128 ? [n2] : n2 < 256 ? [129, n2] : [130, n2 >> 8, n2 & 255];
 }
 function sec1ToPkcs8(sec1) {
   const algorithm = [48, 19, 6, 7, 42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7];
   const octets = [4, ...derLength(sec1.length), ...sec1];
-  const body = [2, 1, 0, ...algorithm, ...octets];
-  return Uint8Array.from([48, ...derLength(body.length), ...body]);
+  const body2 = [2, 1, 0, ...algorithm, ...octets];
+  return Uint8Array.from([48, ...derLength(body2.length), ...body2]);
 }
 async function signingKey(secret) {
   const block = pem(secret);
@@ -21709,13 +21720,13 @@ function cdpFacilitator(creds, fetchImpl = fetch, base = CDP_FACILITATOR) {
     } catch {
       throw new Error(`Coinbase's x402 facilitator could not be reached to ${op} the payment.`);
     }
-    let body;
+    let body2;
     try {
-      body = await res.json();
+      body2 = await res.json();
     } catch {
       throw new Error(`Coinbase's x402 facilitator answered ${res.status} with something that is not JSON when asked to ${op}.`);
     }
-    return body;
+    return body2;
   };
   return {
     async verify(paymentPayload, paymentRequirements) {
@@ -21743,24 +21754,24 @@ var MAX_LOGO_BYTES = 512 * 1024;
 function problem4(status, detail) {
   return new Response(JSON.stringify({ status, detail, origin: "quadra-server" }), { status, headers: { "content-type": "application/problem+json" } });
 }
-function imageOf(body) {
-  const pairs = typeof body === "object" && body !== null && Array.isArray(body.pairs) ? body.pairs : [];
+function imageOf(body2) {
+  const pairs = typeof body2 === "object" && body2 !== null && Array.isArray(body2.pairs) ? body2.pairs : [];
   for (const p of pairs) {
     const url = typeof p === "object" && p !== null ? p.info?.imageUrl : void 0;
     if (typeof url === "string" && url.startsWith(CDN)) return `${url.split("?")[0]}?width=256&height=256&format=png`;
   }
   return null;
 }
-function decodeAbiString(hex3) {
-  if (!/^0x[0-9a-fA-F]+$/.test(hex3) || hex3.length < 130) return null;
-  const offset = parseInt(hex3.slice(2, 66), 16) * 2 + 2;
-  if (offset + 64 > hex3.length) return null;
-  const byteLen = parseInt(hex3.slice(offset, offset + 64), 16);
+function decodeAbiString(hex4) {
+  if (!/^0x[0-9a-fA-F]+$/.test(hex4) || hex4.length < 130) return null;
+  const offset = parseInt(hex4.slice(2, 66), 16) * 2 + 2;
+  if (offset + 64 > hex4.length) return null;
+  const byteLen = parseInt(hex4.slice(offset, offset + 64), 16);
   const start = offset + 64;
   const end = start + byteLen * 2;
-  if (byteLen <= 0 || byteLen > MAX_LOGO_BYTES * 2 || end > hex3.length) return null;
+  if (byteLen <= 0 || byteLen > MAX_LOGO_BYTES * 2 || end > hex4.length) return null;
   const bytes = new Uint8Array(byteLen);
-  for (let i = 0; i < byteLen; i++) bytes[i] = parseInt(hex3.slice(start + i * 2, start + i * 2 + 2), 16);
+  for (let i = 0; i < byteLen; i++) bytes[i] = parseInt(hex4.slice(start + i * 2, start + i * 2 + 2), 16);
   return new TextDecoder().decode(bytes);
 }
 function metadataImageOf(uri) {
@@ -21769,8 +21780,8 @@ function metadataImageOf(uri) {
     const raw = atob(uri.slice(DATA_JSON_B64.length));
     const bytes = new Uint8Array(raw.length);
     for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-    const json3 = JSON.parse(new TextDecoder().decode(bytes));
-    const image = typeof json3 === "object" && json3 !== null ? json3.image : void 0;
+    const json4 = JSON.parse(new TextDecoder().decode(bytes));
+    const image = typeof json4 === "object" && json4 !== null ? json4.image : void 0;
     return typeof image === "string" && image.trim() ? image.trim() : null;
   } catch {
     return null;
@@ -21815,8 +21826,8 @@ async function contractLogoOf(token, fetchImpl, rpcUrl) {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to: token, data: CONTRACT_URI_DATA }, "latest"] })
     });
     if (!res.ok) return null;
-    const body = await res.json();
-    const uri = typeof body.result === "string" ? decodeAbiString(body.result) : null;
+    const body2 = await res.json();
+    const uri = typeof body2.result === "string" ? decodeAbiString(body2.result) : null;
     const img = uri ? metadataImageOf(uri) : null;
     if (!img) return null;
     if (img.startsWith("data:")) return decodeDataImage(img);
@@ -21874,16 +21885,16 @@ function weekendHandler(fetchImpl = fetch, now = Date.now) {
     const which = at.pathname.slice(WEEKEND_PATH.length + 1);
     const url = UPSTREAM2[which];
     if (url === void 0 || !Object.hasOwn(UPSTREAM2, which)) return problem5(404, "Ask for /api/weekend/scorecard or /api/weekend/diary.");
-    const ticker = at.searchParams.get("ticker");
+    const ticker2 = at.searchParams.get("ticker");
     const weekends = at.searchParams.get("weekends");
-    if (ticker !== null && (which !== "scorecard" || !/^[A-Z]{1,6}$/.test(ticker))) return problem5(400, "ticker is 1\u20136 capital letters, on the scorecard only.");
+    if (ticker2 !== null && (which !== "scorecard" || !/^[A-Z]{1,6}$/.test(ticker2))) return problem5(400, "ticker is 1\u20136 capital letters, on the scorecard only.");
     if (weekends !== null && (which !== "scorecard" || !/^[1-9]\d{0,2}$/.test(weekends) || Number(weekends) > 104)) return problem5(400, "weekends is a whole number from 1 to 104, on the scorecard only.");
-    const body = JSON.stringify({ ...which === "live" ? { chain: "base" } : {}, ...ticker ? { ticker } : {}, ...weekends ? { weekends: Number(weekends) } : {} });
-    const key = `${which} ${body}`;
+    const body2 = JSON.stringify({ ...which === "live" ? { chain: "base" } : {}, ...ticker2 ? { ticker: ticker2 } : {}, ...weekends ? { weekends: Number(weekends) } : {} });
+    const key = `${which} ${body2}`;
     const kept = cache.get(key);
     if (kept && now() - kept.at < (which === "live" ? 3e4 : FRESH_MS2)) return ok2(kept.body);
     try {
-      const res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body, redirect: "manual" });
+      const res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: body2, redirect: "manual" });
       if (!res.ok) return problem5(502, `Blue Agent answered ${res.status}.`);
       const answer3 = JSON.stringify(await res.json());
       cache.set(key, { at: now(), body: answer3 });
@@ -21893,7 +21904,7 @@ function weekendHandler(fetchImpl = fetch, now = Date.now) {
     }
   };
 }
-var ok2 = (body) => new Response(body, { status: 200, headers: { "content-type": "application/json", "cache-control": "max-age=300" } });
+var ok2 = (body2) => new Response(body2, { status: 200, headers: { "content-type": "application/json", "cache-control": "max-age=300" } });
 
 // src/server/region.ts
 var CODE = /^[A-Z]{2}$/;
@@ -22010,6 +22021,13 @@ var FEATURES = [
     blurb: "one line to launch, swap, send, or check on Base",
     window: "Chat \u2014 Launch & Trade",
     flag: "launch"
+  },
+  {
+    id: "wrapped",
+    title: "Wrapped 2026",
+    blurb: "your year on base, as one card",
+    window: "Base Wrapped 2026",
+    flag: "wrapped"
   },
   {
     id: "coins",
@@ -22316,15 +22334,15 @@ var hexNum = (v) => {
   const s = strOf(v);
   return s && /^0x[0-9a-f]+$/i.test(s) ? Number(BigInt(s)) : null;
 };
-function parsePulse(body) {
-  if (!isObj(body)) return null;
-  const block = hexNum(body.number);
-  const time = hexNum(body.timestamp);
-  const used = hexNum(body.gasUsed);
-  const limit = hexNum(body.gasLimit);
-  const fee = hexNum(body.baseFeePerGas);
-  if (block === null || time === null || used === null || limit === null || fee === null || !Array.isArray(body.transactions)) return null;
-  return { block, time, txs: body.transactions.length, baseFeeGwei: fee / 1e9, fullness: limit === 0 ? 0 : used / limit };
+function parsePulse(body2) {
+  if (!isObj(body2)) return null;
+  const block = hexNum(body2.number);
+  const time = hexNum(body2.timestamp);
+  const used = hexNum(body2.gasUsed);
+  const limit = hexNum(body2.gasLimit);
+  const fee = hexNum(body2.baseFeePerGas);
+  if (block === null || time === null || used === null || limit === null || fee === null || !Array.isArray(body2.transactions)) return null;
+  return { block, time, txs: body2.transactions.length, baseFeeGwei: fee / 1e9, fullness: limit === 0 ? 0 : used / limit };
 }
 async function readPulse() {
   const pulse = parsePulse(await rpc("eth_getBlockByNumber", ["latest", false]));
@@ -22380,14 +22398,14 @@ var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
 
 // src/features/panels/VerdictShare.tsx
 var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
-function words(s, n) {
-  if (s.length <= n) return s;
+function words(s, n2) {
+  if (s.length <= n2) return s;
   let out = "";
   for (const w of s.split(" ")) {
-    if ((out ? out.length + 1 : 0) + w.length > n - 1) break;
+    if ((out ? out.length + 1 : 0) + w.length > n2 - 1) break;
     out = out ? `${out} ${w}` : w;
   }
-  return `${out || s.slice(0, n - 1)}\u2026`;
+  return `${out || s.slice(0, n2 - 1)}\u2026`;
 }
 var checkedAt = (ms) => `${new Date(ms).toLocaleString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })} UTC`;
 function qrCells(text) {
@@ -22403,7 +22421,7 @@ var PERSONAS = ["the passkey", "the council", "the delegator", "the og", "the re
 var INK = { bad: KIT.red, warn: KIT.amber, ok: KIT.green };
 var ON_CHAIN = "public key on chain: ";
 var isKey = (r) => r.label === "Public key" || r.label.startsWith("Owner ");
-var plural3 = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+var plural3 = (n2, one) => `${n2} ${one}${n2 === 1 ? "" : "s"}`;
 function chainFacts(value2) {
   return [...value2.matchAll(/(\d[\d,]*) tx on ([A-Za-z ]+?)(?:,|$)/g)].map((m) => ({ value: m[1], label: `tx signed on ${m[2].toLowerCase()}` }));
 }
@@ -22543,7 +22561,7 @@ function keyPage(address2, origin) {
     ["twitter:title", title],
     ["twitter:description", description],
     ["twitter:image", image]
-  ].map(([n, c]) => `<meta name="${n}" content="${escape(c)}">`).join("");
+  ].map(([n2, c]) => `<meta name="${n2}" content="${escape(c)}">`).join("");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(title)}</title>${tags}${twitter}<meta http-equiv="refresh" content="0;url=${escape(app)}"></head><body><a href="${escape(app)}">open the key check</a></body></html>`;
 }
 function keySvgMarkup(report, origin, now) {
@@ -22574,6 +22592,2152 @@ function keyCardHandler(deps = {}) {
       font: { loadSystemFonts: false, fontFiles: [...deps.fonts ?? fontFiles(join(process.cwd(), "src", "server", "fonts"))], defaultFontFamily: "Inter", sansSerifFamily: "Inter", serifFamily: "Libre Baskerville", monospaceFamily: "JetBrains Mono" }
     }).render().asPng();
     return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": CACHE } });
+  };
+}
+
+// src/server/wrappedCard.tsx
+var import_server2 = __toESM(require_server_node(), 1);
+import { join as join2 } from "node:path";
+import { Resvg as Resvg2 } from "@resvg/resvg-js";
+
+// src/server/trades.ts
+var KINDS = ["ai", "meme", "creator", "stock", "other"];
+var PADS = ["zora", "clanker", "virtuals", "doppler", "b20", "elsewhere"];
+var MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+var ETH_LIKE = /* @__PURE__ */ new Set(["eth", WETH.address.toLowerCase()]);
+var USD_LIKE = USDC.address.toLowerCase();
+var MIN_X_COST = 5;
+var dayOf = (at) => at.slice(0, 10);
+var keyOf = (t) => t.category === "external" || t.category === "internal" ? "eth" : t.token ?? "";
+var isBase = (k) => ETH_LIKE.has(k) || k === USD_LIKE;
+var median = (xs) => {
+  if (xs.length === 0) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+function tradesOf(address2, sent, got, eth, kindOf, year, padOf = () => "elsewhere") {
+  const me = address2.toLowerCase();
+  const byTx = /* @__PURE__ */ new Map();
+  const add = (t, side) => {
+    if (t.value === null || t.value <= 0 || !t.at || t.category !== "erc20" && t.category !== "external" && t.category !== "internal") return;
+    const e = byTx.get(t.hash) ?? { out: [], in: [] };
+    e[side].push(t);
+    byTx.set(t.hash, e);
+  };
+  for (const t of sent) if (t.from === me) add(t, "out");
+  for (const t of got) if (t.to === me) add(t, "in");
+  const usdOf = (ts, day2) => {
+    let usd3 = 0;
+    for (const t of ts) {
+      const k = keyOf(t);
+      if (k === USD_LIKE) usd3 += t.value;
+      else {
+        const p = eth.get(day2);
+        if (p === void 0) return null;
+        usd3 += t.value * p;
+      }
+    }
+    return usd3;
+  };
+  const books = /* @__PURE__ */ new Map();
+  const months = /* @__PURE__ */ new Map();
+  const start = Date.UTC(year, 0, 1);
+  const days = new Array(Math.round((Date.UTC(year + 1, 0, 1) - start) / 864e5)).fill(0);
+  const dayPnl = /* @__PURE__ */ new Map();
+  const holds = [];
+  let buys = 0;
+  let sells = 0;
+  let wins = 0;
+  let priced2 = 0;
+  const trades = [...byTx.values()].sort((a, b) => [...a.out, ...a.in][0].at.localeCompare([...b.out, ...b.in][0].at));
+  for (const { out, in: inn } of trades) {
+    const baseOut = out.filter((t) => isBase(keyOf(t)));
+    const baseIn = inn.filter((t) => isBase(keyOf(t)));
+    const tokOut = out.filter((t) => !isBase(keyOf(t)));
+    const tokIn = inn.filter((t) => !isBase(keyOf(t)));
+    const buy = baseOut.length > 0 && tokIn.length > 0 && tokOut.length === 0;
+    const sell = tokOut.length > 0 && baseIn.length > 0 && tokIn.length === 0;
+    if (!buy && !sell) continue;
+    const t0 = (buy ? tokIn : tokOut)[0];
+    if (/usd|eth/i.test(t0.asset ?? "")) continue;
+    const at = t0.at;
+    const day2 = dayOf(at);
+    const when = Date.parse(at);
+    const m = new Date(when).getUTCMonth();
+    months.set(m, (months.get(m) ?? 0) + 1);
+    const i = Math.floor((when - start) / 864e5);
+    if (i >= 0 && i < days.length) days[i]++;
+    const token = t0.token;
+    const qty = (buy ? tokIn : tokOut).filter((t) => t.token === token).reduce((a, t) => a + t.value, 0);
+    const book = books.get(token) ?? { symbol: t0.asset ?? "?", qty: 0, cost: 0, lots: [], spent: 0, got: 0, pnl: 0, bought: false, trades: 0 };
+    books.set(token, book);
+    book.trades++;
+    if (buy) {
+      buys++;
+      const usd3 = usdOf(baseOut, day2);
+      book.bought = true;
+      book.qty += qty;
+      book.lots.push({ qty, at: when });
+      book.cost = usd3 === null || Number.isNaN(book.cost) ? NaN : book.cost + usd3;
+      if (usd3 !== null) book.spent += usd3;
+      continue;
+    }
+    sells++;
+    const proceeds = usdOf(baseIn, day2);
+    const matched = Math.min(qty, book.qty);
+    let left = matched;
+    while (left > 0 && book.lots.length > 0) {
+      const lot = book.lots[0];
+      const take = Math.min(lot.qty, left);
+      holds.push((when - lot.at) / 36e5);
+      lot.qty -= take;
+      left -= take;
+      if (lot.qty <= 1e-12) book.lots.shift();
+    }
+    if (matched <= 0 || proceeds === null || Number.isNaN(book.cost)) {
+      book.qty -= matched;
+      continue;
+    }
+    const share2 = proceeds * (matched / qty);
+    const basis = book.cost * (matched / book.qty);
+    const pnl = share2 - basis;
+    book.cost -= basis;
+    book.qty -= matched;
+    book.got += share2;
+    book.pnl += pnl;
+    priced2++;
+    if (pnl > 0) wins++;
+    dayPnl.set(day2, (dayPnl.get(day2) ?? 0) + pnl);
+  }
+  const all = [...books.entries()];
+  const closed = all.filter(([, b]) => b.got > 0);
+  const byPnl = [...closed].sort((a, b) => b[1].pnl - a[1].pnl);
+  const best = byPnl[0];
+  const worst = byPnl[byPnl.length - 1];
+  const xs = closed.filter(([, b]) => b.spent >= MIN_X_COST).map(([, b]) => ({ symbol: b.symbol, x: b.got / b.spent })).sort((a, b) => b.x - a.x);
+  const topDay = [...dayPnl.entries()].sort((a, b) => b[1] - a[1])[0];
+  const busiest = [...months.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const kinds = { ai: 0, meme: 0, creator: 0, stock: 0, other: 0 };
+  const pads = { zora: 0, clanker: 0, virtuals: 0, doppler: 0, b20: 0, elsewhere: 0 };
+  for (const [token, b] of all) {
+    kinds[kindOf(token, b.symbol)]++;
+    pads[padOf(token)]++;
+  }
+  const top = [...all].sort((a, b) => b[1].trades - a[1].trades || a[0].localeCompare(b[0])).slice(0, 5).map(([token, b]) => ({ symbol: b.symbol, trades: b.trades, kind: kindOf(token, b.symbol), pad: padOf(token), pnl: b.got > 0 ? b.pnl : null }));
+  const fmtDay = (d) => (/* @__PURE__ */ new Date(`${d}T00:00:00Z`)).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).toLowerCase();
+  return {
+    swaps: buys + sells,
+    buys,
+    sells,
+    month: busiest ? MONTHS[busiest[0]] : null,
+    monthCount: busiest ? busiest[1] : 0,
+    pnl: priced2 > 0 ? closed.reduce((a, [, b]) => a + b.pnl, 0) : null,
+    bestDay: topDay && topDay[1] > 0 ? { day: fmtDay(topDay[0]), usd: topDay[1] } : null,
+    top,
+    bestToken: best && best[1].pnl > 0 ? { symbol: best[1].symbol, usd: best[1].pnl } : null,
+    worstToken: worst && worst[1].pnl < 0 ? { symbol: worst[1].symbol, usd: worst[1].pnl } : null,
+    bestX: xs[0] && xs[0].x > 1 ? xs[0] : null,
+    winRate: priced2 >= 3 ? Math.round(wins / priced2 * 100) : null,
+    holdHours: median(holds),
+    holding: all.filter(([, b]) => b.bought && b.qty > 1e-9).length,
+    kinds,
+    pads,
+    days
+  };
+}
+async function ethDaily(year, fetchImpl = fetch, now = Date.now()) {
+  const out = /* @__PURE__ */ new Map();
+  const end = Math.min(Date.UTC(year + 1, 0, 1), now);
+  for (let from = Date.UTC(year, 0, 1); from < end; from += 300 * 864e5) {
+    const to = Math.min(end, from + 300 * 864e5);
+    const r = await fetchImpl(`https://api.exchange.coinbase.com/products/ETH-USD/candles?granularity=86400&start=${new Date(from).toISOString()}&end=${new Date(to).toISOString()}`, { headers: { accept: "application/json" } });
+    if (!r.ok) throw new Error(`Coinbase answered ${r.status} for ETH's price.`);
+    const rows = await r.json();
+    if (!Array.isArray(rows)) throw new Error("Coinbase sent no candles.");
+    for (const c of rows) if (Array.isArray(c) && typeof c[0] === "number" && typeof c[4] === "number") out.set(new Date(c[0] * 1e3).toISOString().slice(0, 10), c[4]);
+  }
+  return out;
+}
+var AI_NAME = /\b(ai|agent|agents|gpt|claude|anthropic|openai|grok|llm|bot|virtuals?|aixbt)\b/i;
+function kindFrom(stocks, categories, launched = /* @__PURE__ */ new Map()) {
+  return (token, symbol) => {
+    const t = token.toLowerCase();
+    if (stocks.has(t)) return "stock";
+    const c = categories.get(t);
+    if (c) return c;
+    const o = launched.get(t)?.kind;
+    if (o) return o;
+    return AI_NAME.test(symbol) ? "ai" : "other";
+  };
+}
+function levelOf(t) {
+  if (!t || t.swaps === 0) return null;
+  const kinds = KINDS.reduce((a, k) => a + (t.kinds[k] ?? 0), 0);
+  if (t.pnl !== null && t.pnl < 0 && (t.winRate ?? 0) < 40) return "exit liquidity";
+  if (t.winRate !== null && t.winRate >= 60 && (t.pnl ?? 0) >= 100) return "money printer";
+  if (t.holdHours !== null && t.holdHours < 1) return "paper hands";
+  if (t.holdHours !== null && t.holdHours >= 24 * 30) return "diamond hands";
+  if (kinds > 0 && t.kinds.stock / kinds >= 0.4) return "stock maxxer";
+  if (kinds > 0 && t.kinds.ai / kinds >= 0.4) return "ai degen";
+  if (kinds > 0 && t.kinds.meme / kinds >= 0.4) return "meme lord";
+  if (kinds > 0 && (t.kinds.creator ?? 0) / kinds >= 0.4) return "creator collector";
+  if (kinds > 0 && (t.pads?.clanker ?? 0) / kinds >= 0.4) return "clanker sniper";
+  return t.swaps >= 100 ? "full-time degen" : "weekend trader";
+}
+function powerOf(t, streak) {
+  const label = levelOf(t);
+  if (!t || t.swaps === 0) return { score: 0, tier: "npc", label: null, line: "no trades this year. the safest wallet on base" };
+  const score2 = Math.round(
+    Math.min(3e3, t.swaps * 3) + Math.min(3e3, Math.max(0, t.pnl ?? 0) / 10) + Math.min(1500, (t.winRate ?? 0) * 15) + Math.min(1e3, (t.bestX?.x ?? 0) * 50) + Math.min(500, streak * 20)
+  );
+  const tier = score2 >= 9e3 ? "over 9000" : score2 >= 7e3 ? "final boss" : score2 >= 5e3 ? "main character" : score2 >= 3e3 ? "certified degen" : score2 >= 1500 ? "regular" : score2 >= 500 ? "tourist" : "npc";
+  const all = KINDS.reduce((a, k) => a + (t.kinds[k] ?? 0), 0) || 1;
+  const pct7 = (k) => Math.round((t.kinds[k] ?? 0) / all * 100);
+  const h = t.holdHours;
+  const hold = h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : `${Math.round(h / 24)} days`;
+  const money = (v) => `$${Math.abs(v) >= 1e3 ? `${Math.floor(Math.abs(v) / 100) / 10}k` : Math.abs(v) >= 10 ? Math.floor(Math.abs(v)) : (Math.floor(Math.abs(v) * 100) / 100).toFixed(2)}`;
+  const lines = {
+    "exit liquidity": `${t.buys} buys, ${money(t.pnl ?? 0)} down. someone had to buy the top`,
+    "money printer": `${money(t.pnl ?? 0)} realized, ${t.winRate}% of sells green. the chart owes you nothing`,
+    "paper hands": `median hold ${hold}. sold before the candle closed`,
+    "diamond hands": `median hold ${hold}. conviction, or a lost password`,
+    "stock maxxer": `${pct7("stock")}% stocks. wall street, but it settles on base`,
+    "ai degen": `${pct7("ai")}% ai coins. let the agents cook`,
+    "meme lord": `${pct7("meme")}% memes. fundamentals are a vibe`,
+    "creator collector": `${t.buys} buys, ${t.sells} sells. you do not trade, you collect creators`,
+    "clanker sniper": `${Math.round((t.pads?.clanker ?? 0) / all * 100)}% of its coins from clanker. first block or nothing`,
+    "full-time degen": `${t.swaps} trades in one year. sleep is not on base`,
+    "weekend trader": `${t.swaps} trades. part-time degen, full-time hope`
+  };
+  return { score: score2, tier, label, line: lines[label] };
+}
+function padFrom(launched) {
+  return (token) => launched.get(token.toLowerCase())?.pad ?? "elsewhere";
+}
+
+// src/config/tokenKinds.generated.ts
+var TOKEN_KINDS = /* @__PURE__ */ new Map([
+  ["0x000000000000012def132e61759048be5b5c6033", "ai"],
+  ["0x001aad84c21a5cd4d696c56d44866e9703c43f77", "ai"],
+  ["0x0028e1e60167b48a938b785aa5292917e7eaca8b", "meme"],
+  ["0x0039d6a1773888cbe38addeeb2054fe145333dfb", "ai"],
+  ["0x004aa1586011f3454f487eac8d0d5c647d646c69", "meme"],
+  ["0x0086cff0c1e5d17b19f5bcd4c8840a5b4251d959", "ai"],
+  ["0x00bb032296e0c580e21010a5a6a4e007e0953e68", "ai"],
+  ["0x00cb1fbca324d51325a7264d54072bc073c28ba3", "ai"],
+  ["0x00dfb58cf6e43ffdfb56a72f7fc6899134f2462b", "ai"],
+  ["0x00f3c42833c3170159af4e92dbb451fb3f708917", "ai"],
+  ["0x02300ac24838570012027e0a90d3feccef3c51d2", "ai"],
+  ["0x02454a97a8372f3a760a033dbb39e67d73bd6d87", "meme"],
+  ["0x024f68013b8b7e8e2ab85f3716ee1fe8511b3968", "ai"],
+  ["0x02537463e57a44f861ee861ba4f590c413f984a6", "meme"],
+  ["0x02cb6968877a3a40a5d918af0aecc3481bfc0434", "ai"],
+  ["0x02dd23668605ddc983bc2a2afa99f47d88a2f98b", "meme"],
+  ["0x03264d29e2498284c0043d8f83e040778ab6290a", "meme"],
+  ["0x032d86656db142138ac97d2c5c4e3766e8c0482d", "ai"],
+  ["0x0347d104f089225683f1a4998451cdcf72335ba3", "ai"],
+  ["0x0382e3fee4a420bd446367d468a6f00225853420", "ai"],
+  ["0x0390a285c97f04c6ac9d162352b44e6fc310d3f2", "ai"],
+  ["0x03ceac3c28e353f5e4626c1242a6c7a41d004354", "ai"],
+  ["0x03daca2c2e55b03ff1d0d81f099c8900ed7f1dab", "ai"],
+  ["0x03ee11923326d54a580af44ec633f1cdcb414632", "meme"],
+  ["0x041fdf3f472d2c8a7ecc458fc3b7f543e6c57ef7", "meme"],
+  ["0x052addc637c97650acfe43781e75a01bdf8c7ba3", "ai"],
+  ["0x0578d8a44db98b23bf096a382e016e29a5ce0ffe", "ai"],
+  ["0x05a5b4e217004eb84c6787e0ecbe7a46cfd94cdd", "meme"],
+  ["0x05b1266ddcee093ce060dbf697e230ea9b453633", "ai"],
+  ["0x06a63c498ef95ad1fa4fff841955e512b4b2198a", "ai"],
+  ["0x06abb84958029468574b28b6e7792a770ccaa2f6", "ai"],
+  ["0x06cece127f81bf76d388859549a93a120ec52ba3", "ai"],
+  ["0x06fc3d5d2369561e28f261148576520f5e49d6ea", "meme"],
+  ["0x06fe6d0ec562e19cfc491c187f0a02ce8d5083e4", "meme"],
+  ["0x072915a43ac255cde1fa568218e5b6b10d0cb10f", "ai"],
+  ["0x075b25fae35b121b5295b7fa779e73094b2e9153", "meme"],
+  ["0x077a32fdef94dbb0bdcf917450a9cacf68ed236f", "ai"],
+  ["0x07848a7b542a9cd856122c6c4ab9ec87c44f8b63", "ai"],
+  ["0x07a4e518e93e88409675db2a5ece5fdfbcaf549b", "meme"],
+  ["0x07d15798a67253d76cea61f0ea6f57aedc59dffb", "meme"],
+  ["0x07e61d8a4e197dfc269e90d7ece1df0d26702ba3", "ai"],
+  ["0x084382d1cc4f4dfd1769b1cc1ac2a9b1f8365e90", "ai"],
+  ["0x08512bc3570d2e9015a60866d1f6941a31576ba3", "ai"],
+  ["0x08c81699f9a357a9f0d04a09b353576ca328d60d", "ai"],
+  ["0x08df470d41c11ba5cb60242747d76c65ca52c94c", "ai"],
+  ["0x0981209bd6a8b2439271156f73c1a7722f1c1347", "ai"],
+  ["0x099880c1676ff3035ab1e952e5e83b5a81eecb07", "ai"],
+  ["0x09f87f948c88848363b124c9099cbb58e4cc7cb6", "ai"],
+  ["0x0a14ef61afb32e5ca672e021784f71705ac14908", "meme"],
+  ["0x0a56431ecc9d0b39be0b1e27e795f4c4f19d0ba3", "ai"],
+  ["0x0b1d66d2b66eeca25bc489062fdc362e3c214f81", "ai"],
+  ["0x0b2558bdbc7ffec0f327fb3579c23dabd1699706", "ai"],
+  ["0x0b3ae50babe7ffa4e1a50569cee6bdefd4ccaee0", "ai"],
+  ["0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b", "ai"],
+  ["0x0ba5ed329d073a847ec3d54ac767f7e099c29bb2", "meme"],
+  ["0x0bf852ebb243b963652b71103a2b97cf446f22c3", "ai"],
+  ["0x0c03ce270b4826ec62e7dd007f0b716068639f7b", "ai"],
+  ["0x0c41f1fc9022feb69af6dc666abfe73c9ffda7ce", "meme"],
+  ["0x0c5142bc58f9a61ab8c3d2085dd2f4e550c5ce0b", "meme"],
+  ["0x0cbf291ba052174879d90bf781df1a5f2bc5bb07", "ai"],
+  ["0x0d186f8c94293dd8ea65d3ae3eba3a8cad91b769", "ai"],
+  ["0x0d91ebb16291873a0c67158f578ec249f4321b49", "ai"],
+  ["0x0d97f261b1e88845184f678e2d1e7a98d9fd38de", "meme"],
+  ["0x0db510e79909666d6dec7f5e49370838c16d950f", "meme"],
+  ["0x0dee1df0f634df4792e76816b42002fb2a97c432", "ai"],
+  ["0x0e15db17e1b2ed310c7201b0203d89b63f18eb53", "ai"],
+  ["0x0e83a7ae823a04787e175fb77fb2f77a56896a69", "meme"],
+  ["0x0eda054e27a274323e07023972f47c36693ce5df", "ai"],
+  ["0x0f1a9f3b8b971ac72a2d362cf2858f21fb799601", "ai"],
+  ["0x0f1cfd0bb452db90a3bfc0848349463010419ab2", "ai"],
+  ["0x0fb07c88bc6d195c196279523957c004eb868248", "ai"],
+  ["0x0fd7a301b51d0a83fcaf6718628174d527b373b6", "ai"],
+  ["0x1035ae3f87a91084c6c5084d0615cc6121c5e228", "meme"],
+  ["0x10a7a84c91988138f8dbbc82a23b02c8639e2552", "meme"],
+  ["0x10ac13e54218470eed360d13a38c2bbafacb6167", "ai"],
+  ["0x10c56f005a379f8eafc88ff5c3f40d30f0031ac9", "ai"],
+  ["0x10f434b3d1cc13a4a79b062dcc25706f64d10d47", "meme"],
+  ["0x118a14bd824a7099e8c5279216ff410a7e5472bd", "ai"],
+  ["0x1196c6704789620514fd25632abe15f69a50bc4f", "meme"],
+  ["0x120edc8e391ba4c94cb98bb65d8856ae6ec1525f", "meme"],
+  ["0x12e377989a87da0f9b9166f0f875c9069eaa776c", "ai"],
+  ["0x132b99d96d4ac9efc05f62f8aa4fc68a82121bc0", "meme"],
+  ["0x135fa55546758cf398da675a064f39d215ab1ff6", "ai"],
+  ["0x13741c5df9ab03e7aa9fb3bf1f714551dd5a5f8a", "meme"],
+  ["0x14b2f229097df3c92b43ea871860e3fae08d7f06", "meme"],
+  ["0x14e18043a68530acb5306f603109f7dc91b09b07", "ai"],
+  ["0x15ac90165f8b45a80534228bdcb124a011f62fee", "meme"],
+  ["0x15b15fa54b629c634958e8bd639b2fc8af654974", "ai"],
+  ["0x15dd9165b3a80f83a5471f2e6eba57158ca3cf86", "ai"],
+  ["0x161e113b8e9bbaefb846f73f31624f6f9607bd44", "ai"],
+  ["0x168fc40dba90a07e821abbdbbc1c6d2303e51eda", "meme"],
+  ["0x16a3832e690278d4979fd072fa4913bd1e8cbfd8", "ai"],
+  ["0x174a0de0fa1c4771ca980a42553c0041016e5a67", "ai"],
+  ["0x176383016bb310c9f1c180dc6729d5e28104e602", "ai"],
+  ["0x17bc667d17fcdd3bbaacbfdf0442d298a9b59f13", "meme"],
+  ["0x17ce44b66dfd15c270dc24aca2e367adfed41620", "meme"],
+  ["0x17d70172c7c4205bd39ce80f7f0ee660b7dc5a23", "meme"],
+  ["0x1868c380e1d7883126dfe6c5ab2908fb2f944974", "ai"],
+  ["0x1891c9bfbbbc186c2ba1bccba7c9b03dfcccd221", "meme"],
+  ["0x18a8bd1fe17a1bb9ffb39ecd83e9489cfd17a022", "meme"],
+  ["0x18b6f6049a0af4ed2bbe0090319174eeef89f53a", "meme"],
+  ["0x18b9ba6b284994d7cbae852c5e1361e8dfab7e9d", "meme"],
+  ["0x1903160806e9ec3c77e31c6821ff8592dee9963c", "ai"],
+  ["0x1a3e429d2d22149cc61e0f539b112a227c844aa3", "ai"],
+  ["0x1a43287cbfcc5f35082e6e2aa98e5b474fe7bd4e", "ai"],
+  ["0x1b4617734c43f6159f3a70b7e06d883647512778", "ai"],
+  ["0x1b6a569dd61edce3c383f6d565e2f79ec3a12980", "meme"],
+  ["0x1bc0c42215582d5a085795f4badbac3ff36d1bcb", "ai"],
+  ["0x1c4cca7c5db003824208adda61bd749e55f463a3", "ai"],
+  ["0x1cdb2aeb2123dd3c56b4a1e28ddfe1a0c1f9f45d", "ai"],
+  ["0x1cfc22860fe46a622e3c2d1c9b036412467ef4c9", "ai"],
+  ["0x1d008f50fb828ef9debbbeae1b71fffe929bf317", "meme"],
+  ["0x1d4cea73e212829d06b9a774d2e06be9dee5aab0", "meme"],
+  ["0x1de93ac1dea94497e97513d3cf8dbe5b9e72b25d", "meme"],
+  ["0x1e2093ab84768948c6176db5ad98c909ce97f368", "ai"],
+  ["0x1eefd52f6e218f262da7b0089b9e343a1eb5c9f4", "meme"],
+  ["0x1f16e03c1a5908818f47f6ee7bb16690b40d0671", "ai"],
+  ["0x1f1a979e6f9e0179218376041ea54caedef5dba3", "ai"],
+  ["0x1f1aa4d239002bb818536c95e9b762a1fc8484c1", "ai"],
+  ["0x1f1c695f6b4a3f8b05f2492cef9474afb6d6ad69", "ai"],
+  ["0x1f86071a55bdee5601687679a2947b3bf1f24ba3", "ai"],
+  ["0x2081ab0d9ec9e4303234ab26d86b20b3367946ee", "ai"],
+  ["0x20d704099b62ada091028bcfc44445041ed16f09", "ai"],
+  ["0x20eaba9d6818529cfffa2c1c63b97a02a0049ba3", "ai"],
+  ["0x20ef84969f6d81ff74ae4591c331858b20ad82cd", "ai"],
+  ["0x20fd4c5396f7d9686f9997e0f10991957f7112fc", "meme"],
+  ["0x21e00ff5374a0b803e0dc13a72800aca95b4b09e", "meme"],
+  ["0x220c6019203aaa7f14b5cd44a323446019609798", "ai"],
+  ["0x22af33fe49fd1fa80c7149773dde5890d3c76f3b", "ai"],
+  ["0x22c0a2e55aed8b317a285ccbd4f3d8ee24c9e5e3", "ai"],
+  ["0x2327eba9692cc7fb2119dc1f93389ca752dedb07", "ai"],
+  ["0x23a2847d772803f9efc64b4277b782b06296fe51", "ai"],
+  ["0x23a96680ccde03bd4bdd9a3e9a0cb56a5d27f7c9", "ai"],
+  ["0x24914cb6bd01e6a0cf2a9c0478e33c25926e6a0c", "ai"],
+  ["0x24ca2fcca044b345d0676f770c6cb42ac34809d7", "meme"],
+  ["0x24d837b72d264a6db5830edd42e4535663a12b07", "ai"],
+  ["0x24f883b8157956101bb6a52eff94d3ae8188e890", "meme"],
+  ["0x2598c30330d5771ae9f983979209486ae26de875", "ai"],
+  ["0x25c448101c36d7306ed8053b96b090bb56a87b07", "ai"],
+  ["0x25deff1892ce2cb5b47500e39a02b19a85be2e2b", "ai"],
+  ["0x2676e4e0e2eb58d9bdb5078358ff8a3a964cedf5", "ai"],
+  ["0x26923fd7fef1d3153d15a793f98144c6b9919946", "ai"],
+  ["0x26e6e2e7a9289b6485c53cd498de510d3a8c8ba3", "ai"],
+  ["0x26f1bb40ea88b46ceb21557dc0ffac7b7c0ad40f", "meme"],
+  ["0x278c77baa80a70f886484af5ee09a87e8f086ae9", "meme"],
+  ["0x27d2decb4bfc9c76f0309b8e88dec3a601fe25a8", "meme"],
+  ["0x27d7959cf26135d8019d0f1e4a2280a8a355c4f5", "ai"],
+  ["0x27e3bc3a66e24cad043ac3d93a12a8070e3897ba", "ai"],
+  ["0x2822656e2eec1c608a223752b4e0a651b50c4ba3", "ai"],
+  ["0x28743c20b1dec3a31bb2a21f8ccd045dd074912e", "meme"],
+  ["0x288f4eb27400fa220d14b864259ad1b7f77c1594", "ai"],
+  ["0x289a086583a605c4af00de3bf859b70afc68f991", "meme"],
+  ["0x289e4958a93501a463b290c4d910974871614786", "ai"],
+  ["0x28e29ec91db66733a94ee8e3b86a6199117baf99", "meme"],
+  ["0x291a8da3c42b7d7f00349d6f1be3c823a2b3fca4", "ai"],
+  ["0x2941d526e22406c5d6f273e281899cfc042a7332", "ai"],
+  ["0x296eb9c4d8fcbd00fbc6d5027e4202bf955fa76f", "ai"],
+  ["0x29cc30f9d113b356ce408667aa6433589cecbdca", "ai"],
+  ["0x29e39327b5b1e500b87fc0fcae3856cd8f96ed2a", "ai"],
+  ["0x2a06a17cbc6d0032cac2c6696da90f29d39a1a29", "meme"],
+  ["0x2acd6a246157bf51636d06a83200f8923e7eb864", "ai"],
+  ["0x2ad3d80c917ddbf08acc04277f379e00e4d75395", "meme"],
+  ["0x2b5050f01d64fbb3e4ac44dc07f0732bfb5ecadf", "meme"],
+  ["0x2c002ffec41568d138acc36f5894d6156398d539", "ai"],
+  ["0x2c684d666998436634ecede1527eda7975427ba3", "ai"],
+  ["0x2cc0db4f8977accadb5b7da59c5923e14328eba3", "ai"],
+  ["0x2ce1340f1d402ae75afeb55003d7491645db1857", "ai"],
+  ["0x2d57c47bc5d2432feeedf2c9150162a9862d3ccf", "meme"],
+  ["0x2da56acb9ea78330f947bd57c54119debda7af71", "meme"],
+  ["0x2dc1c8be620b95cba25d78774f716f05b159c8b9", "meme"],
+  ["0x2e2050ba5422eea926a34624a145ea3905379b07", "ai"],
+  ["0x2e2cc4dfce60257f091980631e75f5c436b71c87", "meme"],
+  ["0x2e39d91ebbf9d032fe119aef84be115f13db5b0c", "meme"],
+  ["0x2e7df1528f4ea427f48b49ae8a1f78149db7185a", "meme"],
+  ["0x2eac9b08a4d86f347b9e856fb3ec082e61c76545", "ai"],
+  ["0x2eddac071732a52ab2cbfa2d5fd89df4381f7f4a", "meme"],
+  ["0x2efb2110f352fc98cd39dc041887c41766dbb301", "ai"],
+  ["0x2f20cf3466f80a5f7f532fca553c8cbc9727fef6", "meme"],
+  ["0x2f6c17fa9f9bc3600346ab4e48c0701e1d5962ae", "meme"],
+  ["0x3054e8f8fba3055a42e5f5228a2a4e2ab1326933", "meme"],
+  ["0x3058e9b4bfe397b81e2b91da79cff685d662049f", "ai"],
+  ["0x30c7235866872213f68cb1f08c37cb9eccb93452", "ai"],
+  ["0x30d19fb77c3ee5cfa97f73d72c6a1e509fa06aef", "meme"],
+  ["0x3124678d62d2aa1f615b54525310fbfda6dcf7ae", "ai"],
+  ["0x315b8c9a1123c10228d469551033440441b41f0b", "ai"],
+  ["0x316ffb9c875f900adcf04889e415cc86b564eba3", "ai"],
+  ["0x31d553822b37bda67126d5ea9d165b9456f72b07", "ai"],
+  ["0x31eda2dfd01c9c65385cce6099b24b06ef3ae831", "meme"],
+  ["0x32e0f9d26d1e33625742a52620cc76c1130efde6", "meme"],
+  ["0x32f66ec2ffb26d262058965cf294f951e47f8ba3", "ai"],
+  ["0x3313338fe4bb2a166b81483bfcb2d4a6a1ebba8d", "meme"],
+  ["0x333333c465a19c85f85c6cfbed7b16b0b26e3333", "ai"],
+  ["0x3348b2b47e388bb4a03cb890e1f3f308b90828ef", "meme"],
+  ["0x33ad778e6c76237d843c52d7cafc972bb7cf8729", "meme"],
+  ["0x33e167fa22c9d78236b1a21c80e8b712205d1b07", "ai"],
+  ["0x33e7f871ce502ec77a0d96fdcd02c9219f95e944", "meme"],
+  ["0x34c4a0056fad621c723433a473140aadc8998a8b", "ai"],
+  ["0x34e8bf29896722f01894c53c288e74a59c284ba3", "ai"],
+  ["0x3513e4a7d27d18c2c894d98bc5a55406360b9ba3", "ai"],
+  ["0x352b850b733ab8bab50aed1dab5d22e3186ce984", "ai"],
+  ["0x354d6890caa31a5e28b6059d46781f40880786a6", "meme"],
+  ["0x3597194c3b8a9481141fb9c628fc398c120a58a9", "ai"],
+  ["0x35c8afb7d3ad01b154a5e8e0f92f31181d101a3d", "ai"],
+  ["0x3628d69aa2d66e9efe95ab1267d440dec24389b6", "ai"],
+  ["0x3636a7734b669ce352e97780df361ce1f809c58c", "meme"],
+  ["0x3639e6f4c224ebd1bf6373c3d97917d33e0492bb", "ai"],
+  ["0x36692131ccc0a478e26b3a1ada6447d95f79df21", "meme"],
+  ["0x368cd1d5af181be4f8b8707559e57c323a119e3a", "meme"],
+  ["0x36e807119529e44d6f36ad5ce24aeb87a4529ba3", "ai"],
+  ["0x380337d0180db7d0df76ac4faae2fcea908ee1fc", "ai"],
+  ["0x3816dd4bd44c8830c2fa020a5605bac72fa3de7a", "ai"],
+  ["0x389e4cc15ace2f0993d61f0ff52c1f424915fb07", "ai"],
+  ["0x38bd574d791a438921de91b88793254e83c97290", "meme"],
+  ["0x38d513ec43dda20f323f26c7bef74c5cf80b6477", "meme"],
+  ["0x38da67e7256e2eec878b6d83a6fb6a4564c98e2d", "meme"],
+  ["0x38df5d99dd151282615ce007ff9662c198b4c00b", "meme"],
+  ["0x38f9bf9dce51833ec7f03c9dc218197999999999", "meme"],
+  ["0x39a1cce09d7354ac2db86c6b02924360a10e4793", "ai"],
+  ["0x39b4b879b8521d6a8c3a87cda64b969327b7fba3", "ai"],
+  ["0x39d5313c3750140e5042887413ba8aa6145a9bd2", "ai"],
+  ["0x39fed555ff57cb1154bfa6b1a2492bb914ce2d9b", "ai"],
+  ["0x3a1a33cf4553db61f0db2c1e1721cd480b02789f", "meme"],
+  ["0x3a979107edb0ede7888977bb2c027369c1e357e1", "meme"],
+  ["0x3aaf8a9e6c2a63af24c97cb29121d19c1cc10993", "meme"],
+  ["0x3b1228c3ede7e0898d57054cd9b8f812d24315c1", "meme"],
+  ["0x3b313f5615bbd6b200c71f84ec2f677b94df8674", "ai"],
+  ["0x3b39201ad639b559bdc7a493fda2272136935ba3", "ai"],
+  ["0x3b53604113b5677291bfc0bc255379e7a796559b", "ai"],
+  ["0x3b92844c5abd9f0562c71ebf219628f1676a856d", "ai"],
+  ["0x3c4b6cd7874edc945797123fce2d9a871818524b", "ai"],
+  ["0x3c5fdf0ee37d62c774025599e3b692d027746e24", "meme"],
+  ["0x3c897774e74b2e63adc7045bbb6c43d8bba0fba3", "meme"],
+  ["0x3c8cd0db9a01efa063a7760267b822a129bc7dca", "meme"],
+  ["0x3cc0d3ecc81ba57abf3494abc8d4cb0a43410b07", "meme"],
+  ["0x3d01fe5a38ddbd307fdd635b4cb0e29681226d6f", "meme"],
+  ["0x3d1d651761d535df881740ab50ba4bd8a2ec2c00", "meme"],
+  ["0x3d59236677adcfc9dbacb141ba65c0b4c6230ba3", "ai"],
+  ["0x3d5e487b21e0569048c4d1a60e98c36e1b09db07", "ai"],
+  ["0x3d63825b0d8669307366e6c8202f656b9e91d368", "meme"],
+  ["0x3d81fbe679e8aa27a290b15aab5af5fa23cdcca3", "meme"],
+  ["0x3e31966d4f81c72d2a55310a6365a56a4393e98d", "ai"],
+  ["0x3ec2156d4c0a9cbdab4a016633b7bcf6a8d68ea2", "ai"],
+  ["0x3ecced5b416e58664f04a39dd18935eb71d33b15", "meme"],
+  ["0x3f12d4607f9df527c3bccbd16a70636a69c8fcf5", "ai"],
+  ["0x407a5fb66cb1b3d50004f7091c08a27b42ba6d6f", "ai"],
+  ["0x40ba93835789b9958ed588308c299fa27ddc5838", "ai"],
+  ["0x414562c94223a5c4df9f278422f03228f35b8f7d", "ai"],
+  ["0x42069babe14fb1802c5cb0f50bb9d2ad6fef55e2", "ai"],
+  ["0x436b0fe70c84402a531fd0989ceecf5caa80244c", "ai"],
+  ["0x4398c398e5ac747e6d51bf1db1dac346ca90fee0", "meme"],
+  ["0x440d06b2ac83ff743d9e149be582a4b2b2c6adec", "ai"],
+  ["0x444600d9fa140e9506d0cbc436bffad3d5c3febc", "ai"],
+  ["0x44e1c6bc3a4d2058ee3f290bcb27c4da8c5b2e3e", "ai"],
+  ["0x45b9a03a05f86088cd1a00874a05dda2c6915ba3", "ai"],
+  ["0x45e4e92f5a94f4b741c9cb553ff8be7b25eb7df5", "ai"],
+  ["0x45e7eaedb8e3360f850c963c5419a5236e451217", "meme"],
+  ["0x461d3c96d170e551611f54fa466d3d74a680aba3", "ai"],
+  ["0x4674f73545f1db4036250ff8c33a39ad1678d864", "ai"],
+  ["0x46d8f8ba030c1d09ae17d2b5107dfef4b331fe0d", "meme"],
+  ["0x473c1656373b3715805f647911e75aaa49c39813", "meme"],
+  ["0x4798f71719c2ec8e405610f0f886692f97ef8453", "meme"],
+  ["0x47b464edb8dc9bc67b5cd4c9310bb87b773845bd", "meme"],
+  ["0x494c4cf6c8f971ddfca95184282b86220fab9b07", "ai"],
+  ["0x4972e029f2e1831d205b20d05833cc771feb2ba3", "ai"],
+  ["0x49bfa462ef61aea99eed375e35784dfd1360aba3", "ai"],
+  ["0x49d803d2df2295185610f44961f2dcd40326f25c", "meme"],
+  ["0x4a0c64af541439898448659aedcec8e8e819fc53", "meme"],
+  ["0x4a9f3ed92892c0168dc194ec3867f8316288b32a", "meme"],
+  ["0x4af7439c4c8295738ee1fa2c77f63416f13fc894", "meme"],
+  ["0x4b524015d54a27d4472f5c59c570730d69499ba3", "ai"],
+  ["0x4b5d32a07b8d3ec5d6928caa30196f8dd6a7c5a9", "ai"],
+  ["0x4b61e2f1bbdee6d746209a693156952936f1702c", "meme"],
+  ["0x4c95cd5b24cba798c56f9c3045975d7b24437415", "ai"],
+  ["0x4c96a67b0577358894407af7bc3158fc1dffbeb5", "meme"],
+  ["0x4cd9a847f39106e19a4e41aea8a232e915c82af5", "ai"],
+  ["0x4d58608eff50b691a3b76189af2a7a123df1e9ba", "meme"],
+  ["0x4d6d977aacbac1bdd603c7a759986f74a5dfaef8", "ai"],
+  ["0x4d70f1058b73198f12a76c193aef5db5dd75babd", "ai"],
+  ["0x4da78059d97f155e18b37765e2e042270f4e0fc4", "meme"],
+  ["0x4dd9077269dd08899f2a9e73507125962b5bc87f", "meme"],
+  ["0x4e21eabf4fc4cf66f10a93395e4b0e2438de81a6", "meme"],
+  ["0x4e606cb7370a61060ad9916462871750d77e2b07", "ai"],
+  ["0x4e6c9f48f73e54ee5f3ab7e2992b2d733d0d0b07", "ai"],
+  ["0x4ed4e862860bed51a9570b96d89af5e1b0efefed", "meme"],
+  ["0x4eed0d2deb4c588393c80869b122327581b0d98e", "ai"],
+  ["0x4f81837c2f4a189a0b69370027cc2627d93785b4", "ai"],
+  ["0x4f9fd6be4a90f2620860d680c0d4d5fb53d1a825", "ai"],
+  ["0x4fe0dec6790f5f380b671142ad229219c16afe0e", "ai"],
+  ["0x4ff4d349caa028bd069bbe85fa05253f96176741", "ai"],
+  ["0x504a26cf29674bc77a9341e73f88ccecc864034c", "ai"],
+  ["0x506059317f8db90880a60a6968153ad2424ac38f", "ai"],
+  ["0x5081de08282c67e5f5d01073a85e8f992a41d780", "ai"],
+  ["0x50c072b2a42bb43787c09912ccb59f47e304380f", "ai"],
+  ["0x50c2cc97c4f487aa0cd742ab4b6afe8b8511bba3", "ai"],
+  ["0x50ce4129ca261ccde4eb100c170843c2936bc11b", "ai"],
+  ["0x50d2280441372486beecdd328c1854743ebacb07", "ai"],
+  ["0x50da645f148798f68ef2d7db7c1cb22a6819bb2c", "meme"],
+  ["0x50f88fe97f72cd3e75b9eb4f747f59bceba80d59", "meme"],
+  ["0x511ef9ad5e645e533d15df605b4628e3d0d0ff53", "meme"],
+  ["0x5155eaa3b5784b829dead78189eb4bf69359dba3", "ai"],
+  ["0x515e72af68a374c8f375534b59752277ee9b4a51", "meme"],
+  ["0x51c0acb0d34dc755a90292625d5fc83feaf05516", "ai"],
+  ["0x521ebb84ea82ee65154b68ecfe3a7292fb3779d6", "ai"],
+  ["0x52b492a33e447cdb854c7fc19f1e57e8bfa1777d", "meme"],
+  ["0x52d0ac6a76da6e4a5168a60c423f7ff0285534b1", "meme"],
+  ["0x5319419caf59a446f2f129a5876a5e6b490d6610", "ai"],
+  ["0x532f27101965dd16442e59d40670faf5ebb142e4", "meme"],
+  ["0x534b7aad1cdb6f02ec48cabe428f0d9131e40b07", "ai"],
+  ["0x53c2b279877806b6af67137217670764597a121b", "ai"],
+  ["0x54330d28ca3357f294334bdc454a032e7f353416", "ai"],
+  ["0x54eaf6bb665565bb8897f9d7ad5b3818ded143b4", "ai"],
+  ["0x5537a24ad7e8d68aec165dcff6d2f8c23605417f", "ai"],
+  ["0x5576d6ed9181f2225aff5282ac0ed29f755437ea", "ai"],
+  ["0x558881c4959e9cf961a7e1815fcd6586906babd2", "ai"],
+  ["0x5597ce42b315f29e42071d231dcd0158da35b77b", "meme"],
+  ["0x55cd6469f597452b5a7536e2cd98fde4c1247ee4", "ai"],
+  ["0x56ca7ea740f54501cc6ffb2b6fb9ba46eaf8b51c", "ai"],
+  ["0x56d4938431f7fae7c6741e061aa2683df12256f8", "meme"],
+  ["0x56f8ad6112c2db9f9848243531b277ce1c3be30c", "meme"],
+  ["0x570b1533f6daa82814b25b62b5c7c4c55eb83947", "meme"],
+  ["0x572c4fa77623652411574c51b5ddb7e1b750aba3", "ai"],
+  ["0x57edb7fc54ada9ef4e113dc05a168449e63cfba3", "ai"],
+  ["0x57f5fbd3de65dfc0bd3630f732969e5fb97e6d37", "meme"],
+  ["0x587cd533f418825521f3a1daa7ccd1e7339a1b07", "ai"],
+  ["0x589864a9892b1a736ae70a91824ab4dc591fd8cd", "meme"],
+  ["0x58cd93c4a91c3940109fa27d700f5013b18b5dc2", "meme"],
+  ["0x58db197e91bc8cf1587f75850683e4bd0730e6bf", "ai"],
+  ["0x58ecef26335af7b04a998105a6603b0dc475af33", "meme"],
+  ["0x590830dfdf9a3f68afcdde2694773debdf267774", "ai"],
+  ["0x599f07567656e6961e20fa6a90685d393808c192", "meme"],
+  ["0x59c0d5c34c301ac0600147924d6c9be22a2f0b07", "ai"],
+  ["0x5a70be406ce7471a44f0183b8d7091f4ad751db5", "meme"],
+  ["0x5a75a61032143575067de2b38ef38d601976091e", "meme"],
+  ["0x5ab000ff9b9ffe0349ce5ffa5fd86f217c3680f5", "meme"],
+  ["0x5ab3d4c385b400f3abb49e80de2faf6a88a7b691", "ai"],
+  ["0x5b5dee44552546ecea05edea01dcd7be7aa6144a", "meme"],
+  ["0x5be75e3b0aff5d1a042a5363ae36acb1d6d755ea", "ai"],
+  ["0x5ca35ebc4f25b042d2cae75914c7e882e631fa9a", "meme"],
+  ["0x5d9c2457a10d455e0ad8e28e40cc28eacf27a06a", "meme"],
+  ["0x5e985e4bca4664e985f3faf8140eba25b10e28c2", "meme"],
+  ["0x5f6a682a58854c7fbe228712aeeffccde0008ac0", "ai"],
+  ["0x5f980dcfc4c0fa3911554cf5ab288ed0eb13dba3", "ai"],
+  ["0x5fe872bf640e06380b848976c7927827a0f2a3ce", "meme"],
+  ["0x60a646e3fd75cde4c5b604b22d4fcd04639913c8", "ai"],
+  ["0x60b0c26ea34be7d8625526a6b18b3ad4c6b9f694", "meme"],
+  ["0x610a5a297fe2135289b8565ef645de2a7c00eba3", "ai"],
+  ["0x6112b8714221bbd96ae0a0032a683e38b475d06c", "ai"],
+  ["0x614577036f0a024dbc1c88ba616b394dd65d105a", "ai"],
+  ["0x616b416f777e3dc904a44aa259a475bf26d06ef9", "ai"],
+  ["0x61701f785fa8ff6ad1d4ad4ec5490cdbc910bba3", "ai"],
+  ["0x61f47ec6d1d0ef9b095574d7b76cf0467d13fb07", "meme"],
+  ["0x62039061c366433e6d075b78905681c19795313c", "ai"],
+  ["0x620e617adbd41608f858d4191282945e67724b07", "meme"],
+  ["0x6223901ea64608c75da8497d5eff15d19a1d8fd5", "meme"],
+  ["0x625bb9bb04bdca51871ed6d07e2dd9034e914631", "ai"],
+  ["0x62abe92f50c518165a5c010fe59f35023197fba3", "meme"],
+  ["0x62bcefd446f97526ecc1375d02e014cfb8b48ba3", "ai"],
+  ["0x6379219890843c0b9e3160044de072ced66baab2", "ai"],
+  ["0x63cb9a22cbc00bf9159429e9dede4b88c3dba8ce", "ai"],
+  ["0x6432096f054288ee45b7f6ad8863a1f4a8e1201c", "meme"],
+  ["0x6444c6c2d527d85ea97032da9a7504d6d1448ecf", "ai"],
+  ["0x645c7aa841087e2e7f741c749ab27422ff5bba8e", "ai"],
+  ["0x64712fbdf19ae8b5b3b6d0478750e3d5e1a17718", "ai"],
+  ["0x64baa63f3eedf9661f736d8e4d42c6f8aa0cda71", "meme"],
+  ["0x65f8152809dd1fc0d5d8a345c9008d37b95f9ba3", "ai"],
+  ["0x65fa18f0495c7cddabac07903230011c45cb7373", "ai"],
+  ["0x67446a5746b5f1ce62d78f40f8c83dba03ae3e15", "ai"],
+  ["0x67543cf0304c19ca62ac95ba82fd4f4b40788dc1", "ai"],
+  ["0x67f0870bb897f5e1c369976b4a2962d527b9562c", "meme"],
+  ["0x681a09a902d9c7445b3b1ab282c38d60c72f1f09", "ai"],
+  ["0x686b1209b2de12818aa69dd139530448d0c792b3", "meme"],
+  ["0x68c83304d5e348b392a2fd542f56dddbac03a984", "ai"],
+  ["0x68e284f21d04d4d62398c290ec3ef41c97f80b07", "meme"],
+  ["0x6921b130d297cc43754afba22e5eac0fbf8db75b", "meme"],
+  ["0x693bad964f815f32fabe0b9d4911865bffc30172", "ai"],
+  ["0x6965084966592a76f80adadc5138eb23f18f1ed6", "meme"],
+  ["0x698b49063c14d2753d23064ff891a876cffa6fb5", "ai"],
+  ["0x698dc45e4f10966f6d1d98e3bfd7071d8144c233", "meme"],
+  ["0x6a9431b9ecce9dde3f7a32391d5b61c5ad11e4a0", "meme"],
+  ["0x6af73d4579c70a24d52e4f4b43eecb2a75019f94", "ai"],
+  ["0x6b2504a03ca4d43d0d73776f6ad46dab2f2a4cfd", "ai"],
+  ["0x6b34d1c35689dba179c2eddf6a01530bbb1d28a8", "ai"],
+  ["0x6b456e66524aec1792013ef9dfe87e3f84311ba3", "ai"],
+  ["0x6b498b638d41f961b9684ec07980a62e76a85b07", "ai"],
+  ["0x6b9bb36519538e0c073894e964e90172e1c0b41f", "meme"],
+  ["0x6bd83abc39391af1e24826e90237c4bd3468b5d2", "ai"],
+  ["0x6bfdb6f4e65ead27118592a41eb927cea6956198", "ai"],
+  ["0x6c7ebb64e258f5712eeec83ceaf41c3dcbb534b1", "ai"],
+  ["0x6d0fd889108168111126a068273c8eaf3fce0b07", "ai"],
+  ["0x6d3b8c76c5396642960243febf736c6be8b60562", "meme"],
+  ["0x6dfb7bfa06e7c2b6c20c22c0afb44852c201eb07", "ai"],
+  ["0x6e2c81b6c2c0e02360f00a0da694e489acb0b05e", "ai"],
+  ["0x6e2feee56bc5f0db2104ab1dac2cf1fb0334eb49", "ai"],
+  ["0x6eefbfc95c7810adf53ac232d1de911839918749", "ai"],
+  ["0x6f18277e5566090ad8ab35e401ce9155739bfb07", "meme"],
+  ["0x6f35720b272bf23832852b13ae9888c706e1a379", "meme"],
+  ["0x6f63d869011f95274498023b4abfc00b30c34378", "ai"],
+  ["0x6fbf03efa4363ca0afe0c9c3906f7d610890b683", "ai"],
+  ["0x70737489dfdf1a29b7584d40500d3561bd4fe196", "meme"],
+  ["0x708c2b2eeb9578dfe4020895139e88f7654647ff", "ai"],
+  ["0x710eec215b3bb653d42fc6e70e0531ea13f51a7a", "ai"],
+  ["0x717678c1f1c5338f2f81a65e0d54e48bbcf20910", "meme"],
+  ["0x71b73e5de850e8d4dc3d0604c641d23d94f79b07", "ai"],
+  ["0x721b072dbb616f29eea73ac004e03fd4e884bba3", "ai"],
+  ["0x72499bddb67f4ca150e1f522ca82c87bc9fb18c8", "meme"],
+  ["0x7300b37dfdfab110d83290a29dfb31b1740219fe", "ai"],
+  ["0x731814e491571a2e9ee3c5b1f7f3b962ee8f4870", "ai"],
+  ["0x73326b4d0225c429bed050c11c4422d91470aaf4", "ai"],
+  ["0x73ac2806c40ab4741ea7a35b7328aca957755ba3", "meme"],
+  ["0x7431ada8a591c955a994a21710752ef9b882b8e3", "ai"],
+  ["0x7480527815ccae421400da01e052b120cc4255e9", "meme"],
+  ["0x748d974d8c1d380da29db16d0840788949b99f63", "ai"],
+  ["0x749e5334752466cda899b302ed4176b8573dc877", "ai"],
+  ["0x74aa9bb52b36a378a6e641b86d7acb76dc9b3940", "ai"],
+  ["0x74bf9813655d427bfea800f8af0e52a59ff24223", "ai"],
+  ["0x753f2af0f46361c9ae6fc347797f99b0c9e82ba3", "ai"],
+  ["0x75570e1189ffc1d63b3417cdf0889f87cd3e9bd1", "meme"],
+  ["0x7588310a7abf34dc608ac98a1c4432f85e194df5", "ai"],
+  ["0x7588880d9c78e81fade7b7e8dc0781e95995a792", "ai"],
+  ["0x7633cae63f60343e39a47a62c5f254e4e85aab07", "ai"],
+  ["0x76734b57dfe834f102fb61e1ebf844adf8dd931e", "meme"],
+  ["0x768be13e1680b5ebe0024c42c896e3db59ec0149", "meme"],
+  ["0x76c71f1703fbf19ffdcf3051e1e684cb9934510f", "ai"],
+  ["0x76e7447bafa3f0acafc9692629b1d1bc937ca15d", "meme"],
+  ["0x776aaef8d8760129a0398cf8674ee28cefc0eab9", "meme"],
+  ["0x778d347b2ffbadf31a2a1be9cf42b4c7ba8b1ba3", "ai"],
+  ["0x78aca94075efdfa7220cd7aae02ac1488a8c5134", "meme"],
+  ["0x78b9ce06f0e20d89c78ced2ae739bb45dd5794ab", "ai"],
+  ["0x797f214a2cd64a4963a91fa21c8c55ec3eba4714", "ai"],
+  ["0x799c28bac95b3e0b26534d1e9a586511895ecba3", "ai"],
+  ["0x79bbf4508b1391af3a0f4b30bb5fc4aa9ab0e07c", "ai"],
+  ["0x79dacb99a8698052a9898e81fdf883c29efb93cb", "ai"],
+  ["0x7a8a5012022bccbf3ea4b03cd2bb5583d915fb1a", "meme"],
+  ["0x7aafd31a321d3627b30a8e2171264b56852187fe", "ai"],
+  ["0x7ac13be3939f75e28135097a1b6398fe024ecba3", "ai"],
+  ["0x7b0ee9dcb5c1d4d7cd630c652959951936512ba3", "ai"],
+  ["0x7c3af051bfa356b8eaee35c273a21ad9223ee994", "ai"],
+  ["0x7ce02e86354ea0cc3b302aeadc0ab56bc7eb44b8", "ai"],
+  ["0x7cea5b9548a4b48cf9551813ef9e73de916e41e0", "ai"],
+  ["0x7cf7132ede0ca592a236b6198a681bb7b42dd5ae", "meme"],
+  ["0x7d6bea5c1f9d4751affeb917c6a23cd5d266a070", "ai"],
+  ["0x7d6fcb3327d7e17095fa8b0e3513ac7a3564f5e1", "ai"],
+  ["0x7d928816cc9c462dd7adef911de41535e444cb07", "ai"],
+  ["0x7d9ce55d54ff3feddb611fc63ff63ec01f26d15f", "meme"],
+  ["0x7e5fe1e587a5c38b4a4a9ba38a35096f8ea35aac", "ai"],
+  ["0x7e72d6410803c40e73806f2a72e3eade5d075cc0", "meme"],
+  ["0x7f2c169e3243da4e03acd95a45fbaa96aaeb2803", "ai"],
+  ["0x7f2f00e54dcaa8b248bdfd75da2ae859d4d8ff3e", "meme"],
+  ["0x7ff7fa94b8b66ef313f7970d4eebd2cb3103a2c0", "ai"],
+  ["0x7ffbe850d2d45242efdb914d7d4dbb682d0c9b07", "ai"],
+  ["0x7ffd8f91b0b1b5c7a2e6c7c9efb8be0a71885b07", "ai"],
+  ["0x806b6f3d576744c6b05088e4e49e3aadbca110cc", "meme"],
+  ["0x80f4d22aa2437fa0dd4634b505ac3668835d9b84", "ai"],
+  ["0x8102b2864eade51a1c36497747132af689824b59", "ai"],
+  ["0x81040cfd2bb62062525d958ad01931988a590b07", "ai"],
+  ["0x810affc8aadad2824c65e0a2c5ef96ef1de42ba3", "ai"],
+  ["0x81496f85abaf8bd2e13d90379fde86c533d8670d", "ai"],
+  ["0x815269d17c10f0f3df7249370e0c1b9efe781aa8", "ai"],
+  ["0x8185eaf46136a3f095c60facd97eca1bfc2f38f6", "ai"],
+  ["0x820c5f0fb255a1d18fd0ebb0f1ccefbc4d546da7", "ai"],
+  ["0x82aed68f1deaca2b2aa4c5f27276374228a9f923", "meme"],
+  ["0x83190636c344cf1220ffcbfc0c1198f7867b3667", "meme"],
+  ["0x83abfc4beec2ecf12995005d751a42df691c09c1", "ai"],
+  ["0x84054a6b72dd5c58da8106e410e62658083a80e4", "meme"],
+  ["0x844c03892863b0e3e00e805e41b34527044d5c72", "meme"],
+  ["0x84993768ba82ebc6101a5440ea41be41310ea12f", "ai"],
+  ["0x84b9c2be78ad93843c96c106a22f12ccb2cfdb07", "ai"],
+  ["0x85635006d808030e97f3174c8ea1b4aa1f1feba3", "ai"],
+  ["0x85645b86243886b7c7c1da6288571f8bea6fc035", "meme"],
+  ["0x85e90a5430af45776548adb82ee4cd9e33b08077", "meme"],
+  ["0x85eac631c800af804476b140f87039f742c28ba3", "ai"],
+  ["0x85fbe583368888bc8dabde6f1e6ec6a3f0b2a040", "ai"],
+  ["0x870ca00dbb2789f37ef684d6de4f7bb9a6b3cb07", "ai"],
+  ["0x875ee70143fca7d78e03ee6b13a2b0d68be4af0c", "meme"],
+  ["0x881ed0fcef78120a135ec6cc66cef2779fe95bba", "meme"],
+  ["0x885129e35d247b01c4485ef6b48564d0ebc8c362", "meme"],
+  ["0x8853f0c059c27527d33d02378e5e4f6d5afb574a", "meme"],
+  ["0x885a590198e5f0947f4c92db815cf2a2147980b8", "meme"],
+  ["0x88a78c5035bdc8c9a8bb5c029e6cfcdd14b822fe", "meme"],
+  ["0x88faea256f789f8dd50de54f9c807eef24f71b16", "meme"],
+  ["0x891502ba08132653151f822a3a430198f1844115", "meme"],
+  ["0x896bf81f9c92c6ef6f9a49679c62e876b405bba3", "ai"],
+  ["0x8972ab69d499b5537a31576725f0af8f67203d38", "meme"],
+  ["0x89c202e98f41cdeb7b397e35a0882315d2ffc8de", "ai"],
+  ["0x89cd293538c2390992cdfb3520cfb136748cd9b9", "ai"],
+  ["0x8a24d7260cd02d3dfd8eefb66bc17ad4b17d494c", "meme"],
+  ["0x8a638ea79f71f3b91bdc96bbdf9fb27c93013d60", "meme"],
+  ["0x8aaf9fa1ee649eade46201394a9b8e06312f0f17", "ai"],
+  ["0x8b67f2e56139ca052a7ec49cbcd1aa9c83f2752a", "meme"],
+  ["0x8c23e759ca0822beeff603bacaceb16d84e9a1cf", "ai"],
+  ["0x8c32bcfc720fec35443748a96030ce866d0665ff", "meme"],
+  ["0x8c62ac3b71db8c81a764b84ffbc2a8d0bad7f111", "meme"],
+  ["0x8c81b4c816d66d36c4bf348bdec01dbcbc70e987", "meme"],
+  ["0x8cbc577247938a6a4e0891861e81f7c81f6b9490", "ai"],
+  ["0x8d3419b9a18651f3926a205ee0b1acea1e7192de", "meme"],
+  ["0x8d760f4fda919a8e9f38237ee003fe8ff0ca9ef7", "meme"],
+  ["0x8e16d46cb2da01cdd49601ec73d7b0344969ae33", "meme"],
+  ["0x8e306e02ec1effc4fdad3f952fbeeebf3730ae19", "ai"],
+  ["0x8e3bff1abf376f7a5d036cc3d85766394744dd04", "ai"],
+  ["0x8e665c3a3622d7c1bef8ed8ffd7317d3f6318e31", "ai"],
+  ["0x8feef9f0ffa554e51220a3391e7bb7560526a72a", "ai"],
+  ["0x9074d71cbc97bf39e41366af80f28b05fd4d4403", "ai"],
+  ["0x91273b316240879fd902c0c3fcf7c0158777b42f", "ai"],
+  ["0x919e43a2cce006710090e64bde9e01b38fd7f32f", "ai"],
+  ["0x91ad1b44913cd1b8241a4ff1e2eaa198da6bf4c9", "ai"],
+  ["0x91da780bc7f4b7cf19abe90411a2a296ec5ff787", "ai"],
+  ["0x91dd62e33c8d3f4ebef942c1d98e1298ba0f0029", "meme"],
+  ["0x9215e6362f76fc781df00d51293cc7179c6c99a4", "ai"],
+  ["0x92af6f53febd6b4c6f5293840b6076a1b82c4bc2", "meme"],
+  ["0x92dc4ab92eb16e781559e612f349916988013d5a", "meme"],
+  ["0x931ef8053e997b1bab68d1e900a061305c0ff4fb", "ai"],
+  ["0x937a1cfaf0a3d9f5dc4d0927f72ee5e3e5f82a00", "meme"],
+  ["0x93893878af23f5c817fe338a6dc7858d5d608bf7", "ai"],
+  ["0x9470ef4e54520f0369ac850e239205bacf27008a", "ai"],
+  ["0x9557dd9e241bc9636732623b672b4090af519396", "ai"],
+  ["0x95ccfd2b81a9667b0cc979992632f98fc853eba3", "ai"],
+  ["0x95ff646bcf1603ca78ad1619ddcfef1a228c0366", "meme"],
+  ["0x961d7b43119067015c9dbd1dcef1e82f5b532ba3", "ai"],
+  ["0x96419929d7949d6a801a6909c145c8eef6a40431", "ai"],
+  ["0x966edb33649dd33c0dbc915ddf31cd41a07e7a4f", "meme"],
+  ["0x9704d2adbc02c085ff526a37ac64872027ac8a50", "ai"],
+  ["0x97b84d9f8fa40656a142b434355c398b6b7afba3", "ai"],
+  ["0x97c806e7665d3afd84a8fe1837921403d59f3dcc", "ai"],
+  ["0x9886447ff4c350f4600e4bf95db756bdc629b1ca", "ai"],
+  ["0x98ac5b33a4ef1151f138941c979211599c2ff953", "ai"],
+  ["0x98c51c8e958cccd37f798b2b9332d148e2c05d57", "ai"],
+  ["0x98d0baa52b2d063e780de12f615f963fe8537553", "ai"],
+  ["0x98f4779fccb177a6d856dd1dfd78cd15b7cd2af5", "ai"],
+  ["0x99298c6be0e8ec9e56b7a2be5850abe1fc109d94", "ai"],
+  ["0x9958f2d5b6f8b08c6da3b3b013112f9ca6cec6dc", "meme"],
+  ["0x9a26f5433671751c3276a065f57e5a02d2817973", "meme"],
+  ["0x9a54ed8d4343e8d89477285a5a0ca06be4051dda", "ai"],
+  ["0x9a55fab37d4a4f0e13c8fff5470798614af2b8c3", "meme"],
+  ["0x9a574ea719b5e69df7c783d15c9514a26f3faf53", "ai"],
+  ["0x9a86980d3625b4a6e69d8a4606d51cbc019e2002", "meme"],
+  ["0x9a9de07629ef283c2d700efd3958f59b7d528453", "meme"],
+  ["0x9b6a1d4fa5d90e5f2d34130053978d14cd301d58", "ai"],
+  ["0x9bba915f036158582c20b51113b925f243a1a1a1", "ai"],
+  ["0x9beec80e62aa257ced8b0edd8692f79ee8783777", "meme"],
+  ["0x9cb41fd9dc6891bae8187029461bfaadf6cc0c69", "meme"],
+  ["0x9cdfa959d5306cec078ca3ac0ad0d8a40ca89b07", "ai"],
+  ["0x9cfe02eb040c6f5718126128dbba0c1d364d9c07", "ai"],
+  ["0x9d56c29e820dd13b0580b185d0e0dc301d27581d", "ai"],
+  ["0x9e12735d77c72c5c3670636d428f2f3815d8a4cb", "ai"],
+  ["0x9e271ec4d66f2b400ad92de8a10e5c9c1914259c", "ai"],
+  ["0x9e53e88dcff56d3062510a745952dec4cefdff9e", "meme"],
+  ["0x9ea01819f6fbd41cb004216680e73096eed56cbf", "ai"],
+  ["0x9f1529e296972f6eab3c7c87e898dac2c3a020bc", "ai"],
+  ["0x9f44218d487bff2f81bef45202601df4bd4d1055", "ai"],
+  ["0x9f86db9fc6f7c9408e8fda3ff8ce4e78ac7a6b07", "ai"],
+  ["0xa023316fa5c85dadf008c611790b3235433e781e", "ai"],
+  ["0xa067436db77ab18b1a315095e4b816791609897c", "meme"],
+  ["0xa08f01fdb660f7f4a3f2614a11598e439d3c320f", "meme"],
+  ["0xa0ff877e3d4f3a108b1b3d5eb3e4369301d2b2d7", "meme"],
+  ["0xa101ab557f30e8ca190113f63752caedb08ebb07", "ai"],
+  ["0xa1832f7f4e534ae557f9b5ab76de54b1873e498b", "ai"],
+  ["0xa1c0decafe3e9bf06a5f29b7015cd373a9854608", "ai"],
+  ["0xa1f72459dfa10bad200ac160ecd78c6b77a747be", "ai"],
+  ["0xa31de7db919b1499bf8d96daa8612270c38109dc", "meme"],
+  ["0xa382c83e2a3b79368f372c2eb9b6925ffaf45ba3", "ai"],
+  ["0xa46447afe60bdbf271bb05ea70d56aee1c4a4094", "ai"],
+  ["0xa4a2e2ca3fbfe21aed83471d28b6f65a233c6e00", "ai"],
+  ["0xa4bbac7ed5bda8ec71a1af5ee84d4c5a737bd875", "ai"],
+  ["0xa4d5501deaa04807bd5c48e3f2bf3fd9b79a4ba3", "ai"],
+  ["0xa4dc5a82839a148ff172b5b8ba9d52e681fd2261", "meme"],
+  ["0xa57d8ce207c7daaeeed4e3a491bdf51d89233af3", "ai"],
+  ["0xa66b448f97cbf58d12f00711c02bac2d9eac6f7f", "ai"],
+  ["0xa66f68ef2d8091e13585a502464bd11a159cf710", "ai"],
+  ["0xa6f774051dfb6b54869227fda2df9cb46f296c09", "meme"],
+  ["0xa7f63eb41779925803a3eec30890742571e63ba3", "ai"],
+  ["0xa81a52b4dda010896cdd386c7fbdc5cdc835ba23", "ai"],
+  ["0xa82138d538cf6e465d0b6915b0d072b1e6910f7d", "ai"],
+  ["0xa989353699f2fb20de69e74b34f8aac11075a299", "meme"],
+  ["0xa9e23871156718c1d55e90dad1c4ea8a33480dfd", "ai"],
+  ["0xaa6cccdce193698d33deb9ffd4be74eaa74c4898", "meme"],
+  ["0xaaa9a3bc81fe7951fe0c3755837b40749ce0c894", "ai"],
+  ["0xab3f23c2abcb4e12cc8b593c218a7ba64ed17ba3", "ai"],
+  ["0xab51a37ce3a3339fe5611c1a762eef952dd3d808", "ai"],
+  ["0xabd3718656dbb5547d6b426c18b03848d18981ea", "ai"],
+  ["0xac1bd2486aaf3b5c0fc3fd868558b082a531b2b4", "meme"],
+  ["0xac941d7a4c48f9896f60354c494afb3ed31ac21b", "ai"],
+  ["0xacb4543f479ea44e6df4fa01e483bb5b78361ba3", "ai"],
+  ["0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf", "ai"],
+  ["0xae9a2e6f5717f0075c42874b86e7e375c7e42257", "ai"],
+  ["0xaeab9bbc7bf514fcc4c64daf17f2375c9ed3eba3", "ai"],
+  ["0xaf0aa8de89e3dbdafe144abcdddafa568a526299", "ai"],
+  ["0xaf6b42a3fe548c0ce73269235817fd47d8c149cd", "meme"],
+  ["0xafb89a09d82fbde58f18ac6437b3fc81724e4df6", "meme"],
+  ["0xb043bad01195700e737d0aee852584eae9393134", "meme"],
+  ["0xb095274743941e953c746f9c228da9c18bb6ec29", "meme"],
+  ["0xb0ca83c9524a642cc1ab6e62c6006c47ba74d68a", "ai"],
+  ["0xb0e87796380172f911214208df966a84cceaaf82", "meme"],
+  ["0xb166e8b140d35d9d8226e40c09f757bac5a4d87d", "meme"],
+  ["0xb1a03eda10342529bbf8eb700a06c60441fef25d", "meme"],
+  ["0xb1e1f3cc2b6fe4420c1ac82022b457018eb628ff", "ai"],
+  ["0xb200000000000000000000046390aed221043f01", "meme"],
+  ["0xb2000000000000000000000ff4a547c891ab1b01", "meme"],
+  ["0xb2000000000000000000001b0d6290f211117201", "meme"],
+  ["0xb200000000000000000000231d6c1f1ce455ba32", "meme"],
+  ["0xb2000000000000000000004c27f6523082f41d01", "meme"],
+  ["0xb200000000000000000000503d889fdcbe48b801", "meme"],
+  ["0xb200000000000000000000585fd80c20af698f01", "meme"],
+  ["0xb20000000000000000000070f6c1a66d7c1e4d01", "meme"],
+  ["0xb200000000000000000000b8d3746d2e56596578", "meme"],
+  ["0xb200000000000000000000cfbdf64a8706a94a01", "meme"],
+  ["0xb22a793a81ff5b6ad37f40d5fe1e0ac4184d52f3", "ai"],
+  ["0xb233bdffd437e60fa451f62c6c09d3804d285ba3", "ai"],
+  ["0xb2aca4ca8b7bbd9a5388ccb044c87dedf8a51c7c", "ai"],
+  ["0xb2ee01f57aebd6e268934ed9dc47b01be760867d", "ai"],
+  ["0xb316e2469e32e4c782533d8dace9f70b2ad88557", "ai"],
+  ["0xb33ff54b9f7242ef1593d2c9bcd8f9df46c77935", "ai"],
+  ["0xb34457736aa191ff423f84f5d669f68b231e6c4e", "ai"],
+  ["0xb3621cd34803cf7065dcb0d5bfb0f56c1834a063", "ai"],
+  ["0xb3d7e0c3c39a1d3f1b304663065a2f83ddf56d8e", "ai"],
+  ["0xb3e3c89b8d9c88b1fe96856e382959ee6291ebba", "meme"],
+  ["0xb455c23dec25fcf98e46e6a87bf3de67134c6e7f", "ai"],
+  ["0xb488fcb23333e7baa28d1dfd7b69a5d3a8bfeb3a", "ai"],
+  ["0xb4d4ff3fcbd6965962a79229aa94631d394217cb", "meme"],
+  ["0xb5068ad7e4ad8f7fe2fcf5abe2c043ab8866569c", "meme"],
+  ["0xb56b5269c03421765c28aa61037536ea5690741c", "ai"],
+  ["0xb56d0839998fd79efcd15c27cf966250aa58d6d3", "meme"],
+  ["0xb5b0f722d6d4a803d3df94c9ed12a191603eab07", "ai"],
+  ["0xb5d409f6e679b0f89a669ac9714173177683eb7c", "meme"],
+  ["0xb623b95571087447f6b45a966f8720b1f196dba3", "ai"],
+  ["0xb695559b26bb2c9703ef1935c37aeae9526bab07", "ai"],
+  ["0xb757977bc882a14db86b048f2abb2f2a14d33184", "meme"],
+  ["0xb770fad3b3d059162a357047ddcf97fbe9fd7982", "meme"],
+  ["0xb8b7dfacec9abbcb0093f1344c41cb7263c4795a", "ai"],
+  ["0xb8d59c7b33054beda610b2b2d38ea38694cdfabd", "meme"],
+  ["0xb8d98a102b0079b69ffbc760c8d857a31653e56e", "meme"],
+  ["0xb942b75a602fa318ac091370d93d9143ba345ba3", "ai"],
+  ["0xb96cfc6f81f85c58a1eccdd9ec2ad940e2cb8453", "meme"],
+  ["0xb9926b3fbc5873db0182016d55727d5ae89e5efd", "meme"],
+  ["0xba12bc7b210e61e5d3110b997a63ea216e0e18f7", "ai"],
+  ["0xba1cc6e3f1c5f937497e4e196196e7535e6a8e63", "ai"],
+  ["0xba5e66fb16944da22a62ea4fd70ad02008744460", "meme"],
+  ["0xba5ed8a0e261bf2a5ad629d4d5de884ccbfdf3f7", "meme"],
+  ["0xba5ede8d98ab88cea9f0d69918dde28dc23c2553", "meme"],
+  ["0xba9d1ac7c99d95b794e3df3e54fc58c2cfffbb07", "ai"],
+  ["0xbb146326778227a8498b105a18f84e0987a684b4", "ai"],
+  ["0xbb3d6c47379abb4713acffffa27483b726ee67db", "ai"],
+  ["0xbbd27c575fb0e113219d610cc787b02eeff71d42", "ai"],
+  ["0xbbf81ddc9fb90cf9146b495ce0546a3460fd1769", "ai"],
+  ["0xbc2029b41cedf44cfdd7baee9c50b02bf0c8f79c", "ai"],
+  ["0xbc45647ea894030a4e9801ec03479739fa2485f0", "meme"],
+  ["0xbc7755a153e852cf76cccddb4c2e7c368f6259d8", "meme"],
+  ["0xbcbaf311cec8a4eac0430193a528d9ff27ae38c1", "ai"],
+  ["0xbd5694abea9a397fc3014678ed529e3da038eba3", "ai"],
+  ["0xbdc27118ca76b375c6887b0ff068afb03dfc21a0", "ai"],
+  ["0xbde45953042918384816caf05772fff5df23dba3", "ai"],
+  ["0xbe1518af2419b8ead1fbca138a676d559fedb51d", "ai"],
+  ["0xbe29e78b18066b3bf7c70523371e0169350f6f53", "ai"],
+  ["0xbe5614875952b1683cb0a2c20e6509be46d353a4", "meme"],
+  ["0xbe8728795b935bf6e2a9253ce7a2ef6fa831f51e", "ai"],
+  ["0xbeb0fd48c2ba0f1aacad2814605f09e08a96b94e", "meme"],
+  ["0xbefd5c25a59ef2c1316c5a4944931171f30cd3e4", "meme"],
+  ["0xbf10dce9775ed5eae22789638da56c33b6c34633", "ai"],
+  ["0xbf26cbe8f1d754f97ebe9a544a38dee692e75ef3", "meme"],
+  ["0xbf8566956b4e2d8beb90c4c19dbb8c67a9290c36", "meme"],
+  ["0xbf8e8f0e8866a7052f948c16508644347c57aba3", "ai"],
+  ["0xbf927b841994731c573bdf09ceb0c6b0aa887cdd", "ai"],
+  ["0xbfa733702305280f066d470afdfa784fa70e2649", "ai"],
+  ["0xbfd5206962267c7b4b4a8b3d76ac2e1b2a5c4d5e", "meme"],
+  ["0xbfefd7a0eda8a0feb06d0f52cf431afd0f9b2dd0", "ai"],
+  ["0xc0041ef357b183448b235a8ea73ce4e4ec8c265f", "ai"],
+  ["0xc08cd26474722ce93f4d0c34d16201461c10aa8c", "ai"],
+  ["0xc0b74f48ffec8d91448fd45349e2a22d1b7aab07", "ai"],
+  ["0xc0d3700000c0e32716863323bfd936b54a1633d1", "ai"],
+  ["0xc0f2485c17c42344f9138de7d514695c2ee360bc", "meme"],
+  ["0xc0fbc4967259786c743361a5885ef49380473dcf", "ai"],
+  ["0xc21dd0ee043930711c2a3e55f39c7d3144d09b07", "ai"],
+  ["0xc2427bf51d99b6ed0da0da103bc51235638ee868", "ai"],
+  ["0xc2704323a9f6b41b81a735cddd2ccb6273da1197", "ai"],
+  ["0xc29832025e7652ef58d15f7fa3e232a2fdfaab07", "ai"],
+  ["0xc2fe011c3885277c7f0e7ffd45ff90cadc8ecd12", "meme"],
+  ["0xc34803d003f582b122b9575c14007373ad8c9383", "ai"],
+  ["0xc3d64ee7056cfd33c8382679773f8d6277e5c2c9", "ai"],
+  ["0xc4047680d153fa3b741b016e871dfca723f1deea", "ai"],
+  ["0xc44141a684f6aa4e36cd9264ab55550b03c88643", "ai"],
+  ["0xc478ea5d6340ef8ef04088c3a649ddeac764b545", "ai"],
+  ["0xc48823ec67720a04a9dfd8c7d109b2c3d6622094", "ai"],
+  ["0xc48e605c7b722a57277e087a6170b9e227e5ac0a", "meme"],
+  ["0xc52aedec3374422d7510e294cfaa90799595cba3", "ai"],
+  ["0xc54ffa55a3fd03381aa86cf178b60dfaf827b61c", "ai"],
+  ["0xc5c4fcd6147e3bdaeeb5a0898a439aec1e1baba3", "ai"],
+  ["0xc5fed7c8ccc75d8a72b601a66dffd7a489073f0b", "ai"],
+  ["0xc729777d0470f30612b1564fd96e8dd26f5814e3", "ai"],
+  ["0xc7584340d6b8444b069de8c0b526caa6961c5b07", "ai"],
+  ["0xc77eb53473759913bf278e52861ef281829cbe4d", "ai"],
+  ["0xc7837be3d71e00fcbe76d77602bcf353df859664", "ai"],
+  ["0xc78fabc2cb5b9cf59e0af3da8e3bc46d47753a4e", "ai"],
+  ["0xc796e499cc8f599a2a8280825d8bda92f7a895e0", "ai"],
+  ["0xc7c154a93127ad933844fe21b20358397edc0e8c", "ai"],
+  ["0xc7dcca0a3e69bd762c8db257f868f76be36c8514", "ai"],
+  ["0xc841b4ead3f70be99472ffdb88e5c3c7af6a481a", "ai"],
+  ["0xc890eb927871660c7259f0dcaaf3d8a7ce5fa8c1", "meme"],
+  ["0xc93134162fbe458b9d73ae25437041b335cad911", "ai"],
+  ["0xc9b6ef062fab19d3f1eabc36b1f2e852af1acd18", "meme"],
+  ["0xca18a528ea897040f715edc92e6e4572780c5ca1", "ai"],
+  ["0xca54efb221c78bff5f2f459e596585b88ace8a7f", "ai"],
+  ["0xca8e8d244f0d219a6fc9e4793c635cea98d0399c", "meme"],
+  ["0xcaacd56d3d9b41d9d1272457e77f8ae510fdb688", "meme"],
+  ["0xcacf1ca03983ce6c7e235fb20c70acc70ed13509", "ai"],
+  ["0xcb119fe73cd3b4eb6bbf4c5ad0d6c788e3f80d54", "ai"],
+  ["0xcb5ff7331193c45f61f05b035ddabe08f13f6ba3", "ai"],
+  ["0xcbd06e5a2b0c65597161de254aa074e489deb510", "meme"],
+  ["0xcc0adb6c436eb1f65b2f27733bf926691b94c5f1", "ai"],
+  ["0xcc309867cea3c1cf7c7829838f72ff70d17ceb07", "meme"],
+  ["0xcc4adb618253ed0d4d8a188fb901d70c54735e03", "ai"],
+  ["0xcc9ad02796dec5f4f0710df80c1f011af85eb9e1", "ai"],
+  ["0xccae4fe9719a6b492803613a0a7f2832944a4630", "meme"],
+  ["0xccdf2cbabfa37878125ab2d20bfcb9328b7ab3cf", "ai"],
+  ["0xcd2f22236dd9dfe2356d7c543161d4d260fd9bcb", "meme"],
+  ["0xcd339bd74fb792a134d6750b1bda04833a0a8453", "meme"],
+  ["0xcde172dc5ffc46d228838446c57c1227e0b82049", "meme"],
+  ["0xcde90558fc317c69580deeaf3efc509428df9080", "meme"],
+  ["0xce16ef461d88256d2d80dfd31f0d9e7a9fd59213", "ai"],
+  ["0xce1eab31756a48915b7e7bb79c589835aac6242d", "ai"],
+  ["0xcf67815cce72e682eb4429eca46843bed81ca739", "ai"],
+  ["0xd022723a5005f53c95b51d1822f42b1a3366ee4d", "meme"],
+  ["0xd080ed3c74a20250a2c9821885203034acd2d5ae", "ai"],
+  ["0xd1a7387d3ded8cb611a202fc1a9c9c74c23f2ba3", "ai"],
+  ["0xd1d7aa941c71fd95e9d31bbd81937b3e71bd6231", "ai"],
+  ["0xd2626a8408e13a364130bf25495ce242d30f4721", "ai"],
+  ["0xd34cf0759cb65a0fe508bb1dae0a16cb5109bb7b", "ai"],
+  ["0xd3741ac9b3f280b0819191e4b30be4ecd990771e", "meme"],
+  ["0xd3776969966b340d72d75731ef890a3bc9f21ba3", "meme"],
+  ["0xd3b0b58ec9516e4b875a075328e2cb059d4d54db", "ai"],
+  ["0xd413485aa9ca4f88419904255a2384f667dddcab", "ai"],
+  ["0xd4423795fd904d9b87554940a95fb7016f172773", "ai"],
+  ["0xd4554bea546efa83c1e6b389ecac40ea999b3e78", "ai"],
+  ["0xd46e2edc7314ee5cb69f86ab7b0e84e349971efb", "meme"],
+  ["0xd4f5fa1de763a9a13568aae59b92ea49976be56a", "meme"],
+  ["0xd52333441c0553facb259600fa833a69186893a5", "ai"],
+  ["0xd53deb03d6de5f355c0b8de57b8f37179ff60b81", "meme"],
+  ["0xd565e9eb9b7e2de4902486b7057d642393afdaa4", "meme"],
+  ["0xd628dc2c4ec10feb07e5c8bf039f7c1c374d1b07", "meme"],
+  ["0xd63aaeec20f9b74d49f8dd8e319b6edd564a7dd0", "ai"],
+  ["0xd655790b0486fa681c23b955f5ca7cd5f5c8cb07", "ai"],
+  ["0xd71552d9e08e5351adb52163b3bbbc4d7de53ce1", "ai"],
+  ["0xd769d56f479e9e72a77bb1523e866a33098feec5", "meme"],
+  ["0xd7bc6a05a56655fb2052f742b012d1dfd66e1ba3", "ai"],
+  ["0xd857af86a2c5b4f46fc7cb8032bd4f5625577eeb", "meme"],
+  ["0xd85c31854c2b0fb40aaa9e2fc4da23c21f829d46", "meme"],
+  ["0xd88fd4a11255e51f64f78b4a7d74456325c2d8dc", "ai"],
+  ["0xd901b38bdd0cd7a8800575cd505d65428a48ba38", "ai"],
+  ["0xd9159ad2d5fe625cd1f54f4d328fb19cb5262b07", "meme"],
+  ["0xd968196fa6977c4e58f2af5ac01c655ea8332d22", "meme"],
+  ["0xd9da0a693ea8057dcd97f02df6c98951acf92ef7", "ai"],
+  ["0xd9ea811a51d6fe491d27c2a0442b3f577852874d", "ai"],
+  ["0xda4c86b5444294a5ba3b806ae7718f1f95cc3120", "ai"],
+  ["0xda761a290e01c69325d12d82ac402e5a73d62e81", "meme"],
+  ["0xdae49c25fad3a62a8e8bfb6da12c46be611f9f7a", "ai"],
+  ["0xdaf3c78f165d26f821d3d39d6598a96e962b1508", "ai"],
+  ["0xdb173587d459ddb1b9b0f2d6d88febef039304a2", "meme"],
+  ["0xdb6e0e5094a25a052ab6845a9f1e486b9a9b3dde", "meme"],
+  ["0xdcaa5e062b2be18e52ea6ed7ba232538621ddc10", "ai"],
+  ["0xdd32659b1e7a6a6b3c6e96cd8a4c936bcfea0607", "ai"],
+  ["0xddde5965d49e69b6362bd8743e139a45dbfeb7b3", "ai"],
+  ["0xdddf73c5535eec1d6aa7f41880cbe69a64066eb1", "ai"],
+  ["0xde61878b0b21ce395266c44d4d548d1c72a3eb07", "ai"],
+  ["0xde7a416ac821c77478340eebaa21b68297025ef3", "meme"],
+  ["0xdefa1d21c5f1cbeac00eeb54b44c7d86467cc3a3", "ai"],
+  ["0xdf2fd7dd75143a5010f145440d49748275e362a3", "ai"],
+  ["0xdf36186772a8fda4be100dbacc0b48ef00c53089", "ai"],
+  ["0xdf49c226ed9cf05be0e38cdb86df4e8a945158b1", "ai"],
+  ["0xdf690c65d067035364a58369c26820d3696d7799", "meme"],
+  ["0xdfb51ec9941cc684b72dc2b0f532d74a244e4ccf", "ai"],
+  ["0xdfbea88c4842d30c26669602888d746d30f9d60d", "meme"],
+  ["0xe014d2a4da6e450f21b5050120d291e63c8940fd", "ai"],
+  ["0xe0152db15014349d085985e879446bcae5d53094", "meme"],
+  ["0xe031b0cd88ca5d41d13db188e4bfc6c0cfa3e5a2", "ai"],
+  ["0xe095780ba2a64a4efa7a74830f0b71656f0b0ad4", "ai"],
+  ["0xe0ce610c37c2691f064f1fe5c213e9ba9c16ad0c", "ai"],
+  ["0xe10c9e9d5d8005cde4fcc5e635614665de736148", "ai"],
+  ["0xe2816b27a5613b0aaf5d6dafa80584156e2fb1b6", "ai"],
+  ["0xe2f3fae4bc62e21826018364aa30ae45d430bb07", "ai"],
+  ["0xe2f9db0186b13668aec9fe0e15dbd13004ed8d6f", "ai"],
+  ["0xe3086852a4b125803c815a158249ae468a3254ca", "meme"],
+  ["0xe30c0801a516f0c67ebc0c4b45ffa7dcbd72ea9a", "ai"],
+  ["0xe34356dcd3d7bb991248f322e4ec31b5d60bc54e", "meme"],
+  ["0xe388a9a5bfd958106adeb79df10084a8b1d9a5ab", "meme"],
+  ["0xe3cf8dbcbdc9b220ddead0bd6342e245daff934d", "ai"],
+  ["0xe47dd5197c5b5194cbe10b0333ed45570fb63eb0", "ai"],
+  ["0xe497a3444ca6cbfc1c5a1ce537b743a21ff9f1ca", "meme"],
+  ["0xe4c94c578f53b58bdb580f15fc438ff10c7343a8", "ai"],
+  ["0xe4fcf2d991505089bbb36275570757c1f9800cb0", "meme"],
+  ["0xe56b9f83a7cbe491f248490264066552d8a47e58", "ai"],
+  ["0xe57e601c06689d3e2bf7db7bebb14b4ff28400c6", "ai"],
+  ["0xe6ab1cc1307b496748753e017f3dbb4d4378ca3f", "ai"],
+  ["0xe7399151b688a265f347693d358821a5a8c213ec", "ai"],
+  ["0xe74731ba9d1da6fd3c8c60ff363732bebac5273e", "ai"],
+  ["0xe7d192e52fa418236d6eecf7d5eb38da9dd11ba3", "ai"],
+  ["0xe8850bbc9c289c34e7c92c9572be38f77d61cb07", "ai"],
+  ["0xe8b22a4844aae9f68553a2e210e0b96d7ded1703", "meme"],
+  ["0xe8e55a847bb446d967ef92f4580162fb8f2d3f38", "meme"],
+  ["0xe96301023608c61e0191cd4ced0a5cd767ed4da8", "ai"],
+  ["0xe997017e0cb0ceb503565f181e9ea922cd979c35", "ai"],
+  ["0xe99d2f7988c5f2d013a34e7484f079cab87f469f", "ai"],
+  ["0xea17df5cf6d172224892b5477a16acb111182478", "ai"],
+  ["0xea2e0887dc584a16433d49c49295809ac5c0da8e", "ai"],
+  ["0xea87169699dabd028a78d4b91544b4298086baf6", "ai"],
+  ["0xeb560289067c375e4897552dcda7e3d203bffbe2", "meme"],
+  ["0xeb6d78148f001f3aa2f588997c5e102e489ad341", "ai"],
+  ["0xebf7d4d84372f5df1b5d0e3ddd889e5bc286b1c3", "ai"],
+  ["0xebff2db643cf955247339c8c6bcd8406308ca437", "ai"],
+  ["0xec313c9d476c6cca6839ad60266302eac6e2e9fa", "meme"],
+  ["0xecaf81eb42cd30014eb44130b89bcd6d4ad98b92", "meme"],
+  ["0xecc5f868add75f4ff9fd00bbbde12c35ba2c9c89", "meme"],
+  ["0xece7b98bd817ee5b1f2f536daf34d0b6af8bb542", "meme"],
+  ["0xecedb6f8108b9f7bbf499da843dced6c2bb6e270", "meme"],
+  ["0xed2138f9799fa07e9815b9d0fcd570a9a1cfa212", "ai"],
+  ["0xed664536023d8e4b1640c394777d34abaff1df8f", "ai"],
+  ["0xed899bfdb28c8ad65307fa40f4acab113ae2e14c", "meme"],
+  ["0xeecc15f24b8fe65cfd18d4095f91a7adefdd53d5", "meme"],
+  ["0xef22cb48b8483df6152e1423b19df5553bbd818b", "ai"],
+  ["0xef63b8f2ada83a968a68719266b74956d342eba3", "ai"],
+  ["0xef73611f98da6e57e0776317957af61b59e09ed7", "meme"],
+  ["0xef869c6ff019a6331227c014a630d3e90e9afc8e", "ai"],
+  ["0xefc6fd02b39142ffc4a42d1078157f609be0a5b8", "ai"],
+  ["0xeff5672a3e73e104a56b7d16c1166f2ae0714b07", "ai"],
+  ["0xf0197f10ea542a67914ecc0ec5304dc9df1faf6f", "meme"],
+  ["0xf09034487c84954d49ae04bf6817148ffc2edb83", "meme"],
+  ["0xf0cb96a4011a0a6f73d100c7080bf8020d10f87a", "meme"],
+  ["0xf1572d1da5c3cce14ee5a1c9327d17e9ff0e3f43", "ai"],
+  ["0xf1a8a3604898a4b0204a208df2955ed3428aabc5", "ai"],
+  ["0xf27b8ef47842e6445e37804896f1bc5e29381b07", "ai"],
+  ["0xf30bf00edd0c22db54c9274b90d2a4c21fc09b07", "ai"],
+  ["0xf31e6d62bfc485857af2186eb3d8ee94b4379fed", "meme"],
+  ["0xf327abd3c9709c9834d0ad1dc253ff6eed86c04d", "meme"],
+  ["0xf34c48caddceba57b55b5bd3a14aec4bfe699d14", "meme"],
+  ["0xf3708859c178709d5319ad5405bc81511b72b9e9", "ai"],
+  ["0xf3ce5ddaab6c133f9875a4a46c55cf0b58111b07", "ai"],
+  ["0xf3d5b4c34ed623478cc5141861776e6cf7ae3a1e", "ai"],
+  ["0xf404bc113f4fc7c2447cb2556dcf5a56e29fa2dd", "ai"],
+  ["0xf43d7ae57fecda841fd6335eb96b3351c04916cf", "ai"],
+  ["0xf4d97f2da56e8c3098f3a8d538db630a2606a024", "ai"],
+  ["0xf4fa93f76220414cdf6fd95a85e7a407e2dd3e3d", "meme"],
+  ["0xf516562b703f46084eeb79afe58cc046572e56a7", "ai"],
+  ["0xf532ae2726099fa3665bcfc415563f6478172b07", "ai"],
+  ["0xf5bac7e015c03c2082409f0ddeb272c57e6be439", "ai"],
+  ["0xf5bc3439f53a45607ccad667abc7daf5a583633f", "ai"],
+  ["0xf5c83ea805e5aeff5de24c7da23ef246c2bf8ec7", "meme"],
+  ["0xf5f2a79eeccf6e7f4c570c803f529930e29cc96b", "ai"],
+  ["0xf6da29a60e17081d80da142448de4438b74d20f9", "ai"],
+  ["0xf6e932ca12afa26665dc4dde7e27be02a7c02e50", "meme"],
+  ["0xf714e60f85497d70508f7e356b5db80e64539ba3", "ai"],
+  ["0xf7b0dd0b642a6ccc2fc4d8ffe2bffb0cac8c43c8", "ai"],
+  ["0xf7d447650821d12f142d0779fd90eaf52eac2b07", "ai"],
+  ["0xf7e2a6226ffe0693dd85406ac3a8917cbea5dc40", "ai"],
+  ["0xf857b2764095b9a5f57c3e71f82f297fe4e45334", "ai"],
+  ["0xf8b1b47aa748f5c7b5d0e80c726a843913eb573a", "ai"],
+  ["0xf8f259389c1f29769e0388579d458fb799489185", "ai"],
+  ["0xf9569cfb8fd265e91aa478d86ae8c78b8af55df4", "ai"],
+  ["0xf9b738c2e7adc4f299c57afd0890b925a5efea6f", "meme"],
+  ["0xfa3946432c6a76edff377d9bbfb81ca3ffc05874", "ai"],
+  ["0xfa6208973ebfaeeda0dd96fb4dc22fc177cd3ba3", "ai"],
+  ["0xfac77f01957ed1b3dd1cbea992199b8f85b6e886", "ai"],
+  ["0xfad8cb754230dbfd249db0e8eccb5142dd675a0d", "meme"],
+  ["0xfaded58c5fac3d95643a14ee33b7ea9f50084b9a", "ai"],
+  ["0xfaf1c31f6855e91b1a905761c81a79e4966e4709", "meme"],
+  ["0xfbc2051ae2265686a469421b2c5a2d5462fbf5eb", "ai"],
+  ["0xfbecd19292b1effeaa7b2e61f5101ddb6744a1fb", "ai"],
+  ["0xfc48314ad4ad5bd36a84e8307b86a68a01d95d9c", "ai"],
+  ["0xfc5462143a3178cf044e97c491f6bcb5e38f173e", "meme"],
+  ["0xfca95aeb5bf44ae355806a5ad14659c940dc6bf7", "meme"],
+  ["0xfd008f937b4d73eeb00cf74ce90c392be5f07f96", "meme"],
+  ["0xfd1013c72cbb0ffb920d347c5836bf88965d0d5e", "ai"],
+  ["0xfda75f77a22b4f4b783bbbb21915ef64d149bba3", "ai"],
+  ["0xfdc933ff4e2980d18becf48e4e030d8463a2bb07", "ai"],
+  ["0xfdcc845c048ad96b5c80b6a55d65c20a98d37777", "meme"],
+  ["0xfe20c1b85aba875ea8cecac8200bf86971968f3a", "meme"],
+  ["0xfe550bffb51eb645ea3b324d772a19ac449e92c5", "ai"],
+  ["0xfe5a65a7f272c5343297601f995c9133b9973812", "ai"],
+  ["0xfe848a4e279e762ad409a84d4e164324b8d26ba3", "ai"],
+  ["0xfea9dcdc9e23a9068bf557ad5b186675c61d33ea", "meme"],
+  ["0xff62ddfa80e513114c3a0bf4d6ffff1c1d17aadf", "meme"],
+  ["0xff8104251e7761163fac3211ef5583fb3f8583d6", "ai"],
+  ["0xffe6510baf2a479ab567d76af8ec79d9f7d0366a", "meme"]
+]);
+
+// src/server/wrapped.ts
+var YEAR = 2026;
+var YEAR_START = blockAt(Date.UTC(YEAR, 0, 1) / 1e3);
+var YEAR_END = blockAt(Date.UTC(YEAR + 1, 0, 1) / 1e3) - 1;
+var PAGE_CAP = 40;
+var IN_PAGE_CAP = 40;
+var IN_PAGE_PROBE = 6;
+function inPages(now) {
+  const start = Date.UTC(YEAR, 0, 1);
+  const span = Math.min(now, Date.UTC(YEAR + 1, 0, 1)) - start;
+  return (pages, read4) => {
+    if (pages < IN_PAGE_PROBE) return true;
+    if (pages >= IN_PAGE_CAP) return false;
+    const last = Date.parse(lastAt(read4));
+    const covered = Number.isFinite(last) ? (last - start) / span : 0;
+    return covered > 0 && pages / covered <= 2 * IN_PAGE_CAP;
+  };
+}
+var MONTHS2 = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+var PERCENTILES = [
+  [1, 0],
+  [2, 63.9],
+  [5, 87.4],
+  [10, 92],
+  [20, 95.6],
+  [50, 97.5],
+  [100, 98.6],
+  [200, 99.1],
+  [500, 99.6],
+  [1e3, 99.8],
+  [5e3, 99.9]
+];
+function topShare(signed2) {
+  if (signed2 === null || signed2 < 1) return null;
+  let fewer = PERCENTILES[PERCENTILES.length - 1][1];
+  for (let k = 1; k < PERCENTILES.length; k++) {
+    const [x1, p1] = PERCENTILES[k];
+    if (signed2 < x1) {
+      const [x0, p0] = PERCENTILES[k - 1];
+      fewer = p0 + (p1 - p0) * Math.log(signed2 / x0) / Math.log(x1 / x0);
+      break;
+    }
+  }
+  const top = Math.max(0.1, 100 - fewer);
+  if (top > 50) return null;
+  return top < 1 ? Math.ceil(top * 10) / 10 : Math.ceil(top);
+}
+var WRAPPED_PERSONAS = ["the launcher", "the machine", "the collector", "the connector", "the regular", "the visitor", "the vault", "the ghost"];
+function alchemy(key, fetchImpl = fetch) {
+  const url = `https://base-mainnet.g.alchemy.com/v2/${key}`;
+  return async (method, params) => {
+    const ask = () => fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+    let r = await ask();
+    for (let n2 = 1; r.status === 429 && n2 <= 6; n2++) {
+      await new Promise((done) => setTimeout(done, n2 * 600));
+      r = await ask();
+    }
+    if (!r.ok) throw new Error(`Alchemy answered ${r.status} to ${method}`);
+    const j = await r.json();
+    if (j.error) throw new Error(`Alchemy refused ${method}: ${j.error.message ?? "no reason given"}`);
+    return j.result;
+  };
+}
+function alchemyBatch(key, fetchImpl = fetch, size2 = 50, lanes = 3) {
+  const url = `https://base-mainnet.g.alchemy.com/v2/${key}`;
+  return async (method, params) => {
+    const out = new Array(params.length).fill(void 0);
+    let todo = params.map((_, k) => k);
+    for (let round = 0; round < 5 && todo.length > 0; round++) {
+      if (round > 0) await new Promise((done) => setTimeout(done, round * 700));
+      const parts = [];
+      for (let i = 0; i < todo.length; i += size2) parts.push(todo.slice(i, i + size2));
+      const missed = [];
+      for (let i = 0; i < parts.length; i += lanes) {
+        await Promise.all(parts.slice(i, i + lanes).map(async (part) => {
+          const body2 = JSON.stringify(part.map((k) => ({ jsonrpc: "2.0", id: k, method, params: params[k] })));
+          const r = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, body: body2 }).catch(() => null);
+          const answers = r?.ok ? await r.json().catch(() => null) : null;
+          const got = /* @__PURE__ */ new Set();
+          for (const a of Array.isArray(answers) ? answers : []) {
+            if (typeof a.id !== "number") continue;
+            if (a.error) {
+              if (a.error.code !== 429) got.add(a.id);
+              continue;
+            }
+            out[a.id] = a.result;
+            got.add(a.id);
+          }
+          for (const k of part) if (!got.has(k)) missed.push(k);
+        }));
+      }
+      todo = missed;
+    }
+    return out;
+  };
+}
+function codesFrom(batch) {
+  return async (addresses) => {
+    const answers = await batch("eth_getCode", addresses.map((a) => [a, "latest"]));
+    const out = /* @__PURE__ */ new Map();
+    answers.forEach((a, k) => {
+      if (typeof a === "string") out.set(addresses[k].toLowerCase(), a);
+    });
+    return out;
+  };
+}
+function originOfCode(code) {
+  const c = code.toLowerCase();
+  if (c === "0xef") return { pad: "b20", kind: null };
+  const m = /^0x363d3d373d3d3d363d73([0-9a-f]{40})5af4/.exec(c);
+  const t = m ? COIN_TEMPLATES[`0x${m[1]}`] : void 0;
+  return t ? { pad: t.pad, kind: t.kind } : null;
+}
+var hex2 = (n2) => `0x${n2.toString(16)}`;
+function parseTransfers2(result) {
+  const r = result ?? {};
+  const list2 = Array.isArray(r.transfers) ? r.transfers : [];
+  const transfers = list2.flatMap((t) => {
+    const x = t;
+    if (typeof x.hash !== "string" || typeof x.from !== "string") return [];
+    const raw = x.rawContract;
+    const meta = x.metadata;
+    return [{
+      hash: x.hash,
+      from: x.from.toLowerCase(),
+      to: typeof x.to === "string" ? x.to.toLowerCase() : null,
+      category: typeof x.category === "string" ? x.category : "",
+      asset: typeof x.asset === "string" ? x.asset : null,
+      token: typeof raw?.address === "string" ? raw.address.toLowerCase() : null,
+      at: typeof meta?.blockTimestamp === "string" ? meta.blockTimestamp : null,
+      value: typeof x.value === "number" && Number.isFinite(x.value) ? x.value : null
+    }];
+  });
+  return { transfers, pageKey: typeof r.pageKey === "string" ? r.pageKey : null };
+}
+async function transfersOf2(call3, address2, dir, toBlock, only = { category: ["external", "internal", "erc20", "erc721", "erc1155"] }, cap = PAGE_CAP) {
+  const out = [];
+  let pageKey = null;
+  const more = typeof cap === "number" ? (pages) => pages < cap : cap;
+  for (let page = 0; more(page, out); page++) {
+    const res = parseTransfers2(
+      await call3("alchemy_getAssetTransfers", [{
+        fromBlock: hex2(YEAR_START),
+        toBlock: hex2(toBlock),
+        [dir]: address2,
+        ...only,
+        withMetadata: true,
+        excludeZeroValue: false,
+        maxCount: "0x3e8",
+        ...pageKey ? { pageKey } : {}
+      }])
+    );
+    out.push(...res.transfers);
+    pageKey = res.pageKey;
+    if (!pageKey) return { transfers: out, capped: false };
+  }
+  return { transfers: out, capped: true };
+}
+async function nonceAt(call3, address2, block) {
+  try {
+    return Number(BigInt(String(await call3("eth_getTransactionCount", [address2, hex2(block)]))));
+  } catch {
+    return null;
+  }
+}
+async function signedIn(call3, address2, toBlock) {
+  let code;
+  try {
+    code = await call3("eth_getCode", [address2, hex2(toBlock)]);
+  } catch {
+    return null;
+  }
+  if (typeof code !== "string" || code !== "0x" && !code.startsWith("0xef0100")) return null;
+  const [a, b] = await Promise.all([nonceAt(call3, address2, YEAR_START - 1), nonceAt(call3, address2, toBlock)]);
+  return a === null || b === null ? null : b - a;
+}
+var lured = (t) => t.category === "erc20" && lureOf(t.asset ?? "", t.token ?? "") !== null;
+function personaOf(f) {
+  const moves = Math.max(f.signed ?? 0, f.sent);
+  if ((f.launched ?? 0) > 0) return { persona: "the launcher", why: "made a coin. most people only buy them." };
+  if (moves >= 1e3) return { persona: "the machine", why: "more transactions than days. touch grass." };
+  if (f.nfts >= 20) return { persona: "the collector", why: "jpegs in, jpegs out, all year." };
+  if (f.counterparties >= 100) return { persona: "the connector", why: "a hundred addresses got paid." };
+  if (moves >= 20) return { persona: "the regular", why: "showed up. kept showing up." };
+  if (moves >= 1) return { persona: "the visitor", why: "came by. clicked a few things." };
+  if (f.received > 0) return { persona: "the vault", why: "lets money in. never lets it out." };
+  return { persona: "the ghost", why: "not one move all year. respect." };
+}
+function summarize2(address2, sent, got) {
+  const me = address2.toLowerCase();
+  const lures = got.filter(lured);
+  const real = got.filter((t) => !lured(t));
+  const months = /* @__PURE__ */ new Map();
+  for (const t of sent.length > 0 ? sent : real) {
+    const m = t.at ? new Date(t.at).getUTCMonth() : NaN;
+    if (!Number.isNaN(m)) months.set(m, (months.get(m) ?? 0) + 1);
+  }
+  const busiest = [...months.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  const first = sent.map((t) => t.at).filter((a) => a !== null).sort()[0];
+  const tokens = /* @__PURE__ */ new Map();
+  for (const t of [...sent, ...real]) {
+    if (t.category !== "erc20" || !t.asset || /[^\x20-\x7e]/.test(t.asset)) continue;
+    tokens.set(t.asset, (tokens.get(t.asset) ?? 0) + 1);
+  }
+  const top = [...tokens.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+  const both = [...sent, ...real];
+  const sum = (ts) => ts.reduce((a, t) => a + (t.value ?? 0), 0);
+  const hours = /* @__PURE__ */ new Map();
+  const days = /* @__PURE__ */ new Set();
+  for (const t of sent) {
+    if (!t.at) continue;
+    const d = new Date(t.at);
+    hours.set(d.getUTCHours(), (hours.get(d.getUTCHours()) ?? 0) + 1);
+    days.add(Math.floor(d.getTime() / 864e5));
+  }
+  const peak = [...hours.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0];
+  let streak = 0;
+  for (const d of days) {
+    if (days.has(d - 1)) continue;
+    let run = 1;
+    while (days.has(d + run)) run++;
+    streak = Math.max(streak, run);
+  }
+  return {
+    sent: new Set(sent.map((t) => t.hash)).size,
+    received: new Set(real.map((t) => t.hash)).size,
+    lures: new Set(lures.map((t) => t.token ?? t.hash)).size,
+    busiestMonth: busiest ? MONTHS2[busiest[0]] : null,
+    busiestCount: busiest ? busiest[1] : 0,
+    firstMove: first ? new Date(first).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).toLowerCase() : null,
+    topToken: top ? top[0] : null,
+    counterparties: new Set(sent.map((t) => t.to).filter((t) => t !== null && t !== me)).size,
+    // NFTs it moved itself: anyone can airdrop one to a wallet, and most received ones are spam (MEASURED: 470 on vitalik.eth)
+    nfts: sent.filter((t) => t.category === "erc721" || t.category === "erc1155").length,
+    ethMoved: sum(both.filter((t) => t.category === "external" && t.asset === "ETH")),
+    usdcMoved: sum(both.filter((t) => t.category === "erc20" && t.token === USDC.address.toLowerCase())),
+    tokens: tokens.size,
+    peakHour: peak ? peak[0] : null,
+    streak
+  };
+}
+function keyOf2(report) {
+  const c = report ? keyCard(report) : null;
+  if (!c || c.headline === "NOT FULLY CHECKED") return { key: null, keyAge: null };
+  if (c.headline === "KEY HIDDEN") return { key: "hidden", keyAge: null };
+  return { key: "on chain", keyAge: /\d/.test(c.hero) && !/passkey|owner/.test(c.hero) ? c.hero : null };
+}
+var settle = (p) => p.catch(() => null);
+async function wrappedOf(address2, deps) {
+  const head2 = deps.latest ? await deps.latest() : Number(BigInt(String(await deps.call("eth_blockNumber", []))));
+  const toBlock = Math.min(YEAR_END, head2);
+  const [out, inn, signed2, name, report, launched, eth, stocks] = await Promise.all([
+    transfersOf2(deps.call, address2, "fromAddress", toBlock),
+    transfersOf2(deps.call, address2, "toAddress", toBlock, void 0, inPages(Date.now())),
+    signedIn(deps.call, address2, toBlock),
+    settle((deps.name ?? defaultName)(address2)),
+    settle((deps.key ?? keyCheck)(address2)),
+    settle(deps.launched ? deps.launched(address2) : Promise.resolve(null)),
+    settle((deps.eth ?? (() => ethDaily(YEAR)))()),
+    settle((deps.stocks ?? defaultStocks)())
+  ]);
+  const tail = inn.capped ? await tradeArrivals(deps.call, address2, toBlock, out.transfers, lastAt(inn.transfers), deps.batch) : null;
+  const got = tail ? { transfers: [...inn.transfers, ...tail.transfers], capped: tail.capped } : { transfers: inn.transfers, capped: false };
+  const capped = out.capped || got.capped;
+  const through = capped ? [lastAt(out.transfers), lastAt(got.transfers)].sort()[0] : null;
+  const upTo = (ts) => through === null ? ts : ts.filter((t) => t.at !== null && t.at <= through);
+  const pads = await launchpadOf2(deps.call, [...out.transfers, ...got.transfers], stocks ?? /* @__PURE__ */ new Set(), deps.codes);
+  const trades = eth ? { ...tradesOf(address2, upTo(out.transfers), upTo(got.transfers), eth, kindFrom(stocks ?? /* @__PURE__ */ new Set(), TOKEN_KINDS, pads), YEAR, padFrom(pads)), through: through ? through.slice(0, 10) : null } : null;
+  const s = summarize2(address2, out.transfers, inn.transfers);
+  const facts = { signed: signed2, ...s, launched };
+  return { address: address2, name: name ?? KNOWN[address2] ?? null, top: topShare(signed2), capped: out.capped || inn.capped, ...facts, ...keyOf2(report), trades, ...personaOf(facts) };
+}
+var TRANSFER_TOPIC2 = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+var RECEIPT_CAP = 600;
+async function tradeArrivals(call3, address2, toBlock, sent, after = null, batch) {
+  const many = batch ?? (async (method, params) => {
+    const out = [];
+    for (let i = 0; i < params.length; i += 15) out.push(...await Promise.all(params.slice(i, i + 15).map((p) => call3(method, p).catch(() => void 0))));
+    return out;
+  });
+  const me = address2.toLowerCase();
+  const [eth, erc] = await Promise.all([
+    transfersOf2(call3, address2, "toAddress", toBlock, { category: ["external", "internal"] }),
+    transfersOf2(call3, address2, "toAddress", toBlock, { category: ["erc20"], contractAddresses: [USDC.address, WETH.address] })
+  ]);
+  const paid = /* @__PURE__ */ new Map();
+  for (const t of sent) {
+    const base2 = t.category === "external" || t.category === "internal" || t.token === USDC.address.toLowerCase() || t.token === WETH.address.toLowerCase();
+    if (base2 && t.at && (after === null || t.at > after) && !paid.has(t.hash)) paid.set(t.hash, t.at);
+  }
+  const hashes = [...paid.keys()].slice(0, RECEIPT_CAP);
+  const pad3 = `0x${me.slice(2).padStart(64, "0")}`;
+  const receipts = await many("eth_getTransactionReceipt", hashes.map((h) => [h]));
+  const found = [];
+  receipts.forEach((receipt, k) => {
+    const logs = (receipt ?? {}).logs;
+    for (const l of Array.isArray(logs) ? logs : []) {
+      const log = l;
+      const topics = Array.isArray(log.topics) ? log.topics.map((x) => String(x).toLowerCase()) : [];
+      if (topics.length !== 3 || topics[0] !== TRANSFER_TOPIC2 || topics[2] !== pad3 || typeof log.address !== "string" || typeof log.data !== "string") continue;
+      const token = log.address.toLowerCase();
+      if (token === USDC.address.toLowerCase() || token === WETH.address.toLowerCase()) continue;
+      found.push({ hash: hashes[k], from: `0x${topics[1].slice(26)}`, token, data: log.data });
+    }
+  });
+  const tokens = [...new Set(found.map((f) => f.token))];
+  const metas = await many("alchemy_getTokenMetadata", tokens.map((t) => [t]));
+  const meta = new Map(tokens.map((t, k) => {
+    const r = metas[k] ?? {};
+    return [t, { symbol: typeof r.symbol === "string" ? r.symbol : null, decimals: typeof r.decimals === "number" ? r.decimals : null }];
+  }));
+  const coins = [];
+  for (const f of found) {
+    const { symbol, decimals } = meta.get(f.token);
+    if (decimals === null) continue;
+    let raw;
+    try {
+      raw = BigInt(f.data === "0x" ? "0x0" : f.data);
+    } catch {
+      continue;
+    }
+    coins.push({ hash: f.hash, from: f.from, to: me, category: "erc20", asset: symbol, token: f.token, at: paid.get(f.hash), value: Number(raw) / 10 ** decimals });
+  }
+  const stop = paid.size > RECEIPT_CAP ? paid.get(hashes[hashes.length - 1]) : null;
+  const base = [...eth.transfers, ...erc.transfers].filter((t) => t.at !== null && (after === null || t.at > after) && (stop === null || t.at <= stop));
+  return { transfers: [...base, ...coins], capped: eth.capped || erc.capped || stop !== null };
+}
+var LAUNCHPAD_CAP = 200;
+var ORIGINS = /* @__PURE__ */ new Map();
+async function launchpadOf2(call3, transfers, stocks, codes) {
+  const seen = /* @__PURE__ */ new Map();
+  for (const t of transfers) if (t.category === "erc20" && t.token && !TOKEN_KINDS.has(t.token) && !stocks.has(t.token)) seen.set(t.token, (seen.get(t.token) ?? 0) + 1);
+  const all = [...seen.entries()].sort((a, b) => b[1] - a[1]).slice(0, LAUNCHPAD_CAP).map(([t]) => t);
+  const out = /* @__PURE__ */ new Map();
+  for (const t of all) {
+    const o = ORIGINS.get(t);
+    if (o) out.set(t, o);
+  }
+  const tokens = all.filter((t) => !ORIGINS.has(t));
+  const asked = /* @__PURE__ */ new Set();
+  const code = codes ? await codes(tokens).catch(() => /* @__PURE__ */ new Map()) : /* @__PURE__ */ new Map();
+  for (const t of tokens) {
+    const o = code.has(t) ? originOfCode(code.get(t)) : null;
+    if (o) out.set(t, o);
+  }
+  const rest = tokens.filter((t) => !out.has(t));
+  const parts = [];
+  for (let i = 0; i < rest.length; i += 100) parts.push(rest.slice(i, i + 100));
+  await Promise.all(parts.map(async (part) => {
+    const calls = part.flatMap((token) => [
+      { target: ZORA_FACTORY, allowFailure: true, callData: encodeFunctionData({ abi: ZORA_ABI, functionName: "getVersionForDeployedCoin", args: [token] }) },
+      { target: CLANKER_FACTORY, allowFailure: true, callData: encodeFunctionData({ abi: CLANKER_ABI, functionName: "deploymentInfoForToken", args: [token] }) },
+      { target: DOPPLER_AIRLOCK, allowFailure: true, callData: encodeFunctionData({ abi: DOPPLER_ABI, functionName: "getAssetData", args: [token] }) }
+    ]);
+    let raw;
+    try {
+      raw = String(await call3("eth_call", [{ to: MULTICALL3, data: encodeFunctionData({ abi: MULTICALL3_ABI, functionName: "aggregate3", args: [calls] }) }, "latest"]));
+    } catch {
+      return;
+    }
+    const results = decodeFunctionResult({ abi: MULTICALL3_ABI, functionName: "aggregate3", data: raw });
+    for (const t of part) asked.add(t);
+    part.forEach((token, j) => {
+      const z = results[3 * j];
+      const c = results[3 * j + 1];
+      const d = results[3 * j + 2];
+      if (z?.success && z.returnData.length >= 66 && BigInt(z.returnData.slice(0, 66)) > 0n) return void out.set(token, { pad: "zora", kind: "creator" });
+      if (c?.success && c.returnData.length >= 2 + 64 * 3) {
+        const [found] = decodeFunctionResult({ abi: CLANKER_ABI, functionName: "deploymentInfoForToken", data: c.returnData });
+        if (found.toLowerCase() === token) return void out.set(token, { pad: "clanker", kind: null });
+      }
+      if (d?.success && d.returnData.length >= 2 + 64 * 10) {
+        const data = decodeFunctionResult({ abi: DOPPLER_ABI, functionName: "getAssetData", data: d.returnData });
+        if (typeof data[8] === "bigint" && data[8] > 0n) out.set(token, { pad: "doppler", kind: null });
+      }
+    });
+  }));
+  for (const t of tokens) if (out.has(t) || code.has(t) && asked.has(t)) ORIGINS.set(t, out.get(t) ?? null);
+  return out;
+}
+var lastAt = (ts) => ts.reduce((a, t) => t.at !== null && t.at > a ? t.at : a, "");
+async function defaultStocks() {
+  return new Set([...(await baseStocks()).values()].map((s) => s.address.toLowerCase()));
+}
+async function defaultName(address2) {
+  const n2 = await nameOf(address2);
+  return n2.kind === "verified" ? n2.name : null;
+}
+function launchedFrom(index, path) {
+  return async (address2) => {
+    const r = await index(new Request(`https://index.local${path}/coins`, { headers: { "x-quadra": "1" } }));
+    if (!r.ok) return null;
+    const body2 = await r.json();
+    if (!Array.isArray(body2.coins)) return null;
+    return body2.coins.filter((c) => c.creator?.toLowerCase() === address2.toLowerCase()).length;
+  };
+}
+
+// src/features/panels/WrappedCard.tsx
+var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
+var SLIDES = 10;
+var SUMMARY = SLIDES - 1;
+var n = (v) => v.toLocaleString("en-US");
+function heroOf(w) {
+  const plus = w.capped ? "+" : "";
+  if (w.signed !== null && w.signed > 0) return { hero: `${n(w.signed)}`, sub: `transactions signed on base in ${YEAR}` };
+  if (w.sent > 0) return { hero: `${n(w.sent)}${plus}`, sub: `transfers sent on base in ${YEAR}` };
+  if (w.received > 0) return { hero: `${n(w.received)}${plus}`, sub: `transfers received in ${YEAR}, none sent` };
+  return { hero: "0", sub: `nothing moved on base in ${YEAR}` };
+}
+var rankOf = (w) => w.top == null ? null : `top ${w.top}%`;
+var ticker = (symbol) => symbol ? `$${symbol}` : "none";
+var lineSize = (text, width, max) => Math.min(max, Math.floor(width / (Math.max(text.length, 1) * 0.52)));
+function keyLine(w) {
+  if (w.key === "on chain") return { stamp: "key on chain", line: w.keyAge ? `public for ${w.keyAge}` : "its public key is on chain" };
+  if (w.key === "hidden") return { stamp: "key hidden", line: "never signed, key not on chain" };
+  return { stamp: "key not read", line: "the key check did not finish" };
+}
+function fit(text, width, max) {
+  return Math.min(max, Math.floor(width / (Math.max(text.length, 1) * 0.62)));
+}
+function MenuBar({ w }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: w, height: "56", fill: KIT.paper }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { y: "54", width: w, height: "2", fill: KIT.ink }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(PixelMark, { x: 16, y: 6, size: 44 }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: "74", y: "37", fontFamily: MONO, fontWeight: "700", fontSize: "24", fill: KIT.ink, children: "quadra" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: "190", y: "37", fontFamily: MONO, fontSize: "24", fill: KIT.ink, children: "file  edit  view  special" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("text", { x: w - 20, y: "37", textAnchor: "end", fontFamily: MONO, fontWeight: "700", fontSize: "24", fill: KIT.blue, children: [
+      "base wrapped ",
+      YEAR
+    ] })
+  ] });
+}
+function FolderIcon({ x, y, label }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: `M${x} ${y + 14}h34l8 -10h38v76h-80Z`, fill: "#ffe7a3", stroke: KIT.ink, strokeWidth: "3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("path", { d: `M${x} ${y + 26}h80v54h-80Z`, fill: "#ffd166", stroke: KIT.ink, strokeWidth: "3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x - 14, y: y + 92, width: label.length * 15 + 28, height: "34", fill: KIT.paper, stroke: KIT.ink, strokeWidth: "2" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y: y + 116, fontFamily: MONO, fontWeight: "700", fontSize: "22", fill: KIT.ink, children: label })
+  ] });
+}
+function Sticker({ x, y, text, sub }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { transform: `rotate(-7 ${x} ${y})`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x - 190, y: y - 110, width: "380", height: "220", fill: KIT.ink }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x - 200, y: y - 120, width: "380", height: "220", fill: "#ffe14d", stroke: KIT.ink, strokeWidth: "4" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x - 10, y: y + 14, textAnchor: "middle", fontFamily: SANS, fontWeight: "900", fontSize: fit(text, 330, 112), fill: KIT.ink, letterSpacing: "-3", children: text }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x - 10, y: y + 66, textAnchor: "middle", fontFamily: MONO, fontWeight: "700", fontSize: "26", fill: KIT.ink, children: sub })
+  ] });
+}
+var FORMATS = {
+  story: { w: 1080, h: 1920, label: "story 9:16" },
+  portrait: { w: 1080, h: 1350, label: "post 4:5" },
+  square: { w: 1080, h: 1080, label: "square 1:1" },
+  wide: { w: 1440, h: 1080, label: "wide 4:3" }
+};
+var isFormat = (f) => f !== null && Object.hasOwn(FORMATS, f);
+var V_W = FORMATS.story.w;
+var V_H = FORMATS.story.h;
+var C = {
+  desk: "#0052ff",
+  cobalt: KIT.blue,
+  sky: "#9ec5ff",
+  yellow: "#ffe14d",
+  pink: "#ff7ab8",
+  gold: "#ffd54a",
+  red: "#e8453c",
+  green: "#1d6e1d",
+  paper: "#fffdf5",
+  ink: KIT.ink
+};
+var WX = 40;
+var WY = 96;
+var WW = 1e3;
+var WH = 1700;
+var X0 = 84;
+var CW = 912;
+var TOP2 = 336;
+function Tile({ x, y, w, h, fill, label, ink = C.ink, children }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + 8, y: y + 8, width: w, height: h, fill: C.ink }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x, y, width: w, height: h, fill, stroke: C.ink, strokeWidth: "3" }),
+    label ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + 26, y: y + 27, width: "12", height: "12", fill: ink }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x + 48, y: y + 40, fontFamily: MONO, fontWeight: "700", fontSize: "22", fill: ink, letterSpacing: "1", children: label })
+    ] }) : null,
+    children
+  ] });
+}
+function Big({ x, y, text, size: size2, fill = C.ink, anchor = "start" }) {
+  if (text === "none" || text === "too few sells")
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y, textAnchor: anchor, fontFamily: SANS, fontWeight: "900", fontSize: Math.min(size2 * 0.5, 56), fill, opacity: 0.4, letterSpacing: -1, children: text === "none" ? "not yet" : text });
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y, textAnchor: anchor, fontFamily: SANS, fontWeight: "900", fontSize: size2, fill, letterSpacing: -size2 * 0.04, children: text });
+}
+var pct6 = (part, total) => part > 0 && part / total * 100 < 0.5 ? "<1%" : `${Math.round(part / Math.max(total, 1) * 100)}%`;
+var plural4 = (k, word2) => `${n(k)} ${word2}${k === 1 ? "" : "s"}`;
+function Mono({ x, y, text, size: size2 = 24, fill = C.ink, anchor = "start", bold = false }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y, textAnchor: anchor, fontFamily: MONO, fontWeight: bold ? "700" : "400", fontSize: size2, fill, children: text });
+}
+function readTo(through) {
+  if (!through) return null;
+  const k = Math.round((Date.parse(`${through}T00:00:00Z`) - Date.UTC(YEAR, 0, 1)) / 864e5);
+  return Number.isFinite(k) ? k : null;
+}
+function Bars({ x, y, w, h, values, labels, labelFill = C.ink, unread = null, shades = DOTS, peak = C.ink }) {
+  const max = Math.max(1, ...values);
+  const top = values.some((v) => v > 0) ? values.indexOf(Math.max(...values)) : -1;
+  const across = 1;
+  const gap = 5;
+  const step = w / values.length;
+  const width = step - 14;
+  const rows = 8;
+  const size2 = (h - gap * (rows - 1)) / rows;
+  const slots = rows;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { shapeRendering: "crispEdges", children: [
+    values.map((v, j) => {
+      const off = unread !== null && j > unread;
+      const lit = off || v === 0 ? 0 : Math.max(1, Math.round(v / max * slots));
+      const tone = j === top ? peak : shades[Math.min(shades.length - 1, Math.ceil(v / max * shades.length) - 1)] ?? shades[0];
+      return Array.from({ length: slots }, (_, k) => {
+        const row2 = Math.floor(k / across);
+        const col = k % across;
+        const on = k < lit;
+        return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + j * step + 7 + col * 0, y: y + h - (row2 + 1) * (size2 + gap) + gap, width, height: size2, fill: on ? j === top && k === lit - 1 ? C.pink : tone : labelFill, opacity: on ? 1 : off ? 0.04 : 0.1 }, `${j}-${k}`);
+      });
+    }),
+    labels?.map((l, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x + j * step + step / 2, y: y + h + 30, textAnchor: "middle", fontFamily: MONO, fontSize: "19", fill: labelFill, opacity: unread !== null && j > unread ? 0.35 : 1, children: l }, l))
+  ] });
+}
+var DOTS = ["#bfd0ff", "#7fa0ff", "#3f6dff", "#0a3dff"];
+var WARM = ["#fff3b0", "#ffe680", "#ffd84d", "#ffc800"];
+var MONTHS_LONG = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+function dayOfYear(w) {
+  const end = Math.min(Date.now(), Date.UTC(YEAR + 1, 0, 1));
+  void w;
+  return Math.max(1, Math.round((end - Date.UTC(YEAR, 0, 1)) / 864e5));
+}
+function monthsOf(days) {
+  const out = new Array(12).fill(0);
+  const start = Date.UTC(YEAR, 0, 1);
+  days.forEach((v, k) => {
+    out[new Date(start + k * 864e5).getUTCMonth()] += v;
+  });
+  return out;
+}
+function rhythmOf(days) {
+  let run = 0;
+  let cur = 0;
+  let peak = null;
+  days.forEach((v, k) => {
+    cur = v > 0 ? cur + 1 : 0;
+    run = Math.max(run, cur);
+    if (v > 0 && (peak === null || v > peak.count)) {
+      const d = new Date(Date.UTC(YEAR, 0, 1) + k * 864e5);
+      peak = { day: `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]}`, count: v };
+    }
+  });
+  return { active: days.filter((v) => v > 0).length, run, peak };
+}
+function Pill({ x, y, text, fill = C.yellow }) {
+  const w = text.length * 16 + 36;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + 4, y: y + 4, width: w, height: "46", fill: C.ink }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x, y, width: w, height: "46", fill, stroke: C.ink, strokeWidth: "3" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: x + 18, y: y + 32, text, size: 26, bold: true })
+  ] });
+}
+function avatarOf(address2) {
+  const nib = parseInt(address2.toLowerCase().replace(/^0x/, "")[0] ?? "0", 16) || 0;
+  const PAIRS2 = [["#0052ff", "#fffdf5"], ["#ffe14d", "#141414"], ["#ff7ab8", "#141414"], ["#9ec5ff", "#0a3dff"], ["#141414", "#ffe14d"], ["#1d6e1d", "#fffdf5"], ["#e8453c", "#fffdf5"], ["#fffdf5", "#0052ff"]];
+  const [bg, fg] = PAIRS2[nib % PAIRS2.length];
+  return { bg, fg };
+}
+function Avatar({ x, y, size: size2, address: address2 }) {
+  const a = avatarOf(address2);
+  const u = size2 / 12;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { shapeRendering: "crispEdges", "aria-label": "default picture", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x, y, width: size2, height: size2, fill: a.bg }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + 4 * u, y: y + 2 * u, width: 4 * u, height: 4 * u, fill: a.fg }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + 2 * u, y: y + 7 * u, width: 8 * u, height: 5 * u, fill: a.fg })
+  ] });
+}
+function Story({ w, i, children }) {
+  const who = w.name ? words(w.name, 26) : short(w.address);
+  const rank = rankOf(w);
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: V_W, height: V_H, fill: C.desk }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: V_W, height: V_H, fill: "url(#wrap-squares)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MenuBar, { w: V_W }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Win, { x: WX, y: WY, w: WW, h: WH, title: `${words(who, 24)} - ${YEAR}.wrap`, dotted: true, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: 170, width: "124", height: "124", fill: C.paper, stroke: C.ink, strokeWidth: "3" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Avatar, { x: X0 + 2, y: 172, size: 120, address: w.address }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 152, y: 232, text: `my ${YEAR} on base`, size: 68 }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 154, y: 282, text: who, size: 30, bold: true, fill: C.cobalt }),
+      rank ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Pill, { x: X0 + 166 + who.length * 18.2, y: 250, text: rank }) : null,
+      children,
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: 1712, width: CW, height: "3", fill: C.ink }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: 1736, width: "18", height: "18", fill: C.desk }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 32, y: 1754, text: `${BRAND.domain}/w`, size: 24, bold: true }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW, y: 1754, text: `${i + 1} / ${SLIDES}`, size: 24, bold: true, anchor: "end" })
+    ] }),
+    Array.from({ length: SLIDES }, (_, k) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: WX + k * ((WW + 8) / SLIDES), y: 1840, width: (WW + 8) / SLIDES - 12, height: "28", fill: k <= i ? C.paper : C.desk, stroke: C.paper, strokeWidth: "3" }, k))
+  ] });
+}
+function WrappedSlide({ w, i, format: format2 = "story" }) {
+  const { w: W, h: H, label } = FORMATS[format2];
+  const k = Math.min((H - 90) / (1880 - WY), (W - 80) / (WW + 16));
+  const side = format2 === "story" ? 0 : W - (WW + 16) * k > 420 ? W - (WW + 16) * k - 60 : 0;
+  const x = side > 0 ? side + 30 : (W - (WW + 8) * k) / 2;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${W} ${H}`, width: W, height: H, role: "img", "aria-label": `Base Wrapped ${YEAR}, slide ${i + 1} of ${SLIDES}, ${label}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("defs", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(DotsPattern, {}),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("pattern", { id: "wrap-squares", width: "36", height: "36", patternUnits: "userSpaceOnUse", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: "15", y: "15", width: "6", height: "6", fill: "#ffffff", opacity: "0.16" }) })
+    ] }),
+    format2 === "story" ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Story, { w, i, children: body(w, i) }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: W, height: H, fill: C.desk }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: W, height: H, fill: "url(#wrap-squares)" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MenuBar, { w: W }),
+      side > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: 60, y: 250, text: "base", size: 110, fill: C.paper }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: 60, y: 360, text: "wrapped", size: 110, fill: C.paper }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: 60, y: 500, text: String(YEAR), size: 150, fill: C.yellow }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: 64, y: H - 70, text: `wrap yours - ${BRAND.domain}`, size: 26, bold: true, fill: C.paper })
+      ] }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("g", { transform: `translate(${x - WX * k} ${74 - WY * k}) scale(${k})`, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(StoryWindow, { w, i }) })
+    ] })
+  ] });
+}
+function StoryWindow({ w, i }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("clipPath", { id: "wrap-win", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: WX - 4, y: WY - 4, width: WW + 20, height: 1880 - WY }) }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("g", { clipPath: "url(#wrap-win)", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Story, { w, i, children: body(w, i) }) })
+  ] });
+}
+function weekdaysOf(days) {
+  const out = new Array(7).fill(0);
+  const start = Date.UTC(YEAR, 0, 1);
+  days.forEach((v, k) => {
+    out[(new Date(start + k * 864e5).getUTCDay() + 6) % 7] += v;
+  });
+  return out;
+}
+var WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+function Kicker({ y, label, line, ink = C.ink }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: y - 20, width: "14", height: "14", fill: ink }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 26, y: y - 6, text: label, size: 24, bold: true, fill: ink }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0, y: y + 70, text: line, size: lineSize(line, CW, 64), fill: ink })
+  ] });
+}
+function Field2({ fill }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: WX + 6, y: TOP2 - 20, width: WW - 12, height: 1712 - TOP2, fill });
+}
+function body(w, i) {
+  const t = w.trades;
+  const { hero, sub } = heroOf(w);
+  const months = t ? monthsOf(t.days) : null;
+  const half = (CW - 32) / 2;
+  const R = "wrap-reveal";
+  if (i === 0) {
+    const rank = rankOf(w);
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.yellow }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 60, text: `base wrapped . ${w.name ?? short(w.address)}`, size: 28, bold: true }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 10, y: TOP2 + 520, text: String(YEAR).slice(0, 2), size: 470 }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 10, y: TOP2 + 920, text: String(YEAR).slice(2), size: 470, fill: C.cobalt }),
+      Array.from({ length: 12 }, (_, k) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + 560 + k % 6 * 58, y: TOP2 + 940 + Math.floor(k / 6) * 58, width: "46", height: "46", fill: [C.paper, C.sky, C.cobalt, C.ink][(parseInt(w.address.slice(2 + k, 3 + k), 16) || 0) % 4], stroke: C.ink, strokeWidth: "2" }, k)),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0, y: TOP2 + 1140, text: "your year on base", size: 72 }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0, y: TOP2 + 1225, text: "is ready.", size: 72 }),
+      rank ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Pill, { x: X0, y: TOP2 + 1290, text: `${rank} of active wallets` }) : null
+    ] });
+  }
+  if (i === 1) {
+    const perDay = w.signed ? Math.round(w.signed / Math.max(1, dayOfYear(w)) * 10) / 10 : null;
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.cobalt }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "your year in one number", line: "you've been busy...", ink: C.paper }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 6, y: TOP2 + 560, text: hero, size: fit(hero, CW, 360), fill: C.paper }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0, y: TOP2 + 660, text: words(sub.split(" on base")[0], 40), size: 56, fill: C.paper }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 740, text: perDay && perDay >= 1 ? `that's ${perDay} a day. every day.` : "read straight from base, no wallet connected", size: 30, bold: true, fill: C.yellow }),
+        months ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 900, text: "trades by month", size: 24, bold: true, fill: C.sky }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bars, { x: X0, y: TOP2 + 930, w: CW, h: 300, values: months, shades: WARM, labelFill: C.paper, peak: C.paper, labels: MONTH_SHORT, unread: t?.through ? (/* @__PURE__ */ new Date(`${t.through}T00:00:00Z`)).getUTCMonth() : null })
+        ] }) : null
+      ] })
+    ] });
+  }
+  if (i === 2) {
+    const m = months ?? new Array(12).fill(0);
+    const peak = m.some((v) => v > 0) ? m.indexOf(Math.max(...m)) : -1;
+    const name = peak >= 0 ? MONTHS_LONG[peak] : w.busiestMonth ?? "none";
+    const count2 = peak >= 0 ? `${plural4(m[peak], "trade")} in one month` : w.busiestMonth ? `${n(w.busiestCount)} moves in one month` : "nothing moved";
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.paper }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "most active month", line: "every wallet has a moment. yours was" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 6, y: TOP2 + 440, text: name, size: fit(name, CW, 230), fill: C.cobalt }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 520, text: count2, size: 32, bold: true }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bars, { x: X0, y: TOP2 + 640, w: CW, h: 560, values: m, labels: MONTH_SHORT, unread: t?.through ? (/* @__PURE__ */ new Date(`${t.through}T00:00:00Z`)).getUTCMonth() : null })
+      ] })
+    ] });
+  }
+  if (i === 3) {
+    const wd = t ? weekdaysOf(t.days) : new Array(7).fill(0);
+    const top = wd.some((v) => v > 0) ? wd.indexOf(Math.max(...wd)) : -1;
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.sky }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "peak day", line: top >= 0 ? "one day stood out above the rest." : "no trading days yet." }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        WEEKDAYS.map((d, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: X0 - 4, y: TOP2 + 330 + j * 150, fontFamily: SANS, fontWeight: "900", fontSize: "150", letterSpacing: "-6", fill: j === top ? C.ink : "none", stroke: C.ink, strokeWidth: j === top ? 0 : 3, opacity: j === top || top < 0 ? 1 : 0.55, children: d }, d)),
+        top >= 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 1300, text: `${plural4(wd[top], "trade")} on ${WEEKDAYS[top]}s. the busiest day of its week`, size: 28, bold: true }) : null
+      ] })
+    ] });
+  }
+  if (i === 4) {
+    const k = WRAPPED_PERSONAS.indexOf(w.persona);
+    const cw = (CW - 3 * 24) / 4;
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.yellow }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: `in ${YEAR} this wallet was`, line: "we read every move. you are" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Selected, { x: X0, y: TOP2 + 400, text: w.persona, size: fit(w.persona, 1500, 130) }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0, y: TOP2 + 560, text: w.why, size: lineSize(w.why, CW, 50) }),
+        WRAPPED_PERSONAS.map((p, j) => {
+          const x = X0 + j % 4 * (cw + 24);
+          const y = TOP2 + 700 + Math.floor(j / 4) * 230;
+          const me = j === k;
+          return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x, y, w: cw, h: 200, fill: me ? C.cobalt : C.paper, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: x + 20, y: y + 44, text: `0${j + 1}`, size: 22, bold: true, fill: me ? C.paper : KIT.dim }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: x + 20, y: y + 130, text: p.replace("the ", ""), size: fit(p.replace("the ", ""), cw - 40, 44), fill: me ? C.paper : KIT.dim }),
+            me ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: x + 20, y: y + 176, text: "you", size: 22, bold: true, fill: C.yellow }) : null
+          ] }, p);
+        }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 1250, text: `type ${k + 1} of ${WRAPPED_PERSONAS.length}. read from base, no wallet connected.`, size: 24, bold: true })
+      ] })
+    ] });
+  }
+  if (i === 5) {
+    const trades = t ? `${n(t.swaps)}${t.through ? "+" : ""}` : "not read";
+    const r = t ? rhythmOf(t.days) : null;
+    const total = t ? Math.max(1, t.buys + t.sells) : 1;
+    const third = (CW - 64) / 3;
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.ink }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: `trades in ${YEAR}`, line: "buy, sell, repeat.", ink: C.paper }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 6, y: TOP2 + 440, text: trades, size: fit(trades, CW, 280), fill: C.paper }),
+        t ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: TOP2 + 490, width: CW * t.buys / total, height: "40", fill: C.sky, stroke: C.paper, strokeWidth: "2" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + CW * t.buys / total, y: TOP2 + 490, width: CW * t.sells / total, height: "40", fill: C.pink, stroke: C.paper, strokeWidth: "2" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 580, text: plural4(t.buys, "buy"), size: 30, bold: true, fill: C.sky }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW, y: TOP2 + 580, text: plural4(t.sells, "sell"), size: 30, bold: true, fill: C.pink, anchor: "end" })
+        ] }) : null,
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: X0, y: TOP2 + 650, w: CW, h: 290, fill: C.paper, label: `every day of ${YEAR}`, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Heat, { x: X0 + 26, y: TOP2 + 700, w: CW - 52, days: t?.days ?? [], unread: readTo(t?.through) }) }),
+        [
+          ["days traded", r ? n(r.active) : "none", C.yellow],
+          ["longest run", r ? `${n(r.run)}d` : "none", C.sky],
+          ["busiest day", r?.peak ? r.peak.day : "none", C.pink]
+        ].map(([label, value2, fill]) => [label, value2, fill]).map(([label, value2, fill], j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: X0 + j * (third + 32), y: TOP2 + 990, w: third, h: 220, fill, label, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + j * (third + 32) + 22, y: TOP2 + 990 + 160, text: value2, size: fit(value2, third - 44, 84) }) }, label))
+      ] })
+    ] });
+  }
+  if (i === 6) {
+    const kinds = t ? t.kinds : {};
+    const of = (k) => kinds[k] ?? 0;
+    const total = KINDS.reduce((a, k) => a + of(k), 0);
+    const top = (t?.top ?? []).filter((c) => c.trades > 0);
+    const lead = top[0];
+    const pads = t ? padsLine(t.pads) : null;
+    const tag = (c) => [KIND_TAG[c.kind], c.pad === "elsewhere" ? null : `on ${c.pad}`].filter(Boolean).join(" . ");
+    const rows = top.slice(1);
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.paper }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "your top coins", line: lead ? "these coins spoke to you." : "no coins traded yet." }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        lead ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 220, w: CW, h: 300, fill: C.ink, ink: C.paper, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 440, text: "1", size: 200, fill: C.yellow }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 190, y: TOP2 + 400, text: ticker(lead.symbol), size: fit(ticker(lead.symbol), CW - 240, 120), fill: C.paper }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 194, y: TOP2 + 470, text: `${plural4(lead.trades, "trade")}${tag(lead) ? ` . ${tag(lead)}` : ""}`, size: 26, bold: true, fill: C.yellow })
+        ] }) : null,
+        rows.map((c, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 10, y: TOP2 + 680 + j * 120, text: String(j + 2), size: 84 }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + 100, y: TOP2 + 616 + j * 120, width: "50", height: "50", fill: KIND_COLOR[c.kind], stroke: C.ink, strokeWidth: "3" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 172, y: TOP2 + 664 + j * 120, text: words(ticker(c.symbol), 14), size: 60 }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW, y: TOP2 + 656 + j * 120, text: plural4(c.trades, "trade"), size: 28, bold: true, anchor: "end" }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: TOP2 + 696 + j * 120, width: CW, height: "3", fill: C.ink })
+        ] }, `${c.symbol}-${j}`)),
+        total > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 1170, text: `all ${n(total)} coins, by kind`, size: 24, bold: true, fill: KIT.dim }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kinds, { x: X0, y: TOP2 + 1190, w: CW, kinds })
+        ] }) : null,
+        pads ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 1355, text: pads, size: Math.min(24, Math.floor(CW / (pads.length * 0.6))), bold: true, fill: C.cobalt }) : null
+      ] })
+    ] });
+  }
+  if (i === 7) {
+    const pnl = t?.pnl == null ? "no sales" : usd2(t.pnl);
+    const bx = t?.bestX ? xOf(t.bestX.x) : "none";
+    const hold = t?.holdHours == null ? "none" : holdOf(t.holdHours);
+    const up = t?.pnl == null || t.pnl >= 0;
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: up ? C.gold : C.pink }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "realized pnl", line: t?.pnl == null ? "nothing sold, nothing counted." : up ? "the scoreboard says" : "every year has its lessons." }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 6, y: TOP2 + 460, text: pnl, size: fit(pnl, CW, 300), fill: up ? C.ink : C.red }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 540, text: t?.sells ? `from ${plural4(t.sells, "sell")}. sold minus cost, eth at that day's price` : "sold minus cost, counted when sold", size: 24, bold: true }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 620, w: half, h: 300, fill: C.cobalt, label: "best x", ink: C.paper, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 26, y: TOP2 + 620 + 180, text: bx, size: fit(bx, half - 52, 130), fill: C.paper }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 28, y: TOP2 + 620 + 250, text: t?.bestX ? ticker(t.bestX.symbol) : `no $${MIN_X_COST}+ position closed`, size: 24, bold: true, fill: C.yellow })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0 + half + 32, y: TOP2 + 620, w: half, h: 300, fill: C.paper, label: "win rate", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + half + 58, y: TOP2 + 620 + 180, text: t?.winRate != null ? `${t.winRate}%` : "too few sells", size: fit(t?.winRate != null ? `${t.winRate}%` : "too few sells", half - 52, 130) }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + half + 60, y: TOP2 + 620 + 250, text: `median hold ${hold === "none" ? "not yet" : hold}`, size: 24, bold: true })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: X0, y: TOP2 + 960, w: CW, h: 250, fill: C.paper, children: [
+          ["best coin", t?.bestToken ? `${ticker(t.bestToken.symbol)} ${usd2(t.bestToken.usd)}` : "none", C.green],
+          ["worst coin", t?.worstToken ? `${ticker(t.worstToken.symbol)} ${usd2(t.worstToken.usd)}` : "none", C.red]
+        ].map(([label, value2, color], r) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+          r > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + 26, y: TOP2 + 960 + 125, width: CW - 52, height: "3", fill: C.ink }) : null,
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 30, y: TOP2 + 960 + r * 125 + 75, text: label, size: 26, bold: true, fill: KIT.dim }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + CW - 30, y: TOP2 + 960 + r * 125 + 85, text: words(value2, 22), size: fit(value2, 560, 60), fill: value2 === "none" ? KIT.dim : color, anchor: "end" })
+        ] }, label)) })
+      ] })
+    ] });
+  }
+  if (i === 8) {
+    const key = keyLine(w);
+    const fakes = `${n(w.lures)}${w.capped ? "+" : ""}`;
+    const bad = w.lures > 0;
+    return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: bad ? C.red : C.green }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "sent to this wallet", line: bad ? "someone hoped you'd copy them." : "no one tried to trick it.", ink: C.paper }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 - 6, y: TOP2 + 560, text: fakes, size: fit(fakes, CW, 380), fill: C.paper }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0, y: TOP2 + 670, text: w.lures === 1 ? "fake token" : "fake tokens", size: 80, fill: C.paper }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 760, w: CW, h: 250, fill: C.paper, label: "how it works", children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 760 + 120, text: "a look-alike address sends a fake", size: 44 }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 760 + 185, text: "token, so it sits in your history", size: 44, fill: C.red })
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 1050, w: CW, h: 170, fill: C.ink, label: key.stamp, ink: w.key === "hidden" ? "#7be07b" : C.yellow, children: [
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 1050 + 100, text: "never copy an address", size: 48, fill: C.paper }),
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW - 30, y: TOP2 + 1050 + 40, text: words(key.line, 40), size: 22, fill: C.sky, anchor: "end" })
+        ] })
+      ] })
+    ] });
+  }
+  const power = powerOf(t, w.streak ?? 0);
+  const cell = (CW - 64) / 3;
+  const score2 = power.score >= 9e3 ? "9000+" : n(power.score);
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2, w: CW, h: 470, fill: C.yellow, label: "power level", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 24, y: TOP2 + 230, text: score2, size: fit(score2, 560, 190) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { transform: `rotate(-6 ${X0 + CW - 170} ${TOP2 + 150})`, children: [
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + CW - 330 + 6, y: TOP2 + 96 + 6, width: "300", height: "96", fill: C.ink }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + CW - 330, y: TOP2 + 96, width: "300", height: "96", fill: C.cobalt, stroke: C.ink, strokeWidth: "3" }),
+        /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: X0 + CW - 180, y: TOP2 + 158, textAnchor: "middle", fontFamily: SANS, fontWeight: "900", fontSize: fit(power.tier, 270, 48), fill: C.paper, children: power.tier })
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Selected, { x: X0 + 30, y: TOP2 + 345, text: power.label ?? w.persona, size: fit(power.label ?? w.persona, 1500, 72) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 30, y: TOP2 + 425, text: words(power.line, 58), size: Math.max(20, fit(power.line, CW - 60, 26)), bold: true })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 510, w: 560, h: 300, fill: C.ink, label: "trades", ink: C.paper, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 26, y: TOP2 + 510 + 160, text: t ? `${n(t.swaps)}${t.through ? "+" : ""}` : hero, size: fit(t ? n(t.swaps) : hero, 500, 130), fill: C.paper }),
+      months ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Bars, { x: X0 + 26, y: TOP2 + 510 + 190, w: 508, h: 80, values: months, shades: WARM, labelFill: C.paper, peak: C.paper, unread: t?.through ? (/* @__PURE__ */ new Date(`${t.through}T00:00:00Z`)).getUTCMonth() : null }) : null
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0 + 592, y: TOP2 + 510, w: CW - 592, h: 300, fill: C.gold, label: "pnl", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 616, y: TOP2 + 510 + 170, text: t?.pnl == null ? "none" : usd2(t.pnl), size: fit(t?.pnl == null ? "none" : usd2(t.pnl), CW - 640, 110), fill: t?.pnl != null && t.pnl < 0 ? C.red : C.ink }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 618, y: TOP2 + 510 + 240, text: "realized", size: 24, bold: true })
+    ] }),
+    [
+      ["best x", t?.bestX ? xOf(t.bestX.x) : "none", C.cobalt, C.paper],
+      ["win rate", t?.winRate == null ? "none" : `${t.winRate}%`, C.pink, C.ink],
+      ["median hold", t?.holdHours == null ? "none" : holdOf(t.holdHours), C.sky, C.ink]
+    ].map(([label, value2, fill, ink]) => [label, value2, fill, ink]).map(([label, value2, fill, ink], j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: X0 + j * (cell + 32), y: TOP2 + 850, w: cell, h: 200, fill, label, ink, children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + j * (cell + 32) + 22, y: TOP2 + 850 + 145, text: value2, size: fit(value2, cell - 44, 84), fill: ink }) }, label)),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Tile, { x: X0, y: TOP2 + 1090, w: CW, h: 270, fill: C.paper, label: t?.month ? `busiest month . ${t.month}` : "what it traded", children: t ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kinds, { x: X0 + 26, y: TOP2 + 1090 + 70, w: CW - 52, kinds: t.kinds }) : /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 1090 + 170, text: sub, size: lineSize(sub, CW - 60, 44) }) })
+  ] });
+}
+function usd2(v) {
+  const a = Math.abs(v);
+  const s = a >= 1e6 ? `${Math.floor(a / 1e5) / 10}m` : a >= 1e3 ? `${Math.floor(a / 100) / 10}k` : a >= 10 ? `${Math.floor(a)}` : `${Math.floor(a * 100) / 100}`;
+  if (a < 0.01) return `${v < 0 ? "-" : "+"}<$0.01`;
+  return `${v < 0 ? "-" : "+"}$${s}`;
+}
+var xOf = (x) => `${x >= 100 ? Math.floor(x) : Math.floor(x * 10) / 10}x`;
+function holdOf(h) {
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;
+  if (h < 48) return `${Math.round(h)} ${Math.round(h) === 1 ? "hour" : "hours"}`;
+  return `${Math.round(h / 24)} days`;
+}
+function Heat({ x, y, w, days, unread = null }) {
+  const busy = days.filter((v) => v > 0).sort((p, q) => p - q);
+  const cut = (q) => busy[Math.floor(busy.length * q)] ?? 1;
+  const [lo, hi] = [cut(1 / 3), cut(2 / 3)];
+  const shades = ["#e9e4d6", DOTS[0], DOTS[2], DOTS[3]];
+  const shade = (v) => shades[v === 0 ? 0 : v >= hi ? 3 : v >= lo ? 2 : 1];
+  const start = Date.UTC(YEAR, 0, 1);
+  const offset = new Date(start).getUTCDay();
+  const length = Math.round((Date.UTC(YEAR + 1, 0, 1) - start) / 864e5);
+  const gx = x + 52;
+  const cell = (w - 52) / 53;
+  const top = y + 30;
+  const foot = top + 7 * cell + 36;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    MONTH_SHORT.map((m, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: gx + Math.floor((Math.round((Date.UTC(YEAR, j, 1) - start) / 864e5) + offset) / 7) * cell, y: y + 16, fontFamily: MONO, fontWeight: "700", fontSize: "18", fill: KIT.dim, children: m }, m)),
+    ["mon", "wed", "fri"].map((label, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y: top + (1 + 2 * j) * cell + 12, fontFamily: MONO, fontSize: "18", fill: KIT.dim, children: label }, label)),
+    Array.from({ length }, (_, k) => {
+      const at = k + offset;
+      return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: gx + Math.floor(at / 7) * cell, y: top + at % 7 * cell, width: cell - 3, height: cell - 3, fill: shade(days[k] ?? 0), opacity: unread !== null && k > unread ? 0.35 : 1 }, k);
+    }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x + w - 160, y: foot, fontFamily: MONO, fontSize: "20", fill: KIT.dim, textAnchor: "end", children: "less" }),
+    shades.map((c, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + w - 150 + j * 24, y: foot - 17, width: "18", height: "18", fill: c, stroke: KIT.ink, strokeWidth: "1" }, c)),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: x + w - 50, y: foot, fontFamily: MONO, fontSize: "20", fill: KIT.dim, children: "more" })
+  ] });
+}
+var MONTH_SHORT = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+var KIND_COLOR = { ai: "#0A3DFF", meme: "#ff7ab8", creator: "#141414", stock: "#1d6e1d", other: "#c9c3b3" };
+var KIND_TAG = { ai: "ai", meme: "meme", creator: "creator coin", stock: "stock", other: null };
+function padsLine(pads) {
+  const total = PADS.reduce((a, p) => a + (pads?.[p] ?? 0), 0);
+  if (!pads || total === 0) return null;
+  return `launched on ${PADS.filter((p) => (pads[p] ?? 0) > 0).map((p) => `${p} ${pct6(pads[p], total)}`).join(" . ")}`;
+}
+function Kinds({ x, y, w, kinds }) {
+  const of = (k) => kinds[k] ?? 0;
+  const total = KINDS.reduce((a, k) => a + of(k), 0);
+  if (total === 0) return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x, y: y + 60, fontFamily: SANS, fontWeight: "900", fontSize: "48", fill: KIT.dim, children: "no trades" });
+  let at = x;
+  const h = 44;
+  const top = y;
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+    KINDS.map((k) => {
+      const wd = of(k) / total * w;
+      const r = /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: at, y: top, width: wd, height: h, fill: KIND_COLOR[k], stroke: KIT.ink, strokeWidth: wd > 0 ? 3 : 0 }, k);
+      at += wd;
+      return r;
+    }),
+    KINDS.filter((k) => of(k) > 0).map((k, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: x + j % 3 * (w / 3), y: top + h + 22 + Math.floor(j / 3) * 40, width: "22", height: "22", fill: KIND_COLOR[k], stroke: KIT.ink, strokeWidth: "2" }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("text", { x: x + j % 3 * (w / 3) + 32, y: top + h + 41 + Math.floor(j / 3) * 40, fontFamily: MONO, fontWeight: "700", fontSize: 21, fill: KIT.ink, children: [
+        k === "other" ? "unlisted" : k,
+        " ",
+        pct6(of(k), total)
+      ] })
+    ] }, `t${k}`))
+  ] });
+}
+function WrappedOg({ w }) {
+  const who = w.name ? words(w.name, 28) : short(w.address);
+  const { hero } = heroOf(w);
+  const rank = rankOf(w);
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("svg", { xmlns: "http://www.w3.org/2000/svg", viewBox: `0 0 ${CARD_W} ${CARD_H}`, width: CARD_W, height: CARD_H, role: "img", "aria-label": `Base Wrapped ${YEAR} for ${w.address}`, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("defs", { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(DotsPattern, {}),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("pattern", { id: "wrap-desk", width: "22", height: "22", patternUnits: "userSpaceOnUse", children: /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("circle", { cx: "11", cy: "11", r: "2.2", fill: "#ffffff", opacity: "0.22" }) })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: CARD_W, height: CARD_H, fill: KIT.blue }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { width: CARD_W, height: CARD_H, fill: "url(#wrap-desk)" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(MenuBar, { w: CARD_W }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Win, { x: 60, y: 96, w: 1060, h: 700, title: `${words(who, 24)} - ${YEAR}.wrap`, dotted: true, children: [
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("text", { x: "110", y: "200", fontFamily: SANS, fontWeight: "700", fontSize: "40", fill: KIT.dim, children: [
+        who,
+        " in ",
+        YEAR,
+        " was"
+      ] }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Selected, { x: 110, y: 360, text: w.persona, size: fit(w.persona, 1500, 110) }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: "110", y: "460", fontFamily: SANS, fontWeight: "800", fontSize: "38", fill: KIT.ink, children: w.why }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("text", { x: "104", y: "680", fontFamily: SANS, fontWeight: "900", fontSize: fit(hero, 500, 200), fill: KIT.blue, letterSpacing: "-6", children: hero }),
+      /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("text", { x: "110", y: "740", fontFamily: MONO, fontWeight: "700", fontSize: "26", fill: KIT.dim, children: [
+        w.signed !== null && w.signed > 0 ? "transactions signed" : "transfers",
+        w.lures > 0 ? ` . ${n(w.lures)} fake tokens sent to it` : ""
+      ] })
+    ] }),
+    rank ? /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Sticker, { x: 1340, y: 330, text: rank, sub: "of active wallets" }) : null,
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(FolderIcon, { x: 1250, y: 560, label: String(YEAR) }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(FolderIcon, { x: 1400, y: 560, label: "base" }),
+    /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Footer, { x: 60, y: CARD_H - 30, text: `wrap yours - ${BRAND.domain}` })
+  ] });
+}
+function WrappedFramed({ w, i, format: format2 }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(WrappedSlide, { w, i, format: format2 });
+}
+
+// src/server/wrappedCard.tsx
+var import_jsx_runtime9 = __toESM(require_jsx_runtime(), 1);
+var ADDRESS3 = /\/w\/(0x[0-9a-fA-F]{40})(?:-([1-9]|10))?(\.png|\.json)?\/?$/;
+var CACHE2 = "public, max-age=3600, s-maxage=86400";
+var escape2 = (s) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+function wrapPage(address2, origin, slide = SUMMARY) {
+  const app = `${origin}/?do=wrapped&a=${address2}`;
+  const title = `base wrapped ${YEAR} - quadra`;
+  const description = `one wallet's ${YEAR} on base: what kind of wallet it was, its busiest month, and the fake tokens sent to it. wrap any wallet free, no wallet connect.`;
+  const image = `${origin}/w/${address2}${slide === SUMMARY ? "" : `-${slide + 1}`}.png`;
+  const og = [["og:title", title], ["og:description", description], ["og:image", image], ["og:image:width", "1600"], ["og:image:height", "900"], ["og:url", `${origin}/w/${address2}`], ["og:type", "website"]].map(([p, c]) => `<meta property="${p}" content="${escape2(c)}">`).join("");
+  const tw = [["twitter:card", "summary_large_image"], ["twitter:title", title], ["twitter:description", description], ["twitter:image", image]].map(([p, c]) => `<meta name="${p}" content="${escape2(c)}">`).join("");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape2(title)}</title>${og}${tw}<meta http-equiv="refresh" content="0;url=${escape2(app)}"></head><body><a href="${escape2(app)}">open base wrapped</a></body></html>`;
+}
+var json3 = (status, body2, cache = "no-store") => new Response(JSON.stringify(body2), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache } });
+var MEMO_MS = 15 * 6e4;
+var MEMO = /* @__PURE__ */ new Map();
+function wrappedCardHandler(deps, now = Date.now, memo = MEMO) {
+  const wrap = deps.wrap ? (address2) => {
+    const key = address2.toLowerCase();
+    const hit = memo.get(key);
+    if (hit && now() - hit.at < MEMO_MS) return hit.year;
+    const year = deps.wrap(address2);
+    memo.set(key, { at: now(), year });
+    year.catch(() => memo.delete(key));
+    return year;
+  } : null;
+  return async (request) => {
+    const url = new URL(request.url);
+    const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? url.host;
+    const proto = request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
+    const origin = `${proto}://${host}`;
+    const m = ADDRESS3.exec(url.pathname);
+    if (!m) return new Response("Not a wallet address: /w/0x\u2026 (40 hex digits)", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+    const address2 = m[1];
+    const slide = m[2] ? Number(m[2]) - 1 : SUMMARY;
+    const kind = m[3];
+    if (!kind) return new Response(wrapPage(address2, origin, slide), { headers: { "content-type": "text/html; charset=utf-8", "cache-control": CACHE2 } });
+    const fallback = () => new Response(null, { status: 302, headers: { location: `${origin}/og/wrapped.png`, "cache-control": "no-store" } });
+    if (!wrap) return kind === ".json" ? json3(503, { error: "Base Wrapped waits on ALCHEMY_API_KEY in this deploy's environment." }) : fallback();
+    let w;
+    try {
+      w = await wrap(address2);
+    } catch (e) {
+      return kind === ".json" ? json3(502, { error: `The year could not be read: ${e instanceof Error ? e.message : String(e)}` }) : fallback();
+    }
+    if (kind === ".json") return json3(200, w, CACHE2);
+    const bare = !m[2];
+    const f = url.searchParams.get("f");
+    const format2 = isFormat(f) ? f : "story";
+    const svg = (0, import_server2.renderToStaticMarkup)(bare ? /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(WrappedOg, { w }) : /* @__PURE__ */ (0, import_jsx_runtime9.jsx)(WrappedFramed, { w, i: slide, format: format2 }));
+    const png = new Resvg2(svg, {
+      fitTo: { mode: "width", value: bare ? CARD_W : FORMATS[format2].w },
+      font: { loadSystemFonts: false, fontFiles: [...deps.fonts ?? fontFiles(join2(process.cwd(), "src", "server", "fonts"))], defaultFontFamily: "Inter", sansSerifFamily: "Inter", serifFamily: "Libre Baskerville", monospaceFamily: "JetBrains Mono" }
+    }).render().asPng();
+    return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": CACHE2 } });
   };
 }
 
@@ -22616,8 +24780,8 @@ function hashReport(text) {
 function isExplainSkill(value2) {
   return value2 === "verdict" || value2 === "sendcheck";
 }
-function jsonResponse(body, status = 200) {
-  return new Response(JSON.stringify(body), {
+function jsonResponse(body2, status = 200) {
+  return new Response(JSON.stringify(body2), {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }
   });
@@ -22724,7 +24888,7 @@ var BIG = "$big:";
 var replacer = (_, v) => typeof v === "bigint" ? `${BIG}${v.toString()}` : v;
 var reviver = (_, v) => typeof v === "string" && v.startsWith(BIG) ? BigInt(v.slice(BIG.length)) : v;
 function encodeState(state) {
-  const body = {
+  const body2 = {
     v: STATE_VERSION,
     syncedTo: state.syncedTo,
     coins: [...state.coins],
@@ -22733,24 +24897,24 @@ function encodeState(state) {
     quotes: [...state.quotes],
     referrers: [...state.referrers]
   };
-  return JSON.stringify(body, replacer);
+  return JSON.stringify(body2, replacer);
 }
 function decodeState(text) {
   if (text === null) return null;
-  let body;
+  let body2;
   try {
-    body = JSON.parse(text, reviver);
+    body2 = JSON.parse(text, reviver);
   } catch {
     return null;
   }
-  if (typeof body !== "object" || body === null || body.v !== STATE_VERSION || typeof body.syncedTo !== "number") return null;
+  if (typeof body2 !== "object" || body2 === null || body2.v !== STATE_VERSION || typeof body2.syncedTo !== "number") return null;
   const state = emptyState();
-  state.syncedTo = body.syncedTo;
-  for (const [k, c] of body.coins ?? []) state.coins.set(k, c);
-  for (const [k, s] of body.swaps ?? []) state.swaps.set(k, s);
-  for (const [k, t] of body.traders ?? []) state.traders.set(k, t);
-  for (const [k, q] of body.quotes ?? []) state.quotes.set(k, q);
-  for (const [k, r] of body.referrers ?? []) state.referrers.set(k, r);
+  state.syncedTo = body2.syncedTo;
+  for (const [k, c] of body2.coins ?? []) state.coins.set(k, c);
+  for (const [k, s] of body2.swaps ?? []) state.swaps.set(k, s);
+  for (const [k, t] of body2.traders ?? []) state.traders.set(k, t);
+  for (const [k, q] of body2.quotes ?? []) state.quotes.set(k, q);
+  for (const [k, r] of body2.referrers ?? []) state.referrers.set(k, r);
   return state;
 }
 function isNotFound(e) {
@@ -22994,8 +25158,8 @@ function snapshot2(state, now, head2 = null, error = null) {
     totals: {
       coins: coins.length,
       creators: creators.length,
-      trades: coins.reduce((n, c) => n + c.trades, 0),
-      trades24h: coins.reduce((n, c) => n + c.trades24h, 0)
+      trades: coins.reduce((n2, c) => n2 + c.trades, 0),
+      trades24h: coins.reduce((n2, c) => n2 + c.trades24h, 0)
     },
     coins,
     creators
@@ -23010,7 +25174,7 @@ async function readHead(rpc2) {
   if (number === null || timestamp === null) throw new Error("The Base RPC sent a latest block without a number or a time.");
   return { number, timestamp };
 }
-var hex2 = (n) => `0x${n.toString(16)}`;
+var hex3 = (n2) => `0x${n2.toString(16)}`;
 var call2 = async (rpc2, to, data) => String(await rpc2("eth_call", [{ to, data }, "latest"]));
 async function readDetail(state, rpc2, coin) {
   const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [coin.token] });
@@ -23067,7 +25231,7 @@ async function syncOnce(state, rpc2, head2, maxChunks = MAX_CHUNKS, waveSize = 1
         cursor = to + 1;
       }
       const launchSettled = await Promise.allSettled(
-        ranges.map((r) => rpc2("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], fromBlock: hex2(r.from), toBlock: hex2(r.to) }]))
+        ranges.map((r) => rpc2("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], fromBlock: hex3(r.from), toBlock: hex3(r.to) }]))
       );
       const okRanges = [];
       let waveErr = null;
@@ -23087,7 +25251,7 @@ async function syncOnce(state, rpc2, head2, maxChunks = MAX_CHUNKS, waveSize = 1
           okRanges.map(async (r) => {
             const batches = [];
             for (let i = 0; i < ids.length; i += ID_BATCH) {
-              batches.push(await rpc2("eth_getLogs", [{ address: UNISWAP_V4_POOL_MANAGER, topics: [SWAP_TOPIC, ids.slice(i, i + ID_BATCH)], fromBlock: hex2(r.from), toBlock: hex2(r.to) }]));
+              batches.push(await rpc2("eth_getLogs", [{ address: UNISWAP_V4_POOL_MANAGER, topics: [SWAP_TOPIC, ids.slice(i, i + ID_BATCH)], fromBlock: hex3(r.from), toBlock: hex3(r.to) }]));
             }
             return batches;
           })
@@ -23120,8 +25284,8 @@ async function syncOnce(state, rpc2, head2, maxChunks = MAX_CHUNKS, waveSize = 1
       const bodies = await Promise.all(batch.map((tx) => rpc2("eth_getTransactionByHash", [tx])));
       for (let j = 0; j < batch.length; j++) {
         const tx = batch[j];
-        const body = bodies[j];
-        const from = isObj(body) ? strOf(body.from) : null;
+        const body2 = bodies[j];
+        const from = isObj(body2) ? strOf(body2.from) : null;
         if (from === null) throw new Error(`The Base RPC sent no sender for transaction ${tx}.`);
         state.traders.set(tx, toChecksumAddress(from));
       }
@@ -23251,8 +25415,8 @@ function indexerHandler(deps = {}) {
       });
     }
     const snap = snapshot2(state, Math.floor(now() / 1e3), head2, error);
-    const body = path === "/coins" ? snap : { ...snap, coins: void 0 };
-    return new Response(JSON.stringify(body), {
+    const body2 = path === "/coins" ? snap : { ...snap, coins: void 0 };
+    return new Response(JSON.stringify(body2), {
       status: 200,
       headers: { "content-type": "application/json", "cache-control": cacheControl }
     });
@@ -23444,8 +25608,8 @@ function sponsor(deps) {
   const now = deps.now ?? Date.now;
   const sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const build = deps.build ?? executeBotCommand;
-  const hex3 = deps.key?.trim().replace(/^0x/, "") ?? "";
-  const account = /^[0-9a-fA-F]{64}$/.test(hex3) ? privateKeyToAccount(`0x${hex3}`) : null;
+  const hex4 = deps.key?.trim().replace(/^0x/, "") ?? "";
+  const account = /^[0-9a-fA-F]{64}$/.test(hex4) ? privateKeyToAccount(`0x${hex4}`) : null;
   let queue = Promise.resolve();
   async function send(to, data, nonce2) {
     const call3 = { from: account.address, to, data, value: "0x0" };
@@ -23536,12 +25700,12 @@ function clientIp4(request) {
 }
 function sponsorHandler(s) {
   return async (request) => {
-    const reply = (status, body2) => new Response(JSON.stringify(body2, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", ...CORS4 } });
+    const reply = (status, body3) => new Response(JSON.stringify(body3, null, 2), { status, headers: { "content-type": "application/json; charset=utf-8", ...CORS4 } });
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS4 });
     if (request.method !== "POST") return reply(405, { ok: false, error: "POST { command, feeWallet? }." });
-    const body = await request.json().catch(() => null);
-    if (!body || typeof body.command !== "string") return reply(400, { ok: false, error: "POST { command, feeWallet? }." });
-    const r = await s.launch(body.command, typeof body.feeWallet === "string" ? body.feeWallet : void 0, clientIp4(request));
+    const body2 = await request.json().catch(() => null);
+    if (!body2 || typeof body2.command !== "string") return reply(400, { ok: false, error: "POST { command, feeWallet? }." });
+    const r = await s.launch(body2.command, typeof body2.feeWallet === "string" ? body2.feeWallet : void 0, clientIp4(request));
     return reply(r.ok ? 200 : r.status, r);
   };
 }
@@ -23552,9 +25716,9 @@ function sponsorRpc(urls, fetchImpl = fetch) {
       try {
         const res = await fetchImpl(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const body = await res.json();
-        if (body.error) throw Object.assign(new Error(body.error.message ?? "refused"), { refusal: true });
-        return body.result;
+        const body2 = await res.json();
+        if (body2.error) throw Object.assign(new Error(body2.error.message ?? "refused"), { refusal: true });
+        return body2.result;
       } catch (e) {
         if (e.refusal) throw e;
         last = e;
@@ -23600,6 +25764,10 @@ function routes(env, fetchImpl = fetch, blob2 = null, indexer = {}) {
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
   const bot = botHandler();
   const keycard = keyCardHandler();
+  const alchemyKey = env.ALCHEMY_API_KEY;
+  const wrapped = wrappedCardHandler({
+    wrap: alchemyKey ? (address2) => wrappedOf(address2, { call: alchemy(alchemyKey, fetchImpl), codes: codesFrom(alchemyBatch(alchemyKey, fetchImpl)), batch: alchemyBatch(alchemyKey, fetchImpl), launched: launchedFrom(launchpad, INDEXER_PATH) }) : null
+  });
   const launcher = sponsor({
     key: env.LAUNCHER_PRIVATE_KEY,
     rpc: sponsorRpc([...env.BASE_RPC_URL ? [env.BASE_RPC_URL] : [], BASE.rpc, BASE.rpcFallback], fetchImpl),
@@ -23617,6 +25785,7 @@ function routes(env, fetchImpl = fetch, blob2 = null, indexer = {}) {
     skills: (request) => skills(asSent(request)),
     bot: (request) => bot(request),
     keycard: (request) => keycard(request),
+    wrapped: (request) => wrapped(request),
     mcp: (request) => mcp(request),
     launch: (request) => launchForYou(request),
     launchpad: (request) => launchpad(asSent(request)),
@@ -23629,7 +25798,7 @@ function routes(env, fetchImpl = fetch, blob2 = null, indexer = {}) {
 }
 
 // api/launchpad/[...path].js
-var blob = { head: (path, options) => head(path, options), get: (path, options) => get(path, options), put: (path, body, options) => put(path, body, options) };
+var blob = { head: (path, options) => head(path, options), get: (path, options) => get(path, options), put: (path, body2, options) => put(path, body2, options) };
 var handle = routes(process.env, fetch, blob).launchpad;
 function GET(request) {
   return handle(request);

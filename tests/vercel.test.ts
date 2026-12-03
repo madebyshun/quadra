@@ -121,4 +121,15 @@ describe("the request as the visitor sent it", () => {
     expect(res.status).toBe(402);
     expect(JSON.stringify(await res.json())).not.toContain("...path");
   });
+
+  it("wraps a wallet's year through Alchemy only with its key, and says what it waits on without one", async () => {
+    const A = "0x2211d1D0020DAEA8039E46Cf1367962070d77DA9";
+    const off = await routes({}, (() => Promise.reject(new Error("x"))) as unknown as typeof fetch).wrapped(new Request(`https://x/w/${A}.json`));
+    expect(off.status).toBe(503);
+    const asked: string[] = [];
+    const down = (async (url: string) => (asked.push(new URL(url).host), new Response("{}", { status: 500 }))) as unknown as typeof fetch;
+    const res = await routes({ ALCHEMY_API_KEY: "k" }, down).wrapped(new Request(`https://x/w/${A}.json`));
+    expect(res.status).toBe(502);
+    expect(asked).toContain("base-mainnet.g.alchemy.com");
+  });
 });

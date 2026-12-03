@@ -146,8 +146,8 @@ export const ECOSYSTEM_QUOTES: readonly { readonly address: string; readonly sym
   .filter((t): t is string => t !== null)
   .map((t) => ({ address: toChecksumAddress(t), symbol: BRAND.ticker.replace("$", ""), name: BRAND.name, decimals: 18 }));
 
-const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
-const MULTICALL3_ABI = [
+export const MULTICALL3 = "0xcA11bde05977b3631167028862bE2a173976CA11";
+export const MULTICALL3_ABI = [
   {
     type: "function",
     name: "aggregate3",

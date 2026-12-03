@@ -40,6 +40,8 @@ export const FUNCTIONS = [
   { file: "api/cron/index.js", route: "cron", methods: ["GET"] },
   // a Key Check link that previews itself: /k/<address> and its card /k/<address>.png (rewritten here)
   { file: "api/k/[...path].js", route: "keycard", methods: ["GET"] },
+  // Base Wrapped: /w/<address>, its card .png and its facts .json (rewritten here)
+  { file: "api/w/[...path].js", route: "wrapped", methods: ["GET"] },
 ];
 
 /** One function's text. */

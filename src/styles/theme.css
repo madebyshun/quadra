@@ -3447,6 +3447,37 @@
   border: 1px solid #777;
 }
 
+/* Base Wrapped's portrait slide: as tall as the window allows beside its controls, never a scroll (2026-12-03) */
+.win__body:has(.wrap__card) { container-type: size; }
+/* a fixed stage, so the controls below never move when the shape changes */
+.wrap__card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: max(300px, calc(100cqh - 222px));
+}
+/* the save box floats over the card, so opening it never pushes the buttons below the fold */
+.group:has(> .wrap__save) { position: relative; }
+.wrap__save {
+  position: absolute;
+  left: 50%;
+  bottom: 56px;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: min(92%, 380px);
+  border: 2px solid var(--pt-ink, #141414);
+  background: var(--pt-paper, #f4f0e6);
+  padding: 10px 12px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6);
+}
+.wrap__card > svg {
+  /* as large as the window allows in the chosen shape's own ratio (--ratio, set by the panel) */
+  display: block;
+  width: min(100%, calc(max(300px, 100cqh - 222px) * var(--ratio, 0.8)));
+  height: auto;
+  margin: 0 auto;
+}
+
 /* the desktop's name is the way home too (2026-11-04): it looks like the title, not a button */
 .home__brand-link {
   all: unset;
@@ -4006,4 +4037,24 @@
 
 .tx-toast__meta a {
   color: var(--pt-accent);
+}
+
+/* Base Wrapped's two beats: the kicker first, the reveal a moment later (a saved picture shows both) */
+.wrap__card .wrap-reveal {
+  animation: wrap-reveal 0.45s steps(6, end) 0.7s both;
+}
+@keyframes wrap-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrap__card .wrap-reveal {
+    animation: none;
+  }
 }

@@ -8,6 +8,8 @@ import { logoHandler } from "@/server/logo";
 import { weekendHandler } from "@/server/weekend";
 import { regionHandler } from "@/server/region";
 import { keyCardHandler } from "@/server/keyCard";
+import { wrappedCardHandler } from "@/server/wrappedCard";
+import { alchemy, alchemyBatch, codesFrom, launchedFrom, wrappedOf } from "@/server/wrapped";
 import { explainHandler } from "@/server/explain";
 import { indexerHandler, INDEXER_RPC, type IndexerDeps, type Rpc } from "@/server/indexer";
 import { BASE } from "@/config/chain";
@@ -94,6 +96,11 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
   const skills = apiHandler({ facilitator: creds ? cdpFacilitator(creds, fetchImpl) : null });
   const bot = botHandler();
   const keycard = keyCardHandler();
+  // Base Wrapped: the year's transfers through Alchemy, its key server-only (hard rule 14)
+  const alchemyKey = env.ALCHEMY_API_KEY;
+  const wrapped = wrappedCardHandler({
+    wrap: alchemyKey ? (address) => wrappedOf(address, { call: alchemy(alchemyKey, fetchImpl), codes: codesFrom(alchemyBatch(alchemyKey, fetchImpl)), batch: alchemyBatch(alchemyKey, fetchImpl), launched: launchedFrom(launchpad, INDEXER_PATH) }) : null,
+  });
   // launch for you: the launch wallet's key is server-only (hard rule 14); the day's count lives in the Blob store
   const launcher = sponsor({
     key: env.LAUNCHER_PRIVATE_KEY,
@@ -113,6 +120,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     skills: (request: Request) => skills(asSent(request)),
     bot: (request: Request) => bot(request),
     keycard: (request: Request) => keycard(request),
+    wrapped: (request: Request) => wrapped(request),
     mcp: (request: Request) => mcp(request),
     launch: (request: Request) => launchForYou(request),
     launchpad: (request: Request) => launchpad(asSent(request)),

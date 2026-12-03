@@ -121,6 +121,13 @@ export const OG_PAGES: readonly OgPage[] = [
     lines: ["stocks trade on base all weekend", "every call graded at the open", "data by blue agent"],
   },
   {
+    id: "wrapped",
+    path: "research / wrapped",
+    title: "base wrapped 2026 - quadra",
+    description: "any wallet's 2026 on base: the kind of wallet it was, its busiest month, and the fake tokens sent to it.",
+    lines: ["your year on base, as one card", "busiest month and token moved most", "fake tokens sent to you, counted"],
+  },
+  {
     id: "wallet",
     path: "money / wallet",
     title: "wallet - quadra",
@@ -169,6 +176,7 @@ const ALIAS: Readonly<Record<string, string>> = {
   stocks: "stocks",
   token: "markets",
   weekend: "weekend",
+  wrapped: "wrapped",
   wallet: "wallet",
   profile: "profile",
   terminal: "terminal",

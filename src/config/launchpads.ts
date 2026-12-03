@@ -165,3 +165,21 @@ export const KNOWN_LAUNCHPADS: Readonly<Record<string, { readonly id: string; re
   ...Object.fromEntries(Object.entries(FLAUNCH_CONTRACTS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }])),
   ...Object.fromEntries(Object.entries(FLAUNCH_HOOKS).map(([addr, name]) => [addr.toLowerCase(), { id: "flaunch", name }])),
 };
+
+/**
+ * Coin TEMPLATES: the implementation an EIP-1167 clone points at (`0x363d3d373d3d3d363d73 <impl> 5af4…`), each
+ * named by its verified source on Sourcify (2026-12-03, `sourcify.dev/server/v2/contract/8453/<impl>`), found
+ * while measuring what Base Wrapped's "other" held for two real wallets. The template says what a coin IS
+ * (`kind`) and which launchpad made it (`pad`); a coin that is no clone, or a clone of anything else, is neither.
+ */
+export const COIN_TEMPLATES: Readonly<Record<string, { readonly kind: "creator" | "ai" | null; readonly pad: "zora" | "virtuals"; readonly source: string }>> = {
+  "0x36853f9f48faee51bd3db15db21eb4b9038bb795": { kind: "creator", pad: "zora", source: "CreatorCoin" },
+  "0x88cc4e08c7608723f3e44e17ac669fb43b6a8313": { kind: "creator", pad: "zora", source: "CreatorCoin" },
+  "0x7cad62748ddf516cf85bc2c05c14786d84cf861c": { kind: "creator", pad: "zora", source: "ContentCoin" },
+  "0xbecae78d441fba11017bb7a8798d018b0977f76d": { kind: "creator", pad: "zora", source: "Coin" },
+  "0xca72309aaf706d290e08608b1af47943902f69b2": { kind: "creator", pad: "zora", source: "CoinV4" },
+  "0x7145f8aeef1f6510e92164038e1b6f8cb2c42cbb": { kind: null, pad: "zora", source: "Wow" },
+  "0x766e0671bbbf59370c35a8882366a2085b46eb7b": { kind: "ai", pad: "virtuals", source: "AgentToken" },
+  "0x7bab5d2e3ebde7293888b3f4c022aaaad88ae2db": { kind: "ai", pad: "virtuals", source: "AgentTokenV2" },
+  "0x950ff75579560e8f391406274790fcb8bf749aa8": { kind: "ai", pad: "virtuals", source: "AgentTokenV4" },
+};

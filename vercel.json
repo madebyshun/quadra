@@ -13,6 +13,10 @@
     "api/k/[...path].js": {
       "maxDuration": 60,
       "includeFiles": "src/server/fonts/**"
+    },
+    "api/w/[...path].js": {
+      "maxDuration": 60,
+      "includeFiles": "src/server/fonts/**"
     }
   },
   "headers": [
@@ -32,12 +36,16 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!api/|_vercel/|k/|llms\\.txt).*)",
+      "source": "/((?!api/|_vercel/|k/|w/|llms\\.txt).*)",
       "destination": "/index.html"
     },
     {
       "source": "/k/:path*",
       "destination": "/api/k/:path*"
+    },
+    {
+      "source": "/w/:path*",
+      "destination": "/api/w/:path*"
     }
   ],
   "crons": [
