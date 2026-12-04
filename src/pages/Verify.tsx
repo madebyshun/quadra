@@ -14,6 +14,7 @@ import {
   type PqVerifyResult,
 } from "@/lib/pqVerify";
 import { describe, recognize, type Recognized } from "@/lib/verify";
+import { PqShare } from "@/features/panels/PqShare";
 import { Page } from "@/pages/Page";
 import { readContractUriPq } from "@/skills/pq";
 import { Crt } from "@/ui/Crt";
@@ -349,6 +350,15 @@ export function VerifyBody() {
               <span className="crt__amber">{`INVALID — ${pqVerifyOut.reason}`}</span>
             )}
           </Crt>
+          {ADDR_RE.test(pqToken.trim()) && ((pqVerifyOut && pqVerifyOut.ok) || (pqChainCommit && typeof pqChainCommit === "object" && "root" in pqChainCommit)) ? (
+            <PqShare
+              c={{
+                token: pqToken.trim(),
+                root: pqVerifyOut && pqVerifyOut.ok ? pqVerifyOut.root : (pqChainCommit as PqCommitment).root,
+                ...(pqVerifyOut && pqVerifyOut.ok ? { verifiedLeaf: pqVerifyOut.leafIndex } : {}),
+              }}
+            />
+          ) : null}
         </>
       ) : null}
 
