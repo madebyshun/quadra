@@ -8,6 +8,7 @@ import { ethCall } from "@/skills/http";
 import { baseStocks, type BaseStock } from "@/adapters/http/markets";
 import { TRADE_CRYPTO } from "@/config/markets";
 import { messageOf } from "@/lib/errors";
+import { fromHex32, PQ_HEIGHT, PQ_SCHEME, PQ_VERSION } from "@/lib/pqVerify";
 
 /**
  * This app's own launchpad on Base (`contracts/src/LaunchFactory.sol`): the transaction a launch
@@ -29,6 +30,8 @@ export type Metadata = {
   readonly image: string;
   /** an https website, or "" */
   readonly website: string;
+  /** optional 32-byte hex Mini-XMSS root committed in ERC-7572 contractURI */
+  readonly pqRoot?: string;
 };
 
 /** Name 1–50 characters; symbol 1–11 with no spaces; description ≤ 280; links https only. */
@@ -43,6 +46,7 @@ export function metadataProblem(m: Metadata): string | null {
   if (m.description.trim().length > LIMITS.description) return `Description is over ${LIMITS.description} characters`;
   if (m.image.trim() !== "" && !HTTPS.test(m.image.trim())) return "Image must be an https:// link";
   if (m.website.trim() !== "" && !HTTPS.test(m.website.trim())) return "Website must be an https:// link";
+  if (m.pqRoot !== undefined && fromHex32(m.pqRoot) === null) return "Post-quantum root must be 32-byte hex";
   return null;
 }
 
@@ -52,10 +56,13 @@ export function metadataProblem(m: Metadata): string | null {
  * the picture (a picture in calldata and contract storage would cost tens of millions of gas).
  */
 export function contractUri(m: Metadata): string {
-  const json: Record<string, string> = { name: m.name.trim(), symbol: m.symbol.trim() };
+  const json: Record<string, unknown> = { name: m.name.trim(), symbol: m.symbol.trim() };
   if (m.description.trim()) json.description = m.description.trim();
   if (m.image.trim()) json.image = m.image.trim();
   if (m.website.trim()) json.external_link = m.website.trim();
+  if (m.pqRoot && fromHex32(m.pqRoot) !== null) {
+    json.pq = { v: PQ_VERSION, scheme: PQ_SCHEME, height: PQ_HEIGHT, root: m.pqRoot.toLowerCase() };
+  }
   const utf8 = new TextEncoder().encode(JSON.stringify(json));
   return `data:application/json;base64,${btoa(String.fromCharCode(...utf8))}`;
 }

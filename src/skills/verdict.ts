@@ -14,6 +14,7 @@ import { BRAND } from "@/brand";
 import { feePercent, LAUNCHPAD_EXPECTS } from "@/config/launchpad";
 import { poolRouter, roundTrip, type RoundTrip, type Transfer } from "@/skills/simulate";
 import { NATIVE, poolKeyOf, type LaunchPool } from "@/lib/v4swap";
+import { quantumRows, readContractUriPq } from "@/skills/pq";
 import { row, type Report, type Row, type Skill } from "@/skills/types";
 
 /**
@@ -420,7 +421,7 @@ export async function tokenVerdict(input: string, now: number): Promise<Report> 
   const launch = settled(launchOf(address));
   // every other launchpad is asked only when this app's own has no record of the token
   const pad = launch.then((l) => (l ? null : settled(launchpadOf(address, Promise.resolve(null)))));
-  const [info, security, pairs, holders, origin, trip, launchpad, value, other] = await Promise.all([
+  const [info, security, pairs, holders, origin, trip, launchpad, value, other, pq] = await Promise.all([
     settled(tokenInfo(address)).then(async (i) => i ?? (await settled(chainToken(address)))),
     settled(scan(address)),
     market,
@@ -435,6 +436,7 @@ export async function tokenVerdict(input: string, now: number): Promise<Report> 
     launch,
     launch.then((l) => (l ? settled(poolValue(l.factory, address)) : null)),
     pad,
+    launch.then((l) => (l ? readContractUriPq(address) : null)),
   ]);
   const [fee, referrer] = await Promise.all([v3FeeOf(launchpad, address), v3ReferrerOf(launchpad, address)]);
   const token = info ?? null;
@@ -448,6 +450,7 @@ export async function tokenVerdict(input: string, now: number): Promise<Report> 
     ...originRows(origin, now, other?.kind === "proven" ? other : null),
     ...poolValueRows(value),
     ...marketRows(pairs ?? null, now, stockQuote(value)),
+    ...quantumRows(address, launchpad, security, pq),
   ];
   const red = body.filter((r) => r.tone === "bad").map((r) => r.label);
   return {

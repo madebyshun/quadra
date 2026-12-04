@@ -4107,6 +4107,66 @@ function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
+// src/lib/pqVerify.ts
+var PQ_VERSION = 1;
+var PQ_SCHEME = "xmss-wots16-keccak256";
+var PQ_HEIGHT = 4;
+var PQ_DOMAIN_WOTS = "quadra.pq.wots.v1";
+var PQ_DOMAIN_LEAF = "quadra.pq.leaf.v1";
+var PQ_DOMAIN_NODE = "quadra.pq.merkle.v1";
+var WOTS_TAG = utf8(PQ_DOMAIN_WOTS);
+var LEAF_TAG = utf8(PQ_DOMAIN_LEAF);
+var NODE_TAG = utf8(PQ_DOMAIN_NODE);
+var HEX32_RE = /^0x[0-9a-f]{64}$/i;
+function fromHex32(hex2) {
+  if (!HEX32_RE.test(hex2)) return null;
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) {
+    out[i] = parseInt(hex2.slice(2 + i * 2, 4 + i * 2), 16);
+  }
+  return out;
+}
+function decodeBase64Utf8(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function parseContractUriPq(uri) {
+  const trimmed = uri.trim();
+  let jsonText;
+  const prefix = "data:application/json;base64,";
+  if (trimmed.startsWith(prefix)) {
+    try {
+      jsonText = decodeBase64Utf8(trimmed.slice(prefix.length));
+    } catch {
+      return null;
+    }
+  } else if (trimmed.startsWith("{")) {
+    jsonText = trimmed;
+  } else {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const pq = parsed.pq;
+  if (typeof pq !== "object" || pq === null) return null;
+  const rec = pq;
+  if (rec.v !== PQ_VERSION || rec.scheme !== PQ_SCHEME || rec.height !== PQ_HEIGHT) return null;
+  if (typeof rec.root !== "string" || fromHex32(rec.root) === null) return null;
+  return {
+    v: PQ_VERSION,
+    scheme: PQ_SCHEME,
+    height: PQ_HEIGHT,
+    root: rec.root.toLowerCase()
+  };
+}
+
 // src/adapters/http/launchpad.ts
 var LIMITS = { name: 50, symbol: /^\S{1,11}$/, description: 280 };
 var HTTPS = /^https:\/\/[^\s/]+\.[^\s]+$/;
@@ -4117,6 +4177,7 @@ function metadataProblem(m) {
   if (m.description.trim().length > LIMITS.description) return `Description is over ${LIMITS.description} characters`;
   if (m.image.trim() !== "" && !HTTPS.test(m.image.trim())) return "Image must be an https:// link";
   if (m.website.trim() !== "" && !HTTPS.test(m.website.trim())) return "Website must be an https:// link";
+  if (m.pqRoot !== void 0 && fromHex32(m.pqRoot) === null) return "Post-quantum root must be 32-byte hex";
   return null;
 }
 function contractUri(m) {
@@ -4124,6 +4185,9 @@ function contractUri(m) {
   if (m.description.trim()) json.description = m.description.trim();
   if (m.image.trim()) json.image = m.image.trim();
   if (m.website.trim()) json.external_link = m.website.trim();
+  if (m.pqRoot && fromHex32(m.pqRoot) !== null) {
+    json.pq = { v: PQ_VERSION, scheme: PQ_SCHEME, height: PQ_HEIGHT, root: m.pqRoot.toLowerCase() };
+  }
   const utf82 = new TextEncoder().encode(JSON.stringify(json));
   return `data:application/json;base64,${btoa(String.fromCharCode(...utf82))}`;
 }
@@ -4498,16 +4562,6 @@ var PRESETS = [
       ["MSFT", 20],
       ["GOOGL", 20],
       ["META", 20]
-    ]
-  },
-  {
-    id: "ai-on-base",
-    name: "AI on Base",
-    picks: [
-      ["VVV", 25],
-      ["VIRTUAL", 25],
-      ["CLANKER", 25],
-      ["BNKR", 25]
     ]
   }
 ];
@@ -5979,7 +6033,7 @@ function parseBasket(raw, stripped) {
   if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
   const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
   const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
-  const problem = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
+  const problem = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
   return { kind: "basket", raw, amountText, presetId: null, symbols, slippageBps, problem };
 }
 function parseTrade(raw, stripped, verb) {
@@ -7261,6 +7315,62 @@ async function roundTrip(token, route = relayQuote) {
   };
 }
 
+// src/skills/pq.ts
+var CONTRACT_URI_SELECTOR = "0xe8a3d485";
+async function readContractUriPq(token) {
+  try {
+    const raw = await ethCall(token, CONTRACT_URI_SELECTOR);
+    if (!raw || raw === "0x") return null;
+    const [uri] = decodeAbiParameters([{ type: "string" }], raw);
+    return parseContractUriPq(uri);
+  } catch {
+    return null;
+  }
+}
+var ADMIN_POWER_KEYS = [
+  "proxy",
+  "mintable",
+  "transferPausable",
+  "blacklist",
+  "ownerCanChangeBalance",
+  "takeBackOwnership"
+];
+function quantumRows(token, launchpad, security, pq) {
+  const rows = [];
+  if (launchpad) {
+    rows.push(
+      row(
+        "Quantum posture",
+        "no admin key, no mint, LP locked forever \u2014 breaking ECDSA cannot alter supply, hook, or liquidity",
+        { tone: "ok" }
+      )
+    );
+  } else if (security) {
+    const active = ADMIN_POWER_KEYS.some((k) => security[k] === "yes");
+    const allClear = ADMIN_POWER_KEYS.every((k) => security[k] === "no");
+    if (active) {
+      rows.push(
+        row(
+          "Quantum posture",
+          "contract has active admin powers \u2014 if its admin key is exposed on chain, those powers are exposed too"
+        )
+      );
+    } else if (allClear) {
+      rows.push(row("Quantum posture", "no active admin powers reported by GoPlus", { tone: "ok" }));
+    }
+  }
+  if (pq) {
+    rows.push(
+      row(
+        "Post-quantum root",
+        `${short(pq.root)} (16-leaf XMSS commitment in contractURI)`,
+        { tone: "ok", href: `/verify?token=${token}` }
+      )
+    );
+  }
+  return rows;
+}
+
 // src/skills/verdict.ts
 var LOSS_WARN = 0.08;
 var LOSS_BAD = 0.25;
@@ -7526,7 +7636,7 @@ async function tokenVerdict(input, now) {
   const market = settled(markets(address));
   const launch = settled(launchOf(address));
   const pad3 = launch.then((l) => l ? null : settled(launchpadOf(address, Promise.resolve(null))));
-  const [info, security, pairs, holders, origin, trip, launchpad, value2, other] = await Promise.all([
+  const [info, security, pairs, holders, origin, trip, launchpad, value2, other, pq] = await Promise.all([
     settled(tokenInfo(address)).then(async (i) => i ?? await settled(chainToken(address))),
     settled(scan(address)),
     market,
@@ -7539,7 +7649,8 @@ async function tokenVerdict(input, now) {
     }),
     launch,
     launch.then((l) => l ? settled(poolValue(l.factory, address)) : null),
-    pad3
+    pad3,
+    launch.then((l) => l ? readContractUriPq(address) : null)
   ]);
   const [fee, referrer] = await Promise.all([v3FeeOf(launchpad, address), v3ReferrerOf(launchpad, address)]);
   const token = info ?? null;
@@ -7552,7 +7663,8 @@ async function tokenVerdict(input, now) {
     ...holderRows(token, holders ?? null, pairs ?? null),
     ...originRows(origin, now, other?.kind === "proven" ? other : null),
     ...poolValueRows(value2),
-    ...marketRows(pairs ?? null, now, stockQuote(value2))
+    ...marketRows(pairs ?? null, now, stockQuote(value2)),
+    ...quantumRows(address, launchpad, security, pq)
   ];
   const red = body.filter((r) => r.tone === "bad").map((r) => r.label);
   return {
@@ -7697,7 +7809,7 @@ var BOT_SCHEMA = {
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
     { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
-    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
+    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
   ],
   docs: {

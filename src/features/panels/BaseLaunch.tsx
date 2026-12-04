@@ -30,6 +30,7 @@ import { assertChecksummedAddress, toChecksumAddress } from "@/lib/address";
 import { formatAmount, parseAmount } from "@/lib/amount";
 import { approveData, balanceOf, ETH, ETH_GAS_RESERVE } from "@/lib/erc20";
 import { messageOf } from "@/lib/errors";
+import { createPqBackup, generatePqSeed, type PqBackup } from "@/lib/pqSign";
 import { explorer, quoteWords, short, tokenAmount, usd } from "@/skills/format";
 import { factories, launchesBy, launchOf, pendingFees, poolValue, type PoolValue } from "@/skills/launchpad";
 import { row, type Report } from "@/skills/types";
@@ -185,6 +186,7 @@ export function reviewReport(m: Metadata, review: Review, creator: string): Repo
           ? "none"
           : `${tokenAmount(review.firstBuy, pair.decimals, 8)} ${pair.symbol}, in the same transaction, before anyone else can buy${nonEth ? " — an exact approval first" : ""}`,
       ),
+      ...(m.pqRoot ? [row("Post-quantum root", `${m.pqRoot} — 16-leaf XMSS commitment stored in contractURI`, { tone: "ok" as const })] : []),
       row("Creator", toChecksumAddress(creator), { href: explorer.address(toChecksumAddress(creator)) }),
       row("Sends to", `the launchpad ${review.factory} — checked on ${BASE.name}`, { href: explorer.address(review.factory), tone: "ok" }),
     ],
@@ -223,6 +225,8 @@ export function BaseLaunch() {
   }, [requestedPair]);
   const [firstBuy, setFirstBuy] = useState("");
   const [fee, setFee] = useState<LaunchFee>(LAUNCH_FEES[0]);
+  const [pqBackup, setPqBackup] = useState<PqBackup | null>(null);
+  const [pqSaved, setPqSaved] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -295,12 +299,43 @@ export function BaseLaunch() {
     changed();
   };
 
+  const togglePq = () => {
+    if (pqBackup) {
+      setPqBackup(null);
+      setPqSaved(false);
+      const { pqRoot: _drop, ...rest } = meta;
+      setMeta(rest);
+      changed();
+      return;
+    }
+    const created = createPqBackup(generatePqSeed(), meta.symbol.trim() || meta.name.trim() || undefined);
+    setPqBackup(created);
+    setPqSaved(false);
+    setMeta({ ...meta, pqRoot: created.root });
+    changed();
+  };
+
+  const downloadPqBackup = () => {
+    if (!pqBackup) return;
+    const slug = (meta.symbol.trim() || "key").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+    const blob = new Blob([JSON.stringify(pqBackup, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${BRAND.slug}-pq-${slug || "key"}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    setPqSaved(true);
+  };
+
   const blocker =
     "waiting" in pinned
       ? "Not deployed yet"
       : !ready
         ? "Connect a wallet first"
-        : (metadataProblem(meta) ?? ("problem" in buy ? buy.problem : null));
+        : pqBackup && !pqSaved
+          ? "Download the PQ backup file first"
+          : (metadataProblem(meta) ?? ("problem" in buy ? buy.problem : null));
 
   const onReview = async () => {
     setBusy(true);
@@ -498,6 +533,33 @@ export function BaseLaunch() {
                 <span className="unit">a trade</span>
               </div>
             ) : null}
+            <details className="group__advanced" style={{ marginTop: 8 }}>
+              <summary className="dim" style={{ cursor: "pointer" }}>
+                Advanced: Post-quantum root (optional){pqBackup ? " — attached" : ""}
+              </summary>
+              <div className="group__row" role="group" aria-label="Post-quantum root" style={{ marginTop: 8 }}>
+                <span>PQ root</span>
+                <span className="row">
+                  <button type="button" className="chip chip--mode" aria-pressed={pqBackup !== null} onClick={togglePq}>
+                    {pqBackup ? "XMSS attached (16 leaves)" : "Attach post-quantum root"}
+                  </button>
+                  {pqBackup ? (
+                    <button type="button" className="chip" onClick={downloadPqBackup}>
+                      {pqSaved ? "Backup saved — download again" : "Download PQ backup (.json)"}
+                    </button>
+                  ) : null}
+                </span>
+              </div>
+              {pqBackup ? (
+                <p className="dim">
+                  Root <code className="mono">{short(pqBackup.root)}</code> will be committed on chain in contractURI. Plaintext key file — keep it offline like cash; {BRAND.name} never stores it.
+                </p>
+              ) : (
+                <p className="dim">
+                  Commits a 16-leaf hash-based (keccak256) identity root inside contractURI so authorship can still be verified on /verify even if ECDSA fails.
+                </p>
+              )}
+            </details>
             {closed ? (
               <p className="crt__amber">{RESTRICTED_TEXT} ETH pairs work as usual.</p>
             ) : pairs.problem ? (
@@ -548,6 +610,12 @@ export function BaseLaunch() {
             <dd>{firstBuy.trim() ? `${firstBuy.trim()} ${pair.symbol}` : "none"}</dd>
             <dt>Liquidity</dt>
             <dd>Locked forever</dd>
+            {pqBackup ? (
+              <>
+                <dt>PQ root</dt>
+                <dd className="mono">{short(pqBackup.root)}</dd>
+              </>
+            ) : null}
           </dl>
         </aside>
       </div>

@@ -215,6 +215,36 @@ describe("the strings a rename must NOT touch stay literal", () => {
       literal: '"quadra.welcome.v1"',
       what: "the localStorage key the Welcome screen's \"show next time\" is kept under",
     },
+    {
+      file: "src/lib/pqVerify.ts",
+      literal: '"quadra.pq.wots.v1"',
+      what: "the post-quantum WOTS+ hash chain domain tag",
+    },
+    {
+      file: "src/lib/pqVerify.ts",
+      literal: '"quadra.pq.leaf.v1"',
+      what: "the post-quantum Merkle leaf domain tag",
+    },
+    {
+      file: "src/lib/pqVerify.ts",
+      literal: '"quadra.pq.merkle.v1"',
+      what: "the post-quantum Merkle node domain tag",
+    },
+    {
+      file: "src/lib/pqVerify.ts",
+      literal: '"quadra.pq.msg.v1"',
+      what: "the post-quantum statement digest domain tag",
+    },
+    {
+      file: "src/lib/pqSign.ts",
+      literal: '"quadra.pq.backup.v1"',
+      what: "the post-quantum key backup file format identifier",
+    },
+    {
+      file: "src/lib/pqSign.ts",
+      literal: '"quadra.pq.seed.v1"',
+      what: "the post-quantum seed derivation domain tag",
+    },
     // `quadra.pools.v1` (remembered chart pools) was RETIRED on 2026-09-30, when DexScreener
     // began naming each token's pool. Browsers may still hold it: never reuse that key for
     // another shape — pick a new one.
