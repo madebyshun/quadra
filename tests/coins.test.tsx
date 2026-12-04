@@ -323,6 +323,42 @@ describe("the Coins window", () => {
     expect(await screen.findByText(/^The launches could not be read:/)).toBeInTheDocument();
   });
 
+  it("waits for the index before showing Blockscout's failure, and shows it only when the index has nothing", async () => {
+    wallet(null);
+    const empty = { syncedTo: 1, head: 1, behind: 0, error: null, coins: [], creators: [], totals: { coins: 0, creators: 0, trades: 0, trades24h: 0 } };
+    const gated = (answer: "fail" | "empty") => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      net({ rpc: chainRoutes(), get: getRoutes({ v1: DOWN, index: (u) => (answer === "empty" && u === "/api/launchpad/coins" ? empty : undefined) }) });
+      const base = globalThis.fetch;
+      vi.stubGlobal("fetch", (u: string, i?: RequestInit) => (String(u) === "/api/launchpad/coins" ? gate.then(() => (answer === "fail" ? Promise.reject(new Error("down")) : base(u, i))) : base(u, i)));
+      return () => release();
+    };
+    try {
+      for (const answer of ["fail", "empty"] as const) {
+        const release = gated(answer);
+        const m = mount("/?do=coins");
+        await act(async () => {});
+        await act(async () => {});
+        expect(screen.queryByText(/^The launches could not be read:/)).toBeNull();
+        release();
+        expect(await screen.findByText(/^The launches could not be read:/)).toBeInTheDocument();
+        m.unmount();
+        vi.unstubAllGlobals();
+        // unmounted before the index answers: nothing is set
+        const late = gated(answer);
+        const n = mount("/?do=coins");
+        await act(async () => {});
+        n.unmount();
+        late();
+        await act(async () => {});
+        vi.unstubAllGlobals();
+      }
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows at most the newest few", async () => {
     wallet(null);
     const many = copy(LX.blockscoutFactoryLogs) as { items: { topics: string[] }[] };

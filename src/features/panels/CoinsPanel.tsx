@@ -679,6 +679,9 @@ export function CoinsPanel() {
     let indexedComplete = false;
     let logLaunches: Launch[] = [];
     let logComplete = false;
+    // "pending" until the index answers; a Blockscout failure is shown only once the index has failed too
+    let indexState: "pending" | "ok" | "failed" = "pending";
+    let logProblem: string | null = null;
     const known = new Map<string, Listed>();
     const usdOf = sharedQuoteUsd();
 
@@ -748,9 +751,15 @@ export function CoinsPanel() {
     };
     // the index shows at once; a coin launched since it was stored joins when Blockscout answers
     launchpadCoinsThen(fromIndex)
-      .then(fromIndex)
+      .then((idx) => {
+        indexState = "ok";
+        fromIndex(idx);
+        if (alive && idx.coins.length === 0 && logProblem !== null) setList({ problem: logProblem });
+      })
       .catch(() => {
         // Index server absent or unavailable; launchesBy below handles full discovery.
+        indexState = "failed";
+        if (alive && logProblem !== null) setList({ problem: logProblem });
       });
 
     launchesBy(null).then(
@@ -763,7 +772,8 @@ export function CoinsPanel() {
       },
       (e: unknown) => {
         if (!alive) return;
-        if (indexedCoins.length === 0) setList({ problem: messageOf(e) });
+        logProblem = messageOf(e);
+        if (indexedCoins.length === 0 && indexState !== "pending") setList({ problem: logProblem });
       },
     );
 
