@@ -318,7 +318,7 @@ export const FEATURES: readonly Feature[] = [
   { id: "computer", title: "My Computer", blurb: "everything else: tools, games, settings", window: "My Computer" },
   { id: "folder-research", title: "Research", blurb: "radar, markets, profiles, Base apps", window: "Research" },
   { id: "folder-money", title: "Money", blurb: "treasury basket, bridge", window: "Money" },
-  { id: "folder-launchpad", title: "Launchpad", blurb: "the leaderboard, your Base card", window: "Launchpad" },
+  { id: "folder-launchpad", title: "Launchpad", blurb: "tokenized stocks, the leaderboard, your Base card", window: "Launchpad" },
   { id: "folder-games", title: "Games", blurb: "real mines, and trophies", window: "Games" },
   { id: "folder-agents", title: "Agents", blurb: "tools your AI agent can use", window: "Agents" },
   { id: "control", title: "Control Panel", blurb: "desktop pattern, sound, screen saver", window: "Control Panel" },
@@ -416,7 +416,7 @@ export const FOLDERS: Readonly<Record<FolderId, readonly WindowId[]>> = {
   computer: ["folder-research", "folder-money", "folder-launchpad", "folder-games", "terminal", "taskmgr", "control", "readme", "soon"],
   "folder-research": ["research", "explore"],
   "folder-money": ["basket", "bridge"],
-  "folder-launchpad": ["leaderboard", "card"],
+  "folder-launchpad": ["stocks", "leaderboard", "card"],
   "folder-games": ["rugsweeper", "achievements"],
   "folder-agents": ["mcp", "x402", "api", "docs", "verify"],
 };
