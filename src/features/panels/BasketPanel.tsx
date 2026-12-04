@@ -1,6 +1,6 @@
 import { useBasketRecovery } from "@/features/panels/useBasketRecovery";
 import { RebalancePreview } from "@/features/panels/RebalancePreview";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { baseStocks, spots, type BaseStock } from "@/adapters/http/markets";
 import { quoteSwap, type SwapQuote } from "@/adapters/http/relay";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
@@ -8,7 +8,7 @@ import { TRADE_CRYPTO } from "@/config/markets";
 import { RELAY_PAIRS } from "@/config/routes";
 import { sameAddress } from "@/lib/address";
 import { formatAmount, parseAmount } from "@/lib/amount";
-import { basketProblem, MIN_TOP_UP_LEG, PRESETS, split, topUp, weightsNow, type BasketAsset, type Leg } from "@/lib/basket";
+import { basketProblem, MAX_LEGS, MIN_TOP_UP_LEG, PRESETS, split, topUp, weightsNow, type BasketAsset, type Leg } from "@/lib/basket";
 import { allowance, approveData, balanceOf, type Asset } from "@/lib/erc20";
 import { buyData, buyWithPermitData, deadlineFrom, routerLeg, signPermit, totalOf, type RouterLeg } from "@/lib/basketRouter";
 import { messageOf } from "@/lib/errors";
@@ -86,10 +86,10 @@ const asAsset = (a: BasketAsset): Asset => ({ kind: "erc20", address: a.address,
 const impactOf = (q: SwapQuote) => (q.impact === null ? null : Math.abs(Number(q.impact)));
 
 /** Every asset a basket may hold, by symbol (upper-cased): Coinbase's stocks by ticker and symbol, and the verified crypto (crypto wins bare ticker collisions like VVV vs Valvoline VVVc). */
-export function catalog(stocks: ReadonlyMap<string, BaseStock>): Map<string, BasketAsset & { readonly paused: boolean }> {
-  const out = new Map<string, BasketAsset & { readonly paused: boolean }>();
+export function catalog(stocks: ReadonlyMap<string, BaseStock>): Map<string, BasketAsset & { readonly paused: boolean; readonly name?: string }> {
+  const out = new Map<string, BasketAsset & { readonly paused: boolean; readonly name?: string }>();
   for (const [ticker, s] of stocks) {
-    const a = { symbol: s.symbol, address: s.address, decimals: s.decimals, kind: "stock" as const, paused: transfersPaused(s) };
+    const a = { symbol: s.symbol, address: s.address, decimals: s.decimals, kind: "stock" as const, name: s.name, paused: transfersPaused(s) };
     out.set(ticker.toUpperCase(), a);
     out.set(s.symbol.toUpperCase(), a);
   }
@@ -97,8 +97,104 @@ export function catalog(stocks: ReadonlyMap<string, BaseStock>): Map<string, Bas
   return out;
 }
 
-export function BasketPanel() {
-  const { wallet, signingProvider } = useWalletSession();
+function BasketAssetInput({ index, value, options, disabled, onChange, onNext }: {
+  index: number;
+  value: string;
+  options: readonly (BasketAsset & { name?: string })[];
+  disabled: boolean;
+  onChange: (symbol: string) => void;
+  onNext: () => void;
+}) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const query = value.trim().toUpperCase();
+  const matches = useMemo(() => options
+    .filter((asset) => asset.symbol.toUpperCase().includes(query) || asset.name?.toUpperCase().includes(query))
+    .sort((a, b) => Number(b.symbol.toUpperCase().startsWith(query)) - Number(a.symbol.toUpperCase().startsWith(query)))
+    .slice(0, 6), [options, query]);
+  const expanded = open && !disabled;
+  const select = (symbol: string) => {
+    onChange(symbol);
+    setOpen(false);
+    onNext();
+  };
+
+  return (
+    <div className="bk__asset-picker">
+      <input
+        className="field bk__sym-input"
+        aria-label={`Asset ${index + 1}`}
+        data-asset-index={index}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls={id}
+        aria-expanded={expanded}
+        aria-activedescendant={expanded && matches[active] ? `${id}-${active}` : undefined}
+        autoComplete="off"
+        spellCheck={false}
+        disabled={disabled}
+        value={value}
+        placeholder="Ticker"
+        onFocus={() => { setOpen(true); setActive(-1); }}
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onChange={(event) => {
+          onChange(event.currentTarget.value);
+          setActive(-1);
+          setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && expanded) {
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+          } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            setOpen(true);
+            if (matches.length) setActive((previous) => event.key === "ArrowDown"
+              ? (previous + 1) % matches.length
+              : (previous <= 0 ? matches.length - 1 : previous - 1));
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            const pick = expanded ? matches[active] : undefined;
+            if (pick) select(pick.symbol);
+            else {
+              setOpen(false);
+              onNext();
+            }
+          }
+        }}
+      />
+      {expanded ? (
+        <div className="bk__asset-menu">
+          <ul id={id} role="listbox" aria-label="Matching assets">
+            {matches.map((asset, position) => (
+              <li
+                id={`${id}-${position}`}
+                key={asset.address}
+                role="option"
+                aria-selected={active === position}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => select(asset.symbol)}
+              >
+                <span className="mono">{asset.symbol}</span>
+                <span>{asset.name ?? "Base crypto"}</span>
+              </li>
+            ))}
+          </ul>
+          {!matches.length ? <p role="status">{options.length ? "No matching assets." : "No assets available yet."}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function BasketPanel({ requestedAsset, onAssetHandled }: {
+  requestedAsset?: string | null;
+  onAssetHandled?: () => void;
+} = {}) {
+  const { wallet, signingProvider, connectInjected } = useWalletSession();
   const openWindow = useOpenWindow();
   const closed = useStocksClosed();
   const [list, setList] = useState<ReturnType<typeof catalog> | { readonly problem: string } | null>(null);
@@ -110,6 +206,7 @@ export function BasketPanel() {
   const [heldRefresh, setHeldRefresh] = useState(0);
   const [heldProblem, setHeldProblem] = useState(false);
   const [amount, setAmount] = useState("");
+  const [activeAllocationRow, setActiveAllocationRow] = useState<number | null>(null);
   const [top, setTop] = useState(false);
   const [held, setHeld] = useState<readonly bigint[] | null>(null);
   const [review, setReview] = useState<{ readonly priced: readonly Priced[]; readonly balance: bigint; readonly at: number } | null>(null);
@@ -147,11 +244,19 @@ export function BasketPanel() {
   }, []);
 
   // the basket as typed, resolved against the catalog — an unknown symbol is a problem, never a guess
+  const assetOptions = useMemo(() => {
+    if (!list || "problem" in list) return [];
+    return [...new Map([...list.values()]
+      .filter((asset) => !asset.paused && (!closed || asset.kind === "crypto"))
+      .map((asset) => [asset.address.toLowerCase(), asset])).values()];
+  }, [list, closed]);
+
   const resolved = useMemo((): { readonly legs: readonly Leg[]; readonly problem: string | null } => {
     if (list === null) return { legs: [], problem: "Reading Coinbase's list of stocks…" };
     if ("problem" in list) return { legs: [], problem: `Coinbase's list of stocks could not be read: ${list.problem}` };
     const legs: Leg[] = [];
     for (const r of rows) {
+      if (!r.symbol.trim()) return { legs: [], problem: "Enter an asset for each row." };
       const a = list.get(r.symbol.trim().toUpperCase());
       if (!a) return { legs: [], problem: `${r.symbol.trim() || "An empty row"} is not a Coinbase stock or a listed token on ${BASE.name}.` };
       if (a.paused) return { legs: [], problem: `${a.symbol}'s transfers are paused by its issuer — it cannot be bought now.` };
@@ -433,10 +538,120 @@ export function BasketPanel() {
     setStrengthProgress(null);
   };
 
+  const compositionRef = useRef<HTMLElement>(null);
+  const [assetNotice, setAssetNotice] = useState("");
+  const handledAsset = useRef<string | null>(null);
+  const pendingWeightFocus = useRef<number | null>(null);
+  useEffect(() => {
+    if (!requestedAsset) {
+      handledAsset.current = null;
+      return;
+    }
+    if (!list || purchaseLocked || handledAsset.current === requestedAsset) return;
+    handledAsset.current = requestedAsset;
+    const asset = assetOptions.find((option) => option.address.toLowerCase() === requestedAsset.toLowerCase());
+    if (!asset || "problem" in list) {
+      setAssetNotice("This asset is unavailable in Treasury Basket.");
+    } else {
+      const existing = rows.findIndex((row) => list.get(row.symbol.trim().toUpperCase())?.address.toLowerCase() === asset.address.toLowerCase());
+      const empty = rows.findIndex((row) => !row.symbol.trim() && !row.weight.trim());
+      if (existing >= 0) {
+        compositionRef.current?.querySelector<HTMLInputElement>(`[data-weight-index="${existing}"]`)?.focus();
+        setAssetNotice(`${asset.symbol} is already in this basket.`);
+      } else if (rows.length >= MAX_LEGS && empty < 0) {
+        setAssetNotice(`This basket holds up to ${MAX_LEGS} assets. Remove one to add ${asset.symbol}.`);
+      } else {
+        edit();
+        pendingWeightFocus.current = empty >= 0 ? empty : rows.length;
+        const added = { symbol: asset.symbol, weight: "" };
+        setRows((current) => empty >= 0
+          ? current.map((row, index) => index === empty ? added : row)
+          : [...current, added]);
+        setAssetNotice(`${asset.symbol} added. Enter its weight.`);
+      }
+    }
+    onAssetHandled?.();
+  }, [requestedAsset, list, purchaseLocked, assetOptions, rows, onAssetHandled]);
+
+  useLayoutEffect(() => {
+    if (pendingWeightFocus.current === null) return;
+    compositionRef.current?.querySelector<HTMLInputElement>(`[data-weight-index="${pendingWeightFocus.current}"]`)?.focus();
+    pendingWeightFocus.current = null;
+  }, [rows]);
+  const pendingAssetFocus = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (pendingAssetFocus.current === null) return;
+    compositionRef.current?.querySelector<HTMLInputElement>(`[data-asset-index="${pendingAssetFocus.current}"]`)?.focus();
+    pendingAssetFocus.current = null;
+  }, [rows.length]);
+  const allocationMeterRef = useRef<HTMLDivElement>(null);
+  const allocationDrag = useRef<{ x: number; weight: number; width: number; changed: boolean; lastWeight: number; pairTotal: number } | null>(null);
+  const [draggingAllocation, setDraggingAllocation] = useState(false);
+  const [focusedBoundary, setFocusedBoundary] = useState<number | null>(null);
+  const [hoveredBoundary, setHoveredBoundary] = useState<number | null>(null);
+  const weightEdit = useRef<{ index: number; weights: readonly number[] } | null>(null);
+  const updateWeight = (index: number, input: string) => {
+    const baseline = weightEdit.current?.index === index ? weightEdit.current.weights : null;
+    const requested = Number(input);
+    edit();
+    setRows((current) => {
+      if (!baseline || current.length !== baseline.length || !Number.isInteger(requested) || requested < 1 || requested > 100) {
+        return current.map((row, i) => i === index ? { ...row, weight: input } : row);
+      }
+      const selected = Math.min(requested, 101 - current.length);
+      const remaining = 101 - current.length - selected;
+      const previousRemaining = baseline.reduce((sum, weight, i) => sum + (i === index ? 0 : weight - 1), 0);
+      let cumulative = 0;
+      return current.map((row, i) => {
+        if (i === index) return { ...row, weight: String(selected) };
+        const before = Math.round(remaining * cumulative / previousRemaining);
+        cumulative += baseline[i]! - 1;
+        return { ...row, weight: String(1 + Math.round(remaining * cumulative / previousRemaining) - before) };
+      });
+    });
+  };
   const totalWeight = rows.reduce((s, r) => s + (Number.isFinite(Number(r.weight)) ? Number(r.weight) : 0), 0);
   const weightRounded = Math.round(totalWeight * 100) / 100;
   const amountNum = Number(amount);
   const hasValidAmount = amount.trim() !== "" && Number.isFinite(amountNum) && amountNum > 0;
+  const allocation = rows.map((row, index) => {
+    const weight = Number(row.weight);
+    return { index, symbol: row.symbol.trim(), weight: Number.isFinite(weight) && weight > 0 ? weight : 0 };
+  }).filter(({ symbol, weight }) => symbol && weight > 0);
+  const allocatedWeight = allocation.reduce((sum, item) => sum + item.weight, 0);
+  const allocationScale = 100;
+  const overAllocated = totalWeight > 100;
+  const showAllocationAmounts = hasValidAmount && !overAllocated;
+  const unallocated = Math.max(0, 100 - allocatedWeight);
+  const allWeightsPositive = allocation.length === rows.length && allocation.length > 0;
+  let cumulativeWeight = 0;
+  const scaledWeights = allWeightsPositive ? allocation.map(({ weight }) => {
+    const previous = Math.round(100 * cumulativeWeight / allocatedWeight);
+    cumulativeWeight += weight;
+    return Math.round(100 * cumulativeWeight / allocatedWeight) - previous;
+  }) : [];
+  const canFitWeights = !purchaseLocked && weightRounded !== 100 && scaledWeights.length > 0 && scaledWeights.every((weight) => weight > 0);
+  const resizeAllocation = (leftIndex: number, rightIndex: number, pairTotal: number, next: number) => {
+    const leftWeight = Math.max(1, Math.min(pairTotal - 1, Math.round(next)));
+    if (leftWeight === (allocationDrag.current?.lastWeight ?? Number(rows[leftIndex]?.weight))) return;
+    if (allocationDrag.current) allocationDrag.current.lastWeight = leftWeight;
+    if (!allocationDrag.current?.changed) {
+      edit();
+      if (allocationDrag.current) allocationDrag.current.changed = true;
+    }
+    setRows((current) => current.map((row, index) => {
+      if (index === leftIndex) return { ...row, weight: String(leftWeight) };
+      if (index === rightIndex) return { ...row, weight: String(pairTotal - leftWeight) };
+      return row;
+    }));
+  };
+  let boundaryWeight = 0;
+  const allocationHandles = allocation.slice(0, -1).map((left, index) => {
+    boundaryWeight += left.weight;
+    return { left, right: allocation[index + 1]!, position: boundaryWeight / allocationScale * 100 };
+  });
+  const currentBoundary = allocationHandles.find(({ left }) => left.index === (draggingAllocation ? focusedBoundary : hoveredBoundary ?? focusedBoundary));
+  const canDragAllocation = !purchaseLocked && !overAllocated && allWeightsPositive && allocation.every(({ weight }) => Number.isInteger(weight));
   const activeCount = rows.filter((r) => r.symbol.trim() !== "").length;
   const canBatch = batch.capability === "supported" || batch.capability === "ready";
   const execMode = canBatch ? "1 SIGN" : CONTRACTS.basketRouter ? "1 TX" : "STEP";
@@ -449,15 +664,15 @@ export function BasketPanel() {
     setRows(rows.map((r, i) => ({ ...r, weight: String(base + (i < rem ? 1 : 0)) })));
   };
 
-  const QUICK_AMOUNTS = ["10", "25", "50", "100"] as const;
+  const QUICK_AMOUNTS = ["10", "25", "50", "100", "1000", "10000"] as const;
 
   return (
     <div className="stack basket">
       <header className="mk__hero">
         <div>
           <p className="mk__eyebrow">BASE 8453 / TREASURY BASKET</p>
-          <h3 className="mk__title">Own a mix in one go.</h3>
-          <p className="mk__sub">Self-custody stocks and crypto on Base — every asset lands directly in your wallet, no index token, no basket fee.</p>
+          <h3 className="mk__title">Treasury Basket</h3>
+          <p className="mk__sub">Build a basket of tokenized stocks on Base. Each asset lands directly in your wallet.</p>
         </div>
         <dl className="mk__kpis">
           <div className="mk__kpi">
@@ -475,8 +690,8 @@ export function BasketPanel() {
         </dl>
       </header>
 
-      <div className="mk__strip" role="group" aria-label="Preset baskets">
-        <span className="mk__strip-tag">PRESETS</span>
+      <div className="mk__strip" role="group" aria-label="Stock basket presets">
+        <span className="mk__strip-tag">STOCK PRESETS</span>
         {PRESETS.map((p) => (
           <button
             key={p.name}
@@ -495,7 +710,6 @@ export function BasketPanel() {
             <span className="dim" aria-hidden="true">{p.picks.length}</span>
           </button>
         ))}
-        <span className="dim">Presets are starting points, not advice.</span>
       </div>
 
       {closed ? <p className="crt__amber">{RESTRICTED_TEXT} A basket of crypto only still works.</p> : null}
@@ -523,11 +737,11 @@ export function BasketPanel() {
       ) : null}
 
       <div className="bk__grid">
-        <section className="stack" aria-label="Basket composition">
+        <section ref={compositionRef} className="stack" aria-label="Basket composition">
           <div className="mk__dir-head">
             <h3>{name.trim() || "My basket"}</h3>
             <div className="mk__actions">
-              <span className={Math.round(totalWeight) === 100 ? "badge badge--ok" : "badge badge--warn"}>
+              <span className={weightRounded === 100 ? "badge badge--ok" : "badge badge--warn"}>
                 {weightRounded}% / 100%
               </span>
               <button type="button" className="chip" disabled={purchaseLocked || rows.length === 0} onClick={equalSplit}>
@@ -537,16 +751,33 @@ export function BasketPanel() {
                 type="button"
                 className="chip chip--mode"
                 aria-label="Add an asset"
-                disabled={purchaseLocked}
+                title={rows.length >= MAX_LEGS ? `A basket holds up to ${MAX_LEGS} assets` : undefined}
+                disabled={purchaseLocked || rows.length >= MAX_LEGS}
                 onClick={() => {
                   edit();
-                  setRows([...rows, { symbol: "", weight: "" }]);
+                  pendingAssetFocus.current = rows.length;
+                  setRows((current) => [...current, { symbol: "", weight: "" }]);
                 }}
               >
                 + Add asset
               </button>
             </div>
           </div>
+
+          {assetNotice ? <p className="bk__allocation-note dim" role="status">{assetNotice}</p> : null}
+          {rows.length > 0 && weightRounded !== 100 ? (
+            <div className="bk__allocation-correction">
+              <p className="bk__allocation-note mono" role="status">
+                {weightRounded > 100 ? "Reduce" : "Add"} {Math.abs(100 - weightRounded).toFixed(2).replace(/\.?0+$/, "")} percentage points to reach 100%.
+              </p>
+              {canFitWeights ? (
+                <button type="button" className="chip" title="Scale all weights proportionally, rounded to whole percentages" onClick={() => {
+                  edit();
+                  setRows(rows.map((row, index) => ({ ...row, weight: String(scaledWeights[index]) })));
+                }}>Fit to 100%</button>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="mk__table-wrap">
             <table className="mk__table">
@@ -555,7 +786,7 @@ export function BasketPanel() {
                   <th>Asset</th>
                   <th className="num">Weight</th>
                   <th className="num">USDC</th>
-                  <th className="num"></th>
+                  <th className="num" scope="col"><span className="sr-only">Remove</span></th>
                 </tr>
               </thead>
               <tbody role="list" aria-label="Assets and weights">
@@ -564,21 +795,29 @@ export function BasketPanel() {
                   const meta = list && !("problem" in list) ? list.get(sym) : undefined;
                   const w = Number(r.weight);
                   const pct = Number.isFinite(w) && w > 0 ? w : 0;
-                  const shareUsd = hasValidAmount ? (amountNum * pct) / 100 : null;
+                  const shareUsd = showAllocationAmounts ? (amountNum * pct) / 100 : null;
                   return (
-                    <tr key={i} role="listitem">
+                    <tr
+                      key={i}
+                      role="listitem"
+                      data-allocation-active={(activeAllocationRow === i || currentBoundary?.left.index === i || currentBoundary?.right.index === i) || undefined}
+                      onMouseEnter={() => setActiveAllocationRow(i)}
+                      onMouseLeave={(event) => {
+                        if (!event.currentTarget.contains(document.activeElement)) setActiveAllocationRow(null);
+                      }}
+                    >
                       <td>
                         <div className="bk__asset-cell">
-                          <input
-                            className="field bk__sym-input"
-                            aria-label={`Asset ${i + 1}`}
-                            disabled={purchaseLocked}
+                          <BasketAssetInput
+                            index={i}
                             value={r.symbol}
-                            placeholder="NVDA, cbBTC…"
-                            onChange={(e) => {
+                            options={assetOptions}
+                            disabled={purchaseLocked}
+                            onChange={(symbol) => {
                               edit();
-                              setRows(rows.map((x, j) => (j === i ? { ...x, symbol: e.target.value } : x)));
+                              setRows((current) => current.map((row, index) => index === i ? { ...row, symbol } : row));
                             }}
+                            onNext={() => compositionRef.current?.querySelector<HTMLInputElement>(`[data-weight-index="${i}"]`)?.focus()}
                           />
                           {meta ? <span className="mk__tag">{meta.kind === "stock" ? "STOCK" : "CRYPTO"}</span> : null}
                         </div>
@@ -588,19 +827,38 @@ export function BasketPanel() {
                           <input
                             className="field bk__wt-input"
                             aria-label={`Weight ${i + 1}`}
+                            data-weight-index={i}
+                            onFocus={() => {
+                              setActiveAllocationRow(i);
+                              weightEdit.current = rows.length > 1 && totalWeight === 100 &&
+                                rows.every((row, index) => (index === i || row.symbol.trim()) && Number.isInteger(Number(row.weight)) && Number(row.weight) >= (index === i ? 0 : 1))
+                                ? { index: i, weights: rows.map((row) => Number(row.weight)) }
+                                : null;
+                            }}
+                            onBlur={() => {
+                              setActiveAllocationRow(null);
+                              weightEdit.current = null;
+                            }}
                             disabled={purchaseLocked}
                             inputMode="numeric"
+                            placeholder="0"
                             value={r.weight}
-                            onChange={(e) => {
-                              edit();
-                              setRows(rows.map((x, j) => (j === i ? { ...x, weight: e.target.value } : x)));
+                            aria-invalid={r.weight !== "" && (!Number.isInteger(w) || w < 1 || w > 100)}
+                            title="Up or Down adjusts by 1%. Hold Shift for 5%. A balanced basket redistributes the other weights."
+                            onKeyDown={(event) => {
+                              if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                              event.preventDefault();
+                              const step = (event.shiftKey ? 5 : 1) * (event.key === "ArrowUp" ? 1 : -1);
+                              const weight = String(Math.max(1, Math.min(100, (Number.isFinite(w) ? Math.round(w) : 0) + step)));
+                              if (weight !== r.weight) updateWeight(i, weight);
                             }}
+                            onChange={(e) => updateWeight(i, e.currentTarget.value)}
                           />
                           <span className="dim">%</span>
                         </div>
                       </td>
                       <td className="num mono">
-                        {shareUsd !== null ? `$${shareUsd.toFixed(2)}` : <span className="dim">—</span>}
+                        {shareUsd !== null ? usd(shareUsd) : <span className="dim">—</span>}
                         {now && resolved.legs[i] ? <div className="bk__now dim">now {now[i]}%</div> : null}
                       </td>
                       <td className="num">
@@ -623,6 +881,7 @@ export function BasketPanel() {
               </tbody>
             </table>
           </div>
+          {showAllocationAmounts ? <p className="bk__allocation-note dim">Estimated USDC per asset, before quotes.</p> : null}
         </section>
 
         <aside className="mk__trade-box" aria-label="Buy basket">
@@ -663,10 +922,100 @@ export function BasketPanel() {
                   setAmount(preset);
                 }}
               >
-                ${preset}
+                ${Number(preset).toLocaleString("en-US")}
               </button>
             ))}
           </div>
+
+          <section className="bk__allocation" aria-label="Target allocation">
+            <div className="bk__allocation-head">
+              <h5>Target allocation</h5>
+              <span className="mono">{allocation.length} {allocation.length === 1 ? "asset" : "assets"}{unallocated > 0 && allocation.length > 0 ? ` / ${Number(unallocated.toFixed(2))}% unallocated` : ""}</span>
+            </div>
+            <div className="bk__allocation-chart" data-dragging={draggingAllocation || undefined} data-overallocated={overAllocated || undefined}>
+              <div className="bk__allocation-track">
+                <div ref={allocationMeterRef} className="bk__allocation-meter" aria-hidden="true">
+                  {allocation.map(({ index, weight }) => (
+                    <div
+                      key={index}
+                      className="bk__allocation-segment"
+                      data-active={activeAllocationRow === index || undefined}
+                      style={{ flexBasis: `${weight / allocationScale * 100}%` }}
+                    />
+                  ))}
+                </div>
+                {canDragAllocation ? allocationHandles.map(({ left, right, position }) => {
+                  const pairTotal = left.weight + right.weight;
+                  if (pairTotal <= 2) return null;
+                  const setWeight = (weight: number) => resizeAllocation(left.index, right.index, pairTotal, weight);
+                  return (
+                    <button
+                      key={left.index}
+                      type="button"
+                      role="slider"
+                      className="bk__allocation-handle"
+                      style={{ left: `${position}%`, width: `min(24px, ${Math.min(left.weight, right.weight) / allocationScale * 100}%)` }}
+                      onFocus={() => setFocusedBoundary(left.index)}
+                      onBlur={() => setFocusedBoundary(null)}
+                      onPointerEnter={() => setHoveredBoundary(left.index)}
+                      onPointerLeave={() => setHoveredBoundary(null)}
+                      aria-label={`Adjust ${left.symbol} and ${right.symbol} allocation`}
+                      aria-valuemin={1}
+                      aria-valuemax={pairTotal - 1}
+                      aria-valuenow={left.weight}
+                      aria-valuetext={`${left.symbol} ${left.weight}%, ${right.symbol} ${right.weight}%`}
+                      title={`${left.symbol} ${left.weight}% / ${right.symbol} ${right.weight}%`}
+                      onPointerDown={(event) => {
+                        const width = allocationMeterRef.current?.getBoundingClientRect().width;
+                        if (event.button !== 0 || !width) return;
+                        event.currentTarget.focus({ preventScroll: true });
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                        allocationDrag.current = { x: event.clientX, weight: left.weight, width, changed: false, lastWeight: left.weight, pairTotal };
+                        setDraggingAllocation(true);
+                      }}
+                      onPointerMove={(event) => {
+                        const drag = allocationDrag.current;
+                        if (!drag || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                        resizeAllocation(left.index, right.index, drag.pairTotal, drag.weight + (event.clientX - drag.x) / drag.width * allocationScale);
+                      }}
+                      onLostPointerCapture={() => {
+                        allocationDrag.current = null;
+                        setDraggingAllocation(false);
+                      }}
+                      onKeyDown={(event) => {
+                        const step = event.shiftKey ? 5 : 1;
+                        const keys: Record<string, number> = {
+                          ArrowLeft: left.weight - step, ArrowDown: left.weight - step,
+                          ArrowRight: left.weight + step, ArrowUp: left.weight + step,
+                          Home: 1, End: pairTotal - 1,
+                        };
+                        if (keys[event.key] === undefined) return;
+                        event.preventDefault();
+                        setWeight(keys[event.key]!);
+                      }}
+                    />
+                  );
+                }) : null}
+              </div>
+              <div className="bk__allocation-axis mono">
+                {[0, 0.25, 0.5, 0.75, 1].map((position) => (
+                  <span key={position}>{Number((allocationScale * position).toFixed(2))}%</span>
+                ))}
+              </div>
+            </div>
+            {canDragAllocation && allocationHandles.some(({ left, right }) => left.weight + right.weight > 2) ? (
+              <div className="bk__allocation-readout mono" aria-hidden="true">
+                {currentBoundary ? (
+                  <span className="bk__allocation-pair" style={{ "--bk-boundary": `${currentBoundary.position}%` } as CSSProperties}>
+                    {currentBoundary.left.symbol} {currentBoundary.left.weight}% / {currentBoundary.right.symbol} {currentBoundary.right.weight}%
+                  </span>
+                ) : <span>Drag a divider to adjust adjacent weights.</span>}
+              </div>
+            ) : null}
+            {overAllocated ? (
+              <p className="bk__allocation-note mono" role="status">Over 100%. Adjust weights to preview USDC amounts.</p>
+            ) : allocation.length === 0 ? <p className="dim">Set an asset weight to see its allocation.</p> : null}
+          </section>
 
           {held && held.some((v) => v > 0n) ? (
             <label className="check">
@@ -706,7 +1055,11 @@ export function BasketPanel() {
             </div>
           ) : null}
 
-          {review === null ? (
+          {review === null && !ready && !resolved.problem ? (
+            <Gel className="mf__cta" disabled={purchaseLocked} onClick={() => (openWindow ? openWindow("wallet") : void connectInjected())}>
+              Connect wallet
+            </Gel>
+          ) : review === null ? (
             <Gel className="mf__cta" onClick={() => void onReview()} disabled={blocker !== null || purchaseLocked}>
               {busy ? "Quoting each asset…" : (blocker ?? "Quote the basket")}
             </Gel>

@@ -80,7 +80,7 @@ export const BOT_SCHEMA = {
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
     { example: "swap 0.01 ETH to " + TK + "", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
-    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
+    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." },
   ],
   docs: {

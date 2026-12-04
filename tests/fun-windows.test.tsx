@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { OpenWindowProvider } from "@/features/openWindow";
 import { SoonPanel } from "@/features/panels/FolderPanel";
 import { RugsweeperPanel, SIZE } from "@/features/panels/RugsweeperPanel";
@@ -52,7 +52,7 @@ describe("SoonPanel", () => {
         <SoonPanel />
       </OpenWindowProvider>,
     );
-    const items = screen.getAllByRole("button");
+    const items = within(screen.getByRole("list", { name: "Programs not switched on yet" })).getAllByRole("button");
     expect(items.length).toBe(registry.comingSoon().length);
     fireEvent.click(items[0]!);
     expect(open).not.toHaveBeenCalled();
@@ -63,11 +63,16 @@ describe("SoonPanel", () => {
     expect(open).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(items[1]!, { key: "Enter" });
     expect(open).toHaveBeenLastCalledWith(registry.comingSoon()[1]!.id);
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(open).toHaveBeenLastCalledWith(registry.comingSoon()[0]!.id);
   });
   it("opens nothing outside the desktop", () => {
     render(<SoonPanel />);
-    fireEvent.doubleClick(screen.getAllByRole("button")[0]!);
-    fireEvent.keyDown(screen.getAllByRole("button")[0]!, { key: "Enter" });
+    const firstItem = within(screen.getByRole("list", { name: "Programs not switched on yet" })).getAllByRole("button")[0]!;
+    fireEvent.doubleClick(firstItem);
+    fireEvent.keyDown(firstItem, { key: "Enter" });
   });
   it("says nothing is waiting when every flag is on", () => {
     vi.mocked(registry.comingSoon).mockReturnValueOnce([]);

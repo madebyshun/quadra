@@ -20,6 +20,7 @@ export type FeatureId =
   | "coins"
   | "stocks"
   | "profile"
+  | "media"
   | "taskmgr"
   | "trash"
   | "soon"
@@ -73,7 +74,12 @@ export type DocPage = {
 export type TokenWindowId = `token:${string}`;
 
 /** Every id a desktop window can hold: a feature, a doc page, or a per-token window. */
-export type WindowId = FeatureId | DocId | TokenWindowId;
+export type MediaWindowId = `media:${number}`;
+export type WindowId = FeatureId | DocId | TokenWindowId | MediaWindowId;
+
+export function isMediaWindow(id: string): id is MediaWindowId {
+  return /^media:[1-9]\d*$/.test(id);
+}
 
 const TOKEN_LABELS = new Map<string, string>();
 
@@ -315,6 +321,7 @@ export const FEATURES: readonly Feature[] = [
     The desktop's furniture (2026-10-21, the owner: "sắp xếp lại thư mục" — put things in folders).
     Folders hold THIS app's programs only; no flag, because a folder is never the thing that is off.
   */
+  { id: "media", title: "Media Player", blurb: `watch ${BRAND.name} clips and open videos from this device`, window: "Media Player" },
   { id: "computer", title: "My Computer", blurb: "everything else: tools, games, settings", window: "My Computer" },
   { id: "folder-research", title: "Research", blurb: "radar, markets, profiles, Base apps", window: "Research" },
   { id: "folder-money", title: "Money", blurb: "treasury basket, bridge", window: "Money" },
@@ -343,7 +350,7 @@ export const DOC_PAGES: readonly DocPage[] = [
   {
     id: "verify",
     title: "Verify",
-    blurb: "check any link",
+    blurb: "verify links & post-quantum proofs",
     window: "Verify",
     path: "/verify",
   },
@@ -355,7 +362,7 @@ const DOCS_BY_ID = new Map<string, DocPage>(DOC_PAGES.map((d) => [d.id, d]));
 /** Resolve `?do=` to a feature, or null for the desktop. Unknown ids are null. */
 export function resolveFeature(raw: string | null): Feature | null {
   if (!raw) return null;
-  return BY_ID.get(raw) ?? null;
+  return BY_ID.get(isMediaWindow(raw) ? "media" : raw) ?? null;
 }
 
 /** Resolve an id to a doc page, or null if it is not one. */
@@ -369,6 +376,7 @@ export function resolveDoc(raw: string | null): DocPage | null {
  * taskbar cannot disagree about what a window is called.
  */
 export function windowTitle(id: WindowId): string {
+  if (isMediaWindow(id)) return `Media Player ${id.slice(6)}`;
   if (isTokenWindow(id)) {
     const addr = tokenAddressOf(id);
     const label = TOKEN_LABELS.get(addr.toLowerCase());
@@ -413,7 +421,7 @@ export function comingSoon(): readonly Feature[] {
 export const ALIAS_FEATURES: ReadonlySet<FeatureId> = new Set<FeatureId>(["trade"]);
 
 export const FOLDERS: Readonly<Record<FolderId, readonly WindowId[]>> = {
-  computer: ["folder-research", "folder-money", "folder-launchpad", "folder-games", "terminal", "taskmgr", "control", "readme", "soon"],
+  computer: ["folder-research", "folder-money", "folder-launchpad", "folder-games", "media", "terminal", "taskmgr", "control", "readme", "soon"],
   "folder-research": ["research", "explore"],
   "folder-money": ["basket", "bridge"],
   "folder-launchpad": ["stocks", "leaderboard", "card"],
@@ -459,7 +467,7 @@ export function folderOf(id: WindowId): FolderId | null {
  * The desktop's icons since 2026-10-29: Check, Coins, Launch and Wallet — one door for each thing the app
  * does — then Agents and My Computer, which holds the rest. The Trash keeps its corner (`CORNER`).
  */
-export const DESKTOP: readonly WindowId[] = ["markets", "stocks", "send", "swap", "safety", "weekend", "coins", "launch", "chat", "profile", "wrapped", "wallet", "folder-agents", "computer"];
+export const DESKTOP: readonly WindowId[] = ["markets", "stocks", "send", "swap", "safety", "weekend", "coins", "launch", "chat", "profile", "wrapped", "wallet", "folder-agents", "computer", "media"];
 
 export function desktopItems(): readonly Entry[] {
   return DESKTOP.filter(shown).map(entryOf);

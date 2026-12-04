@@ -78,8 +78,7 @@ Open items (review 2026-11-26):
 
 ## 4 / vvv in quadra today
 
-- VVV `0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf` (18 decimals, read on chain) is in Trade's crypto list and
-  the "AI on Base" Treasury Basket preset.
+- VVV `0xacfE6019Ed1A7Dc6f7B508C02d1b04ec88cC21bf` (18 decimals, read on chain) is in Trade's crypto list and can be added manually to a Treasury Basket.
 - Launch pairs: VVV is offered as a pair only once the quote admin enables it on LaunchFactoryV3
   (`setQuote`, the owner's transaction, after `scripts/quote-ticks.ts` prints the tick).
 - Fees a VVV-paired coin pays to the protocol arrive at the FeeRouter in VVV and are swept to the treasury by

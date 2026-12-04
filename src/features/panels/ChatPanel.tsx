@@ -158,7 +158,7 @@ export function ChatPanel() {
     if (/^\/?(help|hi|hello)$/.test(lower)) {
       return pushMsg({
         role: "bot",
-        text: "commands i run on Base 8453 (EN / VI):\n- launch <Name> $<TICKER> with <ETH|NVDAc|TSLAc> [1%|3%] [firstBuy]\n- swap <amt|all> <from> to <to>  |  buy $10 NVDAc  |  buy " + TK + " with 0.01 ETH  |  sell my NVDAc\n- buy $<usdc> NVDAc + TSLAc + AAPLc  (1-tx basket, 0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)\n- send <amt|all> <ETH|USDC|token> to <0x... or name.base.eth>\n- price <" + TK + "|NVDAc|ETH|0x...>  |  check <" + TK + "|0x...>\n- balance [token]  |  fees (my launches)  |  collect <0xTokenAddress>",
+        text: "commands i run on Base 8453 (EN / VI):\n- launch <Name> $<TICKER> with <ETH|NVDAc|TSLAc> [1%|3%] [firstBuy]\n- swap <amt|all> <from> to <to>  |  buy $10 NVDAc  |  buy " + TK + " with 0.01 ETH  |  sell my NVDAc\n- buy $<usdc> NVDAc + TSLAc + AAPLc  (1-tx basket, 0% basket fee; presets: mag7, mag7-btc, ai)\n- send <amt|all> <ETH|USDC|token> to <0x... or name.base.eth>\n- price <" + TK + "|NVDAc|ETH|0x...>  |  check <" + TK + "|0x...>\n- balance [token]  |  fees (my launches)  |  collect <0xTokenAddress>",
         chips: QUICK_PROMPTS.slice(0, 6),
       });
     }

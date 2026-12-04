@@ -3,7 +3,6 @@ import { act, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { decodeFunctionData, erc20Abi } from "viem";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
-import { TRADE_CRYPTO } from "@/config/markets";
 import { ROUTER_ABI } from "@/lib/basketRouter";
 import { RELAY } from "@/config/routes";
 import { forgetCatalog, parseBaseStocks } from "@/adapters/http/markets";
@@ -148,7 +147,7 @@ async function basket(rows: readonly (readonly [string, string])[]) {
   }
 }
 
-const cta = () => screen.getByRole("button", { name: /Quote the basket|Quoting|Connect|Enter how much|Buy the (basket|rest)|Not enough|cannot be bought|weights add|Add at least|is not a|Reading|transfers are paused|not offered|could not be read/ });
+const cta = () => screen.getByRole("button", { name: /Quote the basket|Quoting|Connect|Enter how much|Enter an asset|Buy the (basket|rest)|Not enough|cannot be bought|weights add|Add at least|is not a|Reading|transfers are paused|not offered|could not be read/ });
 
 describe("a basket's arithmetic", () => {
   const asset = (n: number) => ({ symbol: `A${n}`, address: `0x${String(n).padStart(40, "0")}`, decimals: 8, kind: "stock" as const });
@@ -246,16 +245,11 @@ describe("the Treasury Basket window", () => {
     expect(cta()).toHaveTextContent("AMZN is not a Coinbase stock or a listed token on Base.");
     await userEvent.click(screen.getByRole("button", { name: "AI compute" }));
     expect(screen.getByLabelText("Asset 1")).toHaveValue("NVDA");
-    await userEvent.click(screen.getByRole("button", { name: "AI on Base" }));
-    expect(screen.getByRole("heading", { name: "Buy AI on Base" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Asset 1")).toHaveValue("VVV");
-    expect(screen.getByLabelText("Asset 2")).toHaveValue("VIRTUAL");
-    expect(screen.getByLabelText("Asset 3")).toHaveValue("CLANKER");
-    expect(screen.getByLabelText("Asset 4")).toHaveValue("BNKR");
-    const aiPreset = PRESETS.find((p) => p.id === "ai-on-base")!;
-    expect(aiPreset.picks.every(([sym]) => TRADE_CRYPTO.some((c) => c.symbol.toUpperCase() === sym.toUpperCase()))).toBe(true);
+    expect(screen.queryByRole("button", { name: "AI on Base" })).not.toBeInTheDocument();
+    expect(PRESETS.map((preset) => preset.id)).toEqual(["mag7", "mag7-btc", "ai"]);
     await basket([["NVDA", "100"]]);
-    expect(cta()).toHaveTextContent("Connect a wallet first");
+    expect(cta()).toHaveTextContent("Connect wallet");
+    expect(cta()).toBeEnabled();
   });
 
   it("refuses a symbol it does not know, a paused stock, weights that do not add up, and says the list could not be read", async () => {
@@ -271,7 +265,13 @@ describe("the Treasury Basket window", () => {
     expect(cta()).toHaveTextContent("The weights add up to 60%, not 100%.");
     await basket([]);
     await userEvent.click(screen.getByRole("button", { name: "Add an asset" }));
-    expect(cta()).toHaveTextContent("An empty row is not a Coinbase stock");
+    expect(cta()).toHaveTextContent("Enter an asset for each row.");
+    expect(screen.getByLabelText("Asset 1")).toHaveFocus();
+    await userEvent.keyboard("NVDA{Enter}100");
+    expect(screen.getByLabelText("Asset 1")).toHaveValue("NVDA");
+    expect(screen.getByLabelText("Weight 1")).toHaveValue("100");
+    await userEvent.keyboard("{Shift>}{ArrowDown}{/Shift}{ArrowUp}");
+    expect(screen.getByLabelText("Weight 1")).toHaveValue("96");
   });
 
   it("says Coinbase's list could not be read", async () => {

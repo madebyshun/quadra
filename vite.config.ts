@@ -58,7 +58,24 @@ function devRoutes(): Plugin {
       /** Robinhood's stock prices, which send no CORS header — `src/server/stocks.ts`. */
       server.middlewares.use(STOCKS_PATH, asMiddleware(STOCKS_PATH, stocksHandler()));
       /** GeckoTerminal's candles, cached and shared across tabs — `src/server/charts.ts`. */
-      server.middlewares.use(CHARTS_PATH, asMiddleware(CHARTS_PATH, chartsHandler()));
+      const readChart = chartsHandler();
+      server.middlewares.use(CHARTS_PATH, asMiddleware(CHARTS_PATH, async (request) => {
+        const response = await readChart(request);
+        const url = new URL(request.url);
+        if (response.status !== 429 || url.pathname !== `${CHARTS_PATH}/ohlcv`) return response;
+        // Local IPs can be rate-limited even when the shared production cache has the candles.
+        try {
+          const shared = await fetch(new URL(url.pathname + url.search, "https://quadracomputer.xyz"), {
+            headers: { "x-quadra": "1" },
+            signal: AbortSignal.timeout(5_000),
+            redirect: "error",
+          });
+          if (shared.ok) return shared;
+        } catch {
+          // Keep the local rate-limit response if the shared cache cannot be reached.
+        }
+        return response;
+      }));
       /** A token's logo for the share card, from this origin — `src/server/logo.ts`. */
       server.middlewares.use(LOGO_PATH, asMiddleware(LOGO_PATH, logoHandler()));
       /** Blue Agent's weekend record, which sends no CORS header — `src/server/weekend.ts`. */

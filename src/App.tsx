@@ -7,7 +7,7 @@ import { Desktop } from "@/features/Desktop";
 import { FeaturePanel } from "@/features/FeaturePanel";
 import { DocWindow } from "@/features/DocWindow";
 import { TokenWindow } from "@/features/panels/TokenWindow";
-import { comingSoon, folderItems, isFolder, isTokenWindow, resolveDoc, resolveFeature, tokenAddressOf, tokenWindowId, windowTitle, type WindowId } from "@/features/registry";
+import { comingSoon, folderItems, isFolder, isMediaWindow, isTokenWindow, resolveDoc, resolveFeature, tokenAddressOf, tokenWindowId, windowTitle, type WindowId } from "@/features/registry";
 import { Window } from "@/ui/Window";
 import { Taskbar } from "@/ui/Taskbar";
 import { Docs } from "@/pages/Docs";
@@ -99,6 +99,11 @@ function compactFolderHeight(id: WindowId): number | null {
 }
 
 function openAction(id: WindowId): { type: "open"; id: WindowId; origin: Origin; height: number } {
+  if (id === "media" || isMediaWindow(id)) {
+    const frame = centeredOrigin(window.innerWidth, window.innerHeight, DEFAULT_HEIGHT);
+    const height = Math.min(pageHeight(window.innerHeight), Math.ceil(((frame.width ?? 480) - 40) * 9 / 16) + 156);
+    return { type: "open", id, origin: centeredOrigin(window.innerWidth, window.innerHeight, height), height };
+  }
   const tokenWin = isTokenWindow(id);
   const tall = tokenWin || TALL_PANELS.has(id);
   const folderH = compactFolderHeight(id);
@@ -150,6 +155,11 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
   const forceIntro = params.get("intro") === "explore";
   const [state, dispatch] = useReducer(reduceWindows, EMPTY_STATE);
   const openedFromUrl = useRef(false);
+  const mediaCount = useRef(0);
+  const nextMediaId = useCallback((): WindowId => {
+    const count = ++mediaCount.current;
+    return count === 1 ? "media" : `media:${count}`;
+  }, []);
   const syncingInitial = useRef(false);
   // decided once, on the first render: never replay intro when returning from /docs, /api, /verify, or /about
   const [intro, setIntro] = useState(() =>
@@ -184,9 +194,9 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
     const initial = resolveFeature(raw) ?? resolveDoc(raw);
     if (initial) {
       syncingInitial.current = true;
-      dispatch(openAction(initial.id));
+      dispatch(openAction(initial.id === "media" ? nextMediaId() : initial.id));
     }
-  }, [params]);
+  }, [nextMediaId, params]);
 
   const topId = topWindowId(state);
   /**
@@ -200,7 +210,7 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
   /** set by Home: the next sync writes the bare page, whatever the router still reports (it lags a transition) */
   const homing = useRef(false);
 
-  const WINDOW_SCOPED_PARAMS = ["t", "s", "a", "pair", "tab", "sort", "q", "c"] as const;
+  const WINDOW_SCOPED_PARAMS = ["t", "s", "a", "pair", "tab", "sort", "q", "c", "basketAsset"] as const;
 
   useEffect(() => {
     if (syncingInitial.current) {
@@ -214,7 +224,7 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
     }
     const current = params.get("do");
     const currentT = params.get("t")?.toLowerCase() ?? null;
-    const expectedDo = topId ? (isTokenWindow(topId) ? "token" : topId) : null;
+    const expectedDo = topId ? (isTokenWindow(topId) ? "token" : isMediaWindow(topId) ? "media" : topId) : null;
     const expectedT = topId && isTokenWindow(topId) ? tokenAddressOf(topId).toLowerCase() : null;
     const hasPending = Object.keys(pending.current).length > 0;
     if (expectedDo === current && (!expectedT || expectedT === currentT) && !hasPending) return;
@@ -236,7 +246,7 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
       }
       for (const [k, v] of Object.entries(pending.current)) next.set(k, v);
       pending.current = {};
-      next.set("do", topId);
+      next.set("do", isMediaWindow(topId) ? "media" : topId);
     }
     setParams(next, { replace: true });
   }, [topId, params, setParams]);
@@ -258,10 +268,18 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
         next.delete("t");
         setParams(next, { replace: true });
       }
-      dispatch(openAction(id));
+      dispatch(openAction(id === "media" ? nextMediaId() : id));
     },
-    [params, setParams],
+    [nextMediaId, params, setParams],
   );
+  const consumeBasketAsset = useCallback(() => {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("basketAsset");
+      return next;
+    }, { replace: true });
+  }, [setParams]);
+
   /** Open a window with what it should show — its parameters go into the URL, where it reads them. */
   const openWith = useCallback(
     (id: WindowId, extra: Readonly<Record<string, string>> = {}) => {
@@ -276,9 +294,9 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
           { replace: true },
         );
       }
-      dispatch(openAction(id));
+      dispatch(openAction(id === "media" ? nextMediaId() : id));
     },
-    [setParams],
+    [nextMediaId, setParams],
   );
   const showDesktop = useCallback(() => dispatch({ type: "minimizeAll" }), []);
   /**
@@ -333,7 +351,11 @@ function Home({ introPlayed, onIntroDone }: { introPlayed: boolean; onIntroDone:
             ) : doc ? (
               <DocWindow id={doc.id} />
             ) : (
-              <FeaturePanel feature={resolveFeature(w.id)!} />
+              <FeaturePanel
+                feature={resolveFeature(w.id)!}
+                basketAsset={w.id === "basket" && topId === "basket" && params.get("do") === "basket" ? params.get("basketAsset") : null}
+                onBasketAssetHandled={consumeBasketAsset}
+              />
             )}
           </Window>
         );

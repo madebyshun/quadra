@@ -2,12 +2,14 @@ import { Link } from "react-router-dom";
 import { BRAND } from "@/brand";
 import { BASE } from "@/config/chain";
 import { LAUNCHPAD_PATH, mainUrl } from "@/lib/surface";
+import { Icon } from "@/ui/icons";
 
-export type SitePage = "launchpad" | "about" | "docs" | "developers" | "builders";
+export type SitePage = "launchpad" | "stocks" | "about" | "docs" | "developers" | "builders";
 
 const SITE_LINKS: readonly { readonly id: SitePage; readonly label: string; readonly path: string }[] = [
   { id: "launchpad", label: "Launchpad", path: LAUNCHPAD_PATH },
   { id: "about", label: "About", path: "/about" },
+  { id: "stocks", label: "Stocks", path: `${LAUNCHPAD_PATH}/stocks` },
   { id: "docs", label: "Docs", path: "/docs" },
   { id: "developers", label: "Developers", path: "/developers" },
   { id: "builders", label: "Builders", path: "/builders" },
@@ -25,6 +27,7 @@ export function SiteHeader({
   isSubdomain = false,
   brandTo,
   launchpadTo = LAUNCHPAD_PATH,
+  stocksTo = `${LAUNCHPAD_PATH}/stocks`,
 }: {
   current: SitePage;
   id?: string;
@@ -33,6 +36,7 @@ export function SiteHeader({
   isSubdomain?: boolean;
   brandTo?: string;
   launchpadTo?: string;
+  stocksTo?: string;
 }) {
   const logoTarget = brandTo ?? launchpadTo;
   const activeClass = (page: SitePage) => (current === page ? "site__nav-active" : undefined);
@@ -46,14 +50,15 @@ export function SiteHeader({
       <nav aria-label={navLabel}>
         {SITE_LINKS.map((item) => {
           const isActive = current === item.id;
-          if (item.id === "launchpad") {
+          if (item.id === "launchpad" || item.id === "stocks") {
             return (
               <Link
                 key={item.id}
-                to={launchpadTo}
+                to={item.id === "stocks" ? stocksTo : launchpadTo}
                 className={activeClass(item.id)}
                 aria-current={isActive ? "page" : undefined}
               >
+                {item.id === "stocks" ? <span className="site__nav-icon" aria-hidden="true"><Icon id="stocks" /></span> : null}
                 {item.label}
               </Link>
             );

@@ -307,7 +307,7 @@ function parseBasket(raw: string, stripped: string): ParsedChatBasket {
   const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
   const problem =
     symbols.length < 2
-      ? "List 2–10 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)."
+      ? "List 2–10 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai)."
       : symbols.length > MAX_LEGS
         ? `A basket takes at most ${MAX_LEGS} tokens.`
         : uniqueLower.size !== symbols.length

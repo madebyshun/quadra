@@ -194,12 +194,13 @@ export function LaunchpadApp({
     <OpenWindowProvider open={openWindow}>
       <div className="about lp">
         <SiteHeader
-          current="launchpad"
+          current={normPath === launchpadPath(basePath, "stocks") ? "stocks" : "launchpad"}
           id="launchpad-top"
           navLabel="Launchpad navigation"
           isSubdomain={isSubdomain}
           brandTo={launchesTo}
           launchpadTo={launchesTo}
+          stocksTo={stocksTo}
         />
 
         {/* Keep CoinsPanel mounted across Launchpad tab switches so returning to Launches is 0ms instant. */}

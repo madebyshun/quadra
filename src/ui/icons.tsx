@@ -1,4 +1,4 @@
-import type { FeatureId } from "@/features/registry";
+import { isMediaWindow, type FeatureId, type MediaWindowId } from "@/features/registry";
 
 /**
  * One hand-written 24x24 glyph per menu entry, drawn in the Mac OS 8 colour icon style
@@ -168,6 +168,14 @@ const GLYPHS: Record<IconId, JSX.Element> = {
         <rect x="7.6" y="15.8" width="5.6" height="1.4" rx="0.5" />
       </g>
     </>
+  ),
+  media: (
+    <g>
+      <rect x="2.5" y="4.5" width="19" height="15" fill="#dedbf3" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="5" y="7" width="14" height="9" fill="#2422cf" />
+      <path d="M10 8.5v6l5-3z" fill="#fffdf6" />
+      <path d="M6 17.8h12" stroke="currentColor" />
+    </g>
   ),
   taskmgr: (
     <>
@@ -590,8 +598,8 @@ const GLYPHS: Record<IconId, JSX.Element> = {
   ),
 };
 
-export function Icon({ id }: { id: IconId | `token:${string}` }) {
-  const key: IconId = id.startsWith("token:") ? "coins" : (id as IconId);
+export function Icon({ id }: { id: IconId | `token:${string}` | MediaWindowId }) {
+  const key: IconId = id.startsWith("token:") ? "coins" : isMediaWindow(id) ? "media" : (id as IconId);
   return (
     <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true">
       {GLYPHS[key]}

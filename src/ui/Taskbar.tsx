@@ -222,10 +222,11 @@ export function Taskbar({ windows, onToggle, onStart, onHome, onOpenFeature }: T
                     }}
                   >
                     <span className="menu__check" aria-hidden="true">
-                      {w.focused ? "✓" : ""}
+                      {w.focused ? "✓" : w.minimized ? "−" : ""}
                     </span>
                     <Icon id={w.id as WindowId} />
-                    <span>{w.title}</span>
+                    <span className="menu__window-name">{w.title}</span>
+                    {w.minimized && <span className="menu__window-state">Minimized</span>}
                   </button>
                 </li>
               ))}

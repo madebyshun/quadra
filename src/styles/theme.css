@@ -1267,10 +1267,11 @@
 }
 
 /* a window put away: its name dimmed, as the Mac OS dims a hidden application */
-.menu__item--hidden span:last-child {
+.menu__item--hidden .menu__window-name {
   color: var(--xp-ink-dim);
 }
-.menu__item--hidden:hover span:last-child {
+.menu__item--hidden:hover .menu__window-name,
+.menu__item--hidden:focus-visible .menu__window-name {
   color: #ccc;
 }
 

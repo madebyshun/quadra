@@ -1,3 +1,4 @@
+import { MediaPlayerPanel } from "@/features/panels/MediaPlayerPanel";
 import type { ReactNode } from "react";
 import type { Feature } from "@/features/registry";
 import { FEATURES, isEnabled } from "@/features/registry";
@@ -102,8 +103,9 @@ const BUILT: Partial<Record<Feature["id"], () => ReactNode>> = {
   launch: () => <LaunchPanel />,
   chat: () => <ChatPanel />,
   coins: () => <CoinsPanel />,
-  stocks: () => <StocksLaunchPanel />,
+  stocks: () => <StocksLaunchPanel desktop />,
   taskmgr: () => <TaskManagerPanel />,
+  media: () => <MediaPlayerPanel />,
   trash: () => <TrashPanel />,
   soon: () => <SoonPanel />,
   rugsweeper: () => <RugsweeperPanel />,
@@ -172,7 +174,11 @@ export function notBuiltNotice(title: string, waitingOn: string | undefined): st
   return waitingOn ? `${opening} It is waiting on ${waitingOn}` : opening;
 }
 
-export function FeaturePanel({ feature }: { feature: Feature }) {
+export function FeaturePanel({ feature, basketAsset, onBasketAssetHandled }: {
+  feature: Feature;
+  basketAsset?: string | null;
+  onBasketAssetHandled?: () => void;
+}) {
   const on = isEnabled(feature);
   const built = BUILT[feature.id];
   const lede = EXPLAIN[feature.id];
@@ -187,6 +193,8 @@ export function FeaturePanel({ feature }: { feature: Feature }) {
             {feature.title} is not switched on. Nothing here will move money.
           </span>
         </Crt>
+      ) : feature.id === "basket" ? (
+        <BasketPanel requestedAsset={basketAsset ?? null} {...(onBasketAssetHandled ? { onAssetHandled: onBasketAssetHandled } : {})} />
       ) : built ? (
         built()
       ) : (

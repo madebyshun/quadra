@@ -83,7 +83,7 @@ export const X_POSTS = [
     first: "one basket.",
     second: "one transaction.",
     specs: ["up to 10 assets / 0% basket fee", "no wrapper / self-custody"],
-    note: ["MAG7, AI compute, or AI on Base", "straight into your own wallet."],
+    note: ["MAG7, AI compute, or MAG7 + Bitcoin", "straight into your own wallet."],
   },
   {
     id: "check",
@@ -215,7 +215,7 @@ export function XPost({ post, artwork = MACHINE }: { post: (typeof X_POSTS)[numb
           <path d="M46 116h212l38 36h446v62H46z" fill="#ece8df" />
           <rect x="46" y="394" width="696" height="52" stroke="none" />
           <path d="M46 116h212l38 36h446v294H46z" fill="none" />
-          <text x="78" y="192" fontFamily={MONO} fontSize="22" fill={INK} stroke="none">AI COMPUTE / MAG7 / AI ON BASE</text>
+          <text x="78" y="192" fontFamily={MONO} fontSize="22" fill={INK} stroke="none">AI COMPUTE / MAG7 / MAG7 + BTC</text>
           <rect x="78" y="242" width="252" height="52" fill={BLUE} stroke="none" />
           <rect x="342" y="242" width="124" height="52" fill={PAPER} stroke={BLUE} strokeWidth="3" />
           <rect x="478" y="242" width="114" height="52" fill={PAPER} stroke={BLUE} strokeWidth="3" />

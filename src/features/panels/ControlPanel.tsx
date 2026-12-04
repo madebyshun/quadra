@@ -39,8 +39,9 @@ export function ControlPanel() {
 
   return (
     <div className="control stack">
+      <p className="control__note">Settings apply immediately and are saved in this browser.</p>
       <fieldset className="control__group">
-        <legend>Desktop Pattern</legend>
+        <legend>Desktop appearance</legend>
         <div className="control__papers" role="radiogroup" aria-label="Desktop pattern">
           {WALLPAPERS.map((w) => (
             <label key={w.id} className="control__paper">
@@ -132,7 +133,8 @@ export function ControlPanel() {
       </fieldset>
 
       <fieldset className="control__group">
-        <legend>Screen Saver</legend>
+        <legend>Motion &amp; screen saver</legend>
+        <p className="control__note">Halftone Motion follows your device’s reduced motion setting.</p>
         <label className="control__row">
           <input type="checkbox" checked={saver} onChange={(e) => setSaverOn(e.target.checked)} />
           Show Base's blocks when the machine is idle

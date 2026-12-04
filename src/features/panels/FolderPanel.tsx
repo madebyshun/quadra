@@ -13,6 +13,7 @@ import { BASE } from "@/config/chain";
 export function Explorer({ label, items, dim = false, empty }: { label: string; items: readonly Entry[]; dim?: boolean; empty: string }) {
   const open = useOpenWindow();
   const [selected, setSelected] = useState<string | null>(null);
+  const [view, setView] = useState<"icons" | "list">("icons");
   const picked = items.find((e) => e.id === selected) ?? null;
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, entry: Entry) => {
     if (e.key !== "Enter") return;
@@ -21,17 +22,20 @@ export function Explorer({ label, items, dim = false, empty }: { label: string; 
   };
   return (
     <div className="explorer">
-      <div className="explorer__menu" aria-hidden="true">
+      <div className="explorer__menu explorer__toolbar">
         <span>
           {items.length} item{items.length === 1 ? "" : "s"}
         </span>
         <span>on {BASE.name}</span>
-        <span>no key held</span>
+        <div className="coins__seg" role="group" aria-label="Folder view">
+          <button type="button" className="coins__seg-btn" aria-pressed={view === "icons"} onClick={() => setView("icons")}>Icons</button>
+          <button type="button" className="coins__seg-btn" aria-pressed={view === "list"} onClick={() => setView("list")}>List</button>
+        </div>
       </div>
       {items.length === 0 ? (
         <p className="explorer__empty">{empty}</p>
       ) : (
-        <ul className="explorer__grid" aria-label={label}>
+        <ul className={view === "list" ? "explorer__grid explorer__grid--list" : "explorer__grid"} aria-label={label}>
           {items.map((e) => (
             <li key={e.id}>
               <button
@@ -47,16 +51,22 @@ export function Explorer({ label, items, dim = false, empty }: { label: string; 
                   <Icon id={e.id} />
                 </span>
                 <span className="explorer__label">{e.title}</span>
+                {view === "list" && <span className="explorer__description">{e.blurb}</span>}
               </button>
             </li>
           ))}
         </ul>
       )}
-      <div className="explorer__status" role="status">
-        <span>
-          {items.length} object{items.length === 1 ? "" : "s"}
-        </span>
-        <span className="explorer__blurb">{picked ? `${picked.title} — ${picked.blurb}` : "Double-click to open"}</span>
+      <div className="explorer__status explorer__actions">
+        <div className="explorer__folder-status" role="status">
+          <span>{items.length} object{items.length === 1 ? "" : "s"}</span>
+          {items.length > 0 && (
+            <span className="explorer__blurb">{picked ? `${picked.title} — ${picked.blurb}` : "Select an item to open it"}</span>
+          )}
+        </div>
+        {items.length > 0 && (
+          <button type="button" className="chip" disabled={!picked || !open} onClick={() => picked && open?.(picked.id)}>Open</button>
+        )}
       </div>
     </div>
   );
