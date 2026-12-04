@@ -35,6 +35,9 @@ vi.mock("@/lib/connectors", () => ({
   coinbaseProvider: (...args: unknown[]) => coinbaseProvider(...args),
 }));
 
+// the treasury's desk is tested in burn-desk.test.tsx; here only whether the window offers it
+vi.mock("@/features/panels/BurnDesk", async (orig) => ({ ...(await orig<typeof import("@/features/panels/BurnDesk")>()), TreasuryDesk: () => <p>treasury desk</p> }));
+
 const ACCOUNT = "0xabcdef0123456789abcdef0123456789abcdef01";
 
 function fake(answers: Record<string, unknown>): Eip1193Provider {
@@ -101,6 +104,13 @@ describe("WalletPanel", () => {
     expect(screen.getByText(toChecksumAddress(ACCOUNT))).toBeInTheDocument();
     expect(screen.getByText(`${ACCOUNT.slice(0, 6)}…${ACCOUNT.slice(-4)}`, { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Connect wallet" })).not.toBeInTheDocument();
+  });
+
+  it("offers the treasury's buyback desk to the treasury wallet only", async () => {
+    vi.stubGlobal("ethereum", fake({ eth_accounts: ["0xd5c1dfc036f9911348ea8065f73c8123f4013fab"], eth_chainId: BASE.idHex }));
+    mountPanel();
+    await settle();
+    expect(screen.getByText("treasury desk")).toBeInTheDocument();
   });
 
   /**

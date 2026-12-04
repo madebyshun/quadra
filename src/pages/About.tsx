@@ -164,7 +164,7 @@ function LiveFolio({
 
           <section className="folio__card folio__card--tab about__panel" aria-label="The backstop">
             <span className="about__panel-head">Backstop /</span>
-            <p>Half of the protocol's ETH from every coin waits as a bid just under {BRAND.ticker}'s price in its own pool. A seller fills it; what it buys is burnt.</p>
+            <p>Half of the protocol's ETH from every coin waits as a bid just under {BRAND.ticker}'s price in its own pool. A seller fills it; what it buys is burnt. The treasury adds its own ETH to the bid by hand; each top-up is a public transaction.</p>
             <dl className="about__rows">
               <div><dt>bid in the pool</dt><dd>{b ? (b.placed ? "placed" : "waiting for ETH") : bMissing}</dd></div>
               <div><dt>ETH waiting for the next poke</dt><dd>{b ? `${tokenAmount(b.waiting, 18, 6)} ETH` : bMissing}</dd></div>

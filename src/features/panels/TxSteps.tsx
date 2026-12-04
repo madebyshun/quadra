@@ -43,6 +43,8 @@ export type TxSteps = {
    * array is React state and may still be the previous render when a caller looks at it.
    */
   confirmed(): number;
+  /** The hashes of the LAST `run`'s confirmed steps, in order, read synchronously like `confirmed`. */
+  hashes(): readonly string[];
   reset(): void;
 };
 
@@ -53,6 +55,7 @@ export function useTxSteps(wait: WaitOptions = {}, durable = false): TxSteps {
   const [running, setRunning] = useState(false);
   /** kept in a ref as well as in `states`: a caller reading it right after `run` resolves sees the truth */
   const lastConfirmed = useRef(0);
+  const lastHashes = useRef<string[]>([]);
 
   const run = useCallback(
     async (provider: Eip1193Provider, from: string, steps: readonly Step[]) => {
@@ -79,6 +82,7 @@ export function useTxSteps(wait: WaitOptions = {}, durable = false): TxSteps {
       };
       setStates([...now]);
       lastConfirmed.current = 0;
+      lastHashes.current = [];
       const receipts: Receipt[] = [];
       try {
         for (const [i, step] of steps.entries()) {
@@ -100,6 +104,7 @@ export function useTxSteps(wait: WaitOptions = {}, durable = false): TxSteps {
           show(i, { label: step.label, status: receipt.status === "success" ? "confirmed" : "reverted", hash, block: receipt.block });
           if (receipt.status !== "success") return null;
           receipts.push(receipt);
+          lastHashes.current.push(hash);
           lastConfirmed.current = receipts.length;
         }
         return receipts;
@@ -112,9 +117,10 @@ export function useTxSteps(wait: WaitOptions = {}, durable = false): TxSteps {
 
   const reset = useCallback(() => {
     lastConfirmed.current = 0;
+    lastHashes.current = [];
     setStates([]);
   }, []);
-  return { states, running, run, reset, confirmed: () => lastConfirmed.current };
+  return { states, running, run, reset, confirmed: () => lastConfirmed.current, hashes: () => lastHashes.current };
 }
 
 function line(s: StepState) {

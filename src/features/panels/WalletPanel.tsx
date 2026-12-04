@@ -8,6 +8,7 @@ import type { Wallet } from "@/lib/wallet";
 import { WalletActions } from "@/ui/WalletActions";
 import { useWalletSession } from "@/ui/WalletProvider";
 import { FeesWaiting } from "@/features/panels/FeesWaiting";
+import { TreasuryDesk, isTreasury } from "@/features/panels/BurnDesk";
 
 /**
  * The Connect wallet window: the same session the tray shows, with room to say
@@ -103,6 +104,13 @@ export function WalletPanel() {
         <fieldset className="group">
           <legend>Your fees</legend>
           <FeesWaiting account={wallet.account} key={wallet.account} />
+        </fieldset>
+      ) : null}
+
+      {wallet.kind === "ready" && isTreasury(wallet.account) ? (
+        <fieldset className="group">
+          <legend>Treasury / buyback and backstop</legend>
+          <TreasuryDesk account={wallet.account} key={wallet.account} />
         </fieldset>
       ) : null}
 

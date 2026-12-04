@@ -21,6 +21,7 @@ import {
 } from "@/lib/revenueShare";
 import { NATIVE, poolKeyOf, type LaunchPool } from "@/lib/v4swap";
 import { furnaceOf, type Furnace } from "@/lib/furnace";
+import { CoinBurns } from "@/features/panels/BurnDesk";
 import { chainToken } from "@/skills/chaintoken";
 import { short, tokenAmount } from "@/skills/format";
 import type { LaunchRecord } from "@/skills/launchpad";
@@ -74,8 +75,8 @@ export function CoinRewards({ token, symbol, record }: { token: string; symbol: 
 
   if (view === "reading") return <p className="dim">Reading where {symbol}&apos;s fees go…</p>;
   if ("problem" in view) return <p className="tx__warn">Where the fees go was not checked — {view.problem}</p>;
-  // Furnace harvesting is automated on-chain; hide the manual furnace/harvest block from the UI.
-  if (view.furnace) return null;
+  // harvesting is automated on chain (the harvest workflow); the page shows what was burnt, and the treasury's buyback lives in its Wallet window
+  if (view.furnace) return <CoinBurns token={token} symbol={symbol} furnace={view.furnace} />;
   const mine = me !== null && me.toLowerCase() === record.creatorRecipient.toLowerCase();
   return (
     <fieldset className="group">

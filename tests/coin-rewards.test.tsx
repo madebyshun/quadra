@@ -272,19 +272,13 @@ describe("a coin's furnace", () => {
     chainToken.mockResolvedValue({ symbol: "AAPLc", decimals: 8 });
   });
 
-  it("hides the manual furnace and harvest UI because harvesting is automated on-chain", async () => {
-    const { container } = render(<CoinRewards token={COIN} symbol="QUADRA" record={recordTo(FURNACE)} />);
+  it("shows what the furnace burnt, with no manual harvest or buyback on the page", async () => {
+    render(<CoinRewards token={COIN} symbol="QUADRA" record={recordTo(FURNACE)} />);
     await settle();
-    expect(container).toBeEmptyDOMElement();
-    expect(screen.queryByRole("group", { name: "QUADRA's furnace" })).toBeNull();
+    expect(screen.getByRole("group", { name: "QUADRA burned" })).toBeInTheDocument();
+    expect(screen.getByText("3,000,000 $QUADRA . 0.30% of supply")).toBeInTheDocument();
+    expect(screen.queryByText("burned by the backstop")).toBeNull();
     expect(screen.queryByRole("button", { name: "Harvest fees" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Buy back & burn" })).toBeNull();
-  });
-
-  it("keeps the furnace block hidden for the treasury wallet too", async () => {
-    session = { wallet: { kind: "ready", account: TREASURY }, signingProvider: () => provider };
-    const { container } = render(<CoinRewards token={COIN} symbol="QUADRA" record={recordTo(FURNACE)} />);
-    await settle();
-    expect(container).toBeEmptyDOMElement();
   });
 });

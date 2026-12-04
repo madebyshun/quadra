@@ -44,6 +44,12 @@ describe("sendTransaction", () => {
     expect(w.sent).toEqual([{ from: FROM.toLowerCase(), to: TO, value: "0x38d7ea4c68000", data: BUILDER_DATA_SUFFIX }]);
   });
 
+  it("sends a plain ETH transfer with no calldata at all, for a contract that only has receive()", async () => {
+    const w = wallet(FROM);
+    await sendTransaction(w, FROM, { to: TO, value: 1n, plain: true });
+    expect(w.sent[0]).toEqual({ from: FROM.toLowerCase(), to: TO, value: "0x1", data: "0x" });
+  });
+
   it("appends the ERC-8021 builder suffix idempotently to calldata, and sends zero value by default", async () => {
     const w = wallet(FROM);
     await sendTransaction(w, FROM, { to: TO, data: "0xa9059cbb" });

@@ -52,6 +52,11 @@ export type TxRequest = {
   readonly data?: `0x${string}`;
   /** wei; omitted means zero */
   readonly value?: bigint;
+  /**
+   * Send ETH with NO calldata, not even the builder code: a contract with only `receive()` (the furnace, the
+   * Backstop) reverts on any calldata, and the simulation would refuse the send.
+   */
+  readonly plain?: boolean;
 };
 
 /** EIP-1193: the user rejected the request. */
@@ -98,7 +103,7 @@ export async function sendTransaction(provider: Eip1193Provider, from: string, t
       `Your wallet is now on account ${now.account}, not ${from}, which this was reviewed for. Nothing was sent — review it again.`,
     );
   }
-  const data = withBuilderCode(tx.data);
+  const data = tx.plain ? "0x" : withBuilderCode(tx.data);
   const attributed: TxRequest = { ...tx, data };
   const refused = await simulate(now.account, attributed, options);
   if (refused !== null) {
