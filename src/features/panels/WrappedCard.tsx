@@ -88,9 +88,23 @@ export function wrapPost(w: Wrapped, origin?: string): string {
   return `https://x.com/intent/post?text=${encodeURIComponent(lines.join("\n"))}`;
 }
 
-/** A number as large as fits `width` px at Inter 900 (a digit is about 0.6 em). */
+/** Weighted em-width of a string in Inter 900: wide capitals (M, W) and uppercase A-Z are wider than digits. */
+function glyphUnits(text: string): number {
+  let u = 0;
+  for (const ch of text) {
+    if (ch === "M" || ch === "W") u += 0.98;
+    else if (ch >= "A" && ch <= "Z") u += 0.8;
+    else if (ch === "m" || ch === "w") u += 0.86;
+    else if ("ilI1.,:;|!' ".includes(ch)) u += 0.36;
+    else u += 0.64;
+  }
+  return Math.max(u, 1);
+}
+
+/** A display string as large as fits `width` px at Inter 900 (accounting for wide uppercase glyphs). */
 export function fit(text: string, width: number, max: number): number {
-  return Math.min(max, Math.floor(width / (Math.max(text.length, 1) * 0.62)));
+  if (!text) return max;
+  return Math.min(max, Math.floor(width / glyphUnits(text)));
 }
 
 /** Mac OS 8's menu bar, this app's own: the pixel mark, the menus, and the year at the right. */
@@ -601,22 +615,28 @@ function body(w: Wrapped, i: number): ReactNode {
         <Field fill={C.paper} />
         <Kicker y={TOP + 80} label="your top coins" line={lead ? "these coins spoke to you." : "no coins traded yet."} />
         <g className={R}>
-          {lead ? (
-            <Tile x={X0} y={TOP + 220} w={CW} h={300} fill={C.ink} ink={C.paper}>
-              <Big x={X0 + 30} y={TOP + 440} text="1" size={200} fill={C.yellow} />
-              <Big x={X0 + 190} y={TOP + 400} text={ticker(lead.symbol)} size={fit(ticker(lead.symbol), CW - 240, 120)} fill={C.paper} />
-              <Mono x={X0 + 194} y={TOP + 470} text={`${plural(lead.trades, "trade")}${tag(lead) ? ` . ${tag(lead)}` : ""}`} size={26} bold fill={C.yellow} />
-            </Tile>
-          ) : null}
-          {rows.map((c, j) => (
-            <g key={`${c.symbol}-${j}`}>
-              <Big x={X0 + 10} y={TOP + 680 + j * 120} text={String(j + 2)} size={84} />
-              <rect x={X0 + 100} y={TOP + 616 + j * 120} width="50" height="50" fill={KIND_COLOR[c.kind]} stroke={C.ink} strokeWidth="3" />
-              <Big x={X0 + 172} y={TOP + 664 + j * 120} text={words(ticker(c.symbol), 14)} size={60} />
-              <Mono x={X0 + CW} y={TOP + 656 + j * 120} text={plural(c.trades, "trade")} size={28} bold anchor="end" />
-              <rect x={X0} y={TOP + 696 + j * 120} width={CW} height="3" fill={C.ink} />
-            </g>
-          ))}
+          {lead ? (() => {
+            const leadSym = words(ticker(lead.symbol), 16);
+            return (
+              <Tile x={X0} y={TOP + 220} w={CW} h={300} fill={C.ink} ink={C.paper}>
+                <Big x={X0 + 30} y={TOP + 440} text="1" size={200} fill={C.yellow} />
+                <Big x={X0 + 190} y={TOP + 400} text={leadSym} size={fit(leadSym, CW - 230, 120)} fill={C.paper} />
+                <Mono x={X0 + 194} y={TOP + 470} text={`${plural(lead.trades, "trade")}${tag(lead) ? ` . ${tag(lead)}` : ""}`} size={26} bold fill={C.yellow} />
+              </Tile>
+            );
+          })() : null}
+          {rows.map((c, j) => {
+            const rowSym = words(ticker(c.symbol), 14);
+            return (
+              <g key={`${c.symbol}-${j}`}>
+                <Big x={X0 + 10} y={TOP + 680 + j * 120} text={String(j + 2)} size={84} />
+                <rect x={X0 + 100} y={TOP + 616 + j * 120} width="50" height="50" fill={KIND_COLOR[c.kind]} stroke={C.ink} strokeWidth="3" />
+                <Big x={X0 + 172} y={TOP + 664 + j * 120} text={rowSym} size={fit(rowSym, CW - 390, 60)} />
+                <Mono x={X0 + CW} y={TOP + 656 + j * 120} text={plural(c.trades, "trade")} size={28} bold anchor="end" />
+                <rect x={X0} y={TOP + 696 + j * 120} width={CW} height="3" fill={C.ink} />
+              </g>
+            );
+          })}
           {total > 0 ? (
             <g>
               <Mono x={X0} y={TOP + 1170} text={`all ${n(total)} coins, by kind`} size={24} bold fill={KIT.dim} />
@@ -642,7 +662,7 @@ function body(w: Wrapped, i: number): ReactNode {
           <Mono x={X0} y={TOP + 540} text={t?.sells ? `from ${plural(t.sells, "sell")}. sold minus cost, eth at that day's price` : "sold minus cost, counted when sold"} size={24} bold />
           <Tile x={X0} y={TOP + 620} w={half} h={300} fill={C.cobalt} label="best x" ink={C.paper}>
             <Big x={X0 + 26} y={TOP + 620 + 180} text={bx} size={fit(bx, half - 52, 130)} fill={C.paper} />
-            <Mono x={X0 + 28} y={TOP + 620 + 250} text={t?.bestX ? ticker(t.bestX.symbol) : `no $${MIN_X_COST}+ position closed`} size={24} bold fill={C.yellow} />
+            <Mono x={X0 + 28} y={TOP + 620 + 250} text={t?.bestX ? words(ticker(t.bestX.symbol), 16) : `no $${MIN_X_COST}+ position closed`} size={24} bold fill={C.yellow} />
           </Tile>
           <Tile x={X0 + half + 32} y={TOP + 620} w={half} h={300} fill={C.paper} label="win rate">
             <Big x={X0 + half + 58} y={TOP + 620 + 180} text={t?.winRate != null ? `${t.winRate}%` : "too few sells"} size={fit(t?.winRate != null ? `${t.winRate}%` : "too few sells", half - 52, 130)} />
