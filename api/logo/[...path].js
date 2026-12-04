@@ -21418,8 +21418,12 @@ function botHandler(now = Date.now) {
     const account = typeof rec.account === "string" ? rec.account : void 0;
     const referrer = typeof rec.referrer === "string" ? rec.referrer : void 0;
     const result = await executeBotCommand({ command, account, referrer });
-    return json(result.ok ? 200 : 400, result);
+    return json(result.ok ? 200 : 400, withSendCalls(result));
   };
+}
+function withSendCalls(result) {
+  if (!result.transactions || result.transactions.length === 0) return result;
+  return { ...result, sendCalls: { chain: "base", calls: result.transactions.map((t) => ({ to: t.to, value: t.value ?? "0x0", ...t.data ? { data: t.data } : {} })) } };
 }
 
 // src/skills/mcp.ts

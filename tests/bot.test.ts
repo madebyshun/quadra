@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_RATE_LIMIT, botHandler } from "@/server/bot";
+import { BOT_RATE_LIMIT, botHandler, withSendCalls } from "@/server/bot";
 import { BOT_PATH } from "@/server/botPath";
 
 const post = (ip: string, body: string = JSON.stringify({ command: "" })) =>
@@ -49,5 +49,12 @@ describe("quadra.bot HTTP handler", () => {
     expect((await h(real)).status).toBe(400);
     const none = new Request("https://x.test/api/bot", { method: "POST", body: "{}" });
     expect((await h(none)).status).toBe(400);
+  });
+
+  it("carries Coinbase Wallet MCP's send_calls input beside the transactions, and nothing when there are none", () => {
+    const tx = { chainId: 8453, to: "0xF", data: "0xab", value: "0x1", description: "launch" };
+    expect(withSendCalls({ ok: true, transactions: [tx, { to: "0xE" }] }).sendCalls).toEqual({ chain: "base", calls: [{ to: "0xF", value: "0x1", data: "0xab" }, { to: "0xE", value: "0x0" }] });
+    expect(withSendCalls({ ok: true }).sendCalls).toBeUndefined();
+    expect(withSendCalls({ ok: true, transactions: [] }).sendCalls).toBeUndefined();
   });
 });

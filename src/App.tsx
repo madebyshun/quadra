@@ -13,6 +13,7 @@ import { Taskbar } from "@/ui/Taskbar";
 import { Docs } from "@/pages/Docs";
 import { About } from "@/pages/About";
 import { ApiPage, Developers } from "@/pages/ApiPage";
+import { Builders } from "@/pages/Builders";
 import { Verify } from "@/pages/Verify";
 import { NotFound } from "@/pages/NotFound";
 import { LaunchpadApp } from "@/pages/Launchpad";
@@ -403,6 +404,7 @@ export function App() {
               <Route path="/about" element={<About />} />
               <Route path="/docs" element={<Docs />} />
               <Route path="/developers" element={<Developers />} />
+              <Route path="/builders" element={<Builders />} />
               <Route path="/api" element={<ApiPage />} />
               <Route path="/verify" element={<Verify />} />
               <Route path="*" element={<NotFound />} />

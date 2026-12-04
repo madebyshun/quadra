@@ -57,6 +57,16 @@ export function botHandler(now: () => number = Date.now) {
     const referrer = typeof rec.referrer === "string" ? rec.referrer : undefined;
 
     const result = await executeBotCommand({ command, account, referrer });
-    return json(result.ok ? 200 : 400, result);
+    return json(result.ok ? 200 : 400, withSendCalls(result));
   };
+}
+
+/**
+ * Coinbase Wallet MCP's `send_calls` takes `{ chain, calls: [{ to, value, data }] }` and refuses any other
+ * field in a call (2026-12-04, its live schema). An answer with transactions carries that input as
+ * `sendCalls`, so an agent passes it on unchanged (docs/plugins/coinbase-wallet-mcp/quadra.md).
+ */
+export function withSendCalls<T extends { readonly transactions?: readonly { readonly to: string; readonly data?: string | undefined; readonly value?: string | undefined }[] | undefined; readonly [k: string]: unknown }>(result: T): T & { sendCalls?: { chain: "base"; calls: { to: string; value: string; data?: string }[] } } {
+  if (!result.transactions || result.transactions.length === 0) return result;
+  return { ...result, sendCalls: { chain: "base", calls: result.transactions.map((t) => ({ to: t.to, value: t.value ?? "0x0", ...(t.data ? { data: t.data } : {}) })) } };
 }

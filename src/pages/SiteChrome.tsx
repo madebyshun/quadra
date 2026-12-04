@@ -3,13 +3,14 @@ import { BRAND } from "@/brand";
 import { BASE } from "@/config/chain";
 import { LAUNCHPAD_PATH, mainUrl } from "@/lib/surface";
 
-export type SitePage = "launchpad" | "about" | "docs" | "developers";
+export type SitePage = "launchpad" | "about" | "docs" | "developers" | "builders";
 
 const SITE_LINKS: readonly { readonly id: SitePage; readonly label: string; readonly path: string }[] = [
   { id: "launchpad", label: "Launchpad", path: LAUNCHPAD_PATH },
   { id: "about", label: "About", path: "/about" },
   { id: "docs", label: "Docs", path: "/docs" },
   { id: "developers", label: "Developers", path: "/developers" },
+  { id: "builders", label: "Builders", path: "/builders" },
 ];
 
 /**
