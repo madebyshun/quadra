@@ -21,6 +21,7 @@ import { UNISWAP_V4_POOL_MANAGER, WETH } from "@/config/chain";
 import { UNISWAP_V4 } from "@/config/uniswap";
 import { LAUNCHPAD_CODE, launchpadRows, marketRows, poolValueRows, stockQuote, tokenVerdict } from "@/skills/verdict";
 import { row } from "@/skills/types";
+import { CONTRACT_URI_SELECTOR } from "@/skills/pq";
 import { copy, FX } from "./fixtures/base";
 import { factoryCalls, LAUNCHPAD, LX, NO_LOGS, SLOT0_TEST_SLOT, V2_LOGS_URL } from "./fixtures/launchpad";
 import { VX } from "./fixtures/verdict";
@@ -265,7 +266,13 @@ describe("a token's name from the chain", () => {
   it("gives a launchpad token's verdict the factory's facts instead of guesses", async () => {
     const T = LAUNCHPAD.test;
     net({
-      rpc: (m, p) => poolManager(m, p) ?? quoter(m, p) ?? factoryCalls(ours)(m, p) ?? tokenReads(m, p),
+      rpc: (m, p) => {
+        const call = p[0] as { to?: string; data?: string } | undefined;
+        if (m === "eth_call" && call?.to?.toLowerCase() === T.toLowerCase() && call.data === CONTRACT_URI_SELECTOR) {
+          return encodeFunctionResult({ abi: parseAbi(["function contractURI() view returns (string)"]), result: "" });
+        }
+        return poolManager(m, p) ?? quoter(m, p) ?? factoryCalls(ours)(m, p) ?? tokenReads(m, p);
+      },
       get: (u) =>
         ({
           // MEASURED: Blockscout had the minutes-old B20 with every field null

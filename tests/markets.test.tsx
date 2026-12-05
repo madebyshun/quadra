@@ -1310,7 +1310,7 @@ describe("StocksLaunchPanel", () => {
     markets({ get: (u) => (u === `${STOCKS_PATH}/base` ? DOWN : undefined), rpc: () => DOWN });
     const v = mountStocks();
     await settle();
-    expect(screen.getByText(/Could not read the stocks directory:/)).toBeInTheDocument();
+    expect(screen.getByText(/Could not read the stocks directory\./)).toBeInTheDocument();
     v.unmount();
   });
 
@@ -1336,17 +1336,17 @@ describe("StocksLaunchPanel", () => {
     const { open, unmount } = mountStocks();
     await settle();
 
-    expect(screen.getByRole("list", { name: "Stocks grid" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Stocks table" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /^Show more/ }));
+    expect(screen.queryByRole("button", { name: /^Show more/ })).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /AI & chips/ }));
-    expect(screen.getByRole("button", { name: "Show all categories" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /AI & chips/ }));
-    await userEvent.click(screen.getByRole("button", { name: /Big tech/ }));
-    await userEvent.click(screen.getByRole("button", { name: "Show all categories" }));
+    const sector = screen.getByLabelText("Sector");
+    await userEvent.selectOptions(sector, "ai-chips");
+    expect(screen.getByRole("button", { name: "NVDAc" })).toBeInTheDocument();
+    await userEvent.selectOptions(sector, "big-tech");
+    await userEvent.selectOptions(sector, "all");
 
-    await userEvent.click(screen.getByRole("button", { name: /^Launch ready/ }));
-    expect(screen.getByText("No stock matches that filter.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Launch ready/ })).toBeDisabled();
     await userEvent.click(screen.getByRole("button", { name: /^Liquidity ≥ \$5K/ }));
     await userEvent.click(screen.getByRole("button", { name: /^All \d+/ }));
 
@@ -1355,17 +1355,14 @@ describe("StocksLaunchPanel", () => {
     }
 
     await userEvent.type(screen.getByLabelText("Search stocks"), "NVDA");
+    await userEvent.click(screen.getByRole("button", { name: "Grid" }));
     await userEvent.click(screen.getByRole("button", { name: "Trade NVDA" }));
-    expect(open).toHaveBeenLastCalledWith(`token:${NVDA_ON_BASE.toLowerCase()}`);
-    await userEvent.click(screen.getByRole("button", { name: "NVDA" }));
     expect(open).toHaveBeenLastCalledWith(`token:${NVDA_ON_BASE.toLowerCase()}`);
 
     await userEvent.click(screen.getByRole("button", { name: "List" }));
     const tbl = screen.getByRole("table", { name: "Stocks table" });
     const row = within(tbl).getAllByRole("row")[1]!;
-    await userEvent.click(row);
-    await userEvent.click(within(row).getByRole("button", { name: "NVDA" }));
-    await userEvent.click(within(row).getByRole("button", { name: "Trade NVDA" }));
+    await userEvent.click(within(row).getByRole("button", { name: "NVDAc" }));
     expect(open).toHaveBeenLastCalledWith(`token:${NVDA_ON_BASE.toLowerCase()}`);
     unmount();
 
@@ -1386,12 +1383,12 @@ describe("StocksLaunchPanel", () => {
     const ready = mountStocks("/?do=stocks&s=NO_SUCH");
     await settle();
     expect(ready.open).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Grid" }));
     await userEvent.click(screen.getByRole("button", { name: "Launch with NVDA" }));
     expect(ready.open).toHaveBeenLastCalledWith("launch", { pair: NVDA_ON_BASE });
     await userEvent.click(screen.getByRole("button", { name: "List" }));
     const listTbl = screen.getByRole("table", { name: "Stocks table" });
-    await userEvent.click(within(listTbl).getAllByRole("button", { name: "Launch" })[0]!);
-    expect(ready.open).toHaveBeenLastCalledWith("launch", { pair: expect.stringMatching(/^0x/) });
+    expect(within(listTbl).getAllByText("Ready").length).toBeGreaterThan(0);
     ready.unmount();
 
     // Unmount mid-fetch (!live branches), no factory configured (!factoryAt), and US restricted region (closed banner)

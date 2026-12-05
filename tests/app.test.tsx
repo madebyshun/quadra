@@ -39,13 +39,13 @@ describe("the desktop", () => {
     renderAt("/");
     const cards = within(screen.getByLabelText("What you can do")).getAllByRole("button");
     expect(cards.map((c) => c.querySelector(".icon__title")!.textContent)).toEqual(desktopItems().map((e) => e.title));
-    expect(cards.map((c) => c.querySelector(".icon__title")!.textContent)).toEqual(["Markets", "Stocks", "Send", "Swap", "Check", "Weekend", "Coins", "Launch", "Chat", "Profile", "Wrapped 2026", "Wallet", "Agents", "My Computer"]);
+    expect(cards.map((c) => c.querySelector(".icon__title")!.textContent)).toEqual(["Markets", "Stocks", "Send", "Swap", "Check", "Weekend", "Coins", "Launch", "Chat", "Profile", "Wrapped 2026", "Wallet", "Agents", "My Computer", "Media Player"]);
     expect(FEATURES.length - visibleFeatures().length).toBe(1);
     expect(screen.queryByRole("button", { name: /^Bridge/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Read about it")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Trash" })).toHaveClass("desk-trash");
     await userEvent.click(screen.getByRole("button", { name: "treasury basket" }));
-    expect(screen.getByRole("heading", { name: "Treasury Basket" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Treasury Basket", level: 2 })).toBeInTheDocument();
     expect(screen.getByLabelText("Desktop workspace")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.getByLabelText("Desktop workspace")).toBeVisible();
@@ -642,9 +642,9 @@ describe("what the Docs window admits", () => {
     const works = screen.getByLabelText("Works today");
     expect(screen.queryByLabelText("Not yet")).not.toBeInTheDocument();
     expect(works).toHaveTextContent(/Research:/);
-    expect(works).toHaveTextContent(/Safety:/);
+    expect(works).toHaveTextContent(/Safety \(Token Verdict, Key Check & Quantum Verdict\):/);
     expect(works).toHaveTextContent(/The Terminal/);
-    expect(works).toHaveTextContent(/Send ETH or any token.*launch a coin on this app's own launchpad/);
+    expect(works).toHaveTextContent(/send ETH or any token.*launch a coin on Base/);
     // Robinhood Chain is hidden (2026-10-02): the Docs do not offer a bridge to it
     expect(works).not.toHaveTextContent(/Robinhood/);
     /*

@@ -17326,6 +17326,122 @@ async function roundTrip(token, route = relayQuote) {
   };
 }
 
+// src/lib/pqVerify.ts
+var PQ_VERSION = 1;
+var PQ_SCHEME = "xmss-wots16-keccak256";
+var PQ_HEIGHT = 4;
+var PQ_DOMAIN_WOTS = "quadra.pq.wots.v1";
+var PQ_DOMAIN_LEAF = "quadra.pq.leaf.v1";
+var PQ_DOMAIN_NODE = "quadra.pq.merkle.v1";
+var WOTS_TAG = utf8(PQ_DOMAIN_WOTS);
+var LEAF_TAG = utf8(PQ_DOMAIN_LEAF);
+var NODE_TAG = utf8(PQ_DOMAIN_NODE);
+var HEX32_RE = /^0x[0-9a-f]{64}$/i;
+function fromHex32(hex4) {
+  if (!HEX32_RE.test(hex4)) return null;
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) {
+    out[i] = parseInt(hex4.slice(2 + i * 2, 4 + i * 2), 16);
+  }
+  return out;
+}
+function decodeBase64Utf8(b64) {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function parseContractUriPq(uri) {
+  const trimmed = uri.trim();
+  let jsonText;
+  const prefix = "data:application/json;base64,";
+  if (trimmed.startsWith(prefix)) {
+    try {
+      jsonText = decodeBase64Utf8(trimmed.slice(prefix.length));
+    } catch {
+      return null;
+    }
+  } else if (trimmed.startsWith("{")) {
+    jsonText = trimmed;
+  } else {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return null;
+  }
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const pq = parsed.pq;
+  if (typeof pq !== "object" || pq === null) return null;
+  const rec = pq;
+  if (rec.v !== PQ_VERSION || rec.scheme !== PQ_SCHEME || rec.height !== PQ_HEIGHT) return null;
+  if (typeof rec.root !== "string" || fromHex32(rec.root) === null) return null;
+  return {
+    v: PQ_VERSION,
+    scheme: PQ_SCHEME,
+    height: PQ_HEIGHT,
+    root: rec.root.toLowerCase()
+  };
+}
+
+// src/skills/pq.ts
+var CONTRACT_URI_SELECTOR = "0xe8a3d485";
+async function readContractUriPq(token) {
+  try {
+    const raw = await ethCall(token, CONTRACT_URI_SELECTOR);
+    if (!raw || raw === "0x") return null;
+    const [uri] = decodeAbiParameters([{ type: "string" }], raw);
+    return parseContractUriPq(uri);
+  } catch {
+    return null;
+  }
+}
+var ADMIN_POWER_KEYS = [
+  "proxy",
+  "mintable",
+  "transferPausable",
+  "blacklist",
+  "ownerCanChangeBalance",
+  "takeBackOwnership"
+];
+function quantumRows(token, launchpad, security, pq) {
+  const rows = [];
+  if (launchpad) {
+    rows.push(
+      row(
+        "Quantum posture",
+        "no admin key, no mint, LP locked forever \u2014 breaking ECDSA cannot alter supply, hook, or liquidity",
+        { tone: "ok" }
+      )
+    );
+  } else if (security) {
+    const active = ADMIN_POWER_KEYS.some((k) => security[k] === "yes");
+    const allClear = ADMIN_POWER_KEYS.every((k) => security[k] === "no");
+    if (active) {
+      rows.push(
+        row(
+          "Quantum posture",
+          "contract has active admin powers \u2014 if its admin key is exposed on chain, those powers are exposed too"
+        )
+      );
+    } else if (allClear) {
+      rows.push(row("Quantum posture", "no active admin powers reported by GoPlus", { tone: "ok" }));
+    }
+  }
+  if (pq) {
+    rows.push(
+      row(
+        "Post-quantum root",
+        `${short(pq.root)} (16-leaf XMSS commitment in contractURI)`,
+        { tone: "ok", href: `/verify?token=${token}` }
+      )
+    );
+  }
+  return rows;
+}
+
 // src/skills/verdict.ts
 var LOSS_WARN = 0.08;
 var LOSS_BAD = 0.25;
@@ -17591,7 +17707,7 @@ async function tokenVerdict(input, now) {
   const market = settled(markets(address2));
   const launch = settled(launchOf(address2));
   const pad3 = launch.then((l) => l ? null : settled(launchpadOf(address2, Promise.resolve(null))));
-  const [info, security, pairs, holders, origin, trip, launchpad, value2, other] = await Promise.all([
+  const [info, security, pairs, holders, origin, trip, launchpad, value2, other, pq] = await Promise.all([
     settled(tokenInfo(address2)).then(async (i) => i ?? await settled(chainToken(address2))),
     settled(scan(address2)),
     market,
@@ -17604,7 +17720,8 @@ async function tokenVerdict(input, now) {
     }),
     launch,
     launch.then((l) => l ? settled(poolValue(l.factory, address2)) : null),
-    pad3
+    pad3,
+    launch.then((l) => l ? readContractUriPq(address2) : null)
   ]);
   const [fee, referrer] = await Promise.all([v3FeeOf(launchpad, address2), v3ReferrerOf(launchpad, address2)]);
   const token = info ?? null;
@@ -17617,7 +17734,8 @@ async function tokenVerdict(input, now) {
     ...holderRows(token, holders ?? null, pairs ?? null),
     ...originRows(origin, now, other?.kind === "proven" ? other : null),
     ...poolValueRows(value2),
-    ...marketRows(pairs ?? null, now, stockQuote(value2))
+    ...marketRows(pairs ?? null, now, stockQuote(value2)),
+    ...quantumRows(address2, launchpad, security, pq)
   ];
   const red = body2.filter((r) => r.tone === "bad").map((r) => r.label);
   return {
@@ -19099,6 +19217,7 @@ function parseSpots(body2) {
   return out;
 }
 var POOL_ID = /^0x[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$/;
+var OBSERVED_CHART_STALE_MS = 60 * 6e4;
 function parseBaseStocks(body2) {
   const out = /* @__PURE__ */ new Map();
   for (const t of listOf(isObj(body2) ? body2.tokens : null)) {
@@ -19214,6 +19333,7 @@ function metadataProblem(m) {
   if (m.description.trim().length > LIMITS.description) return `Description is over ${LIMITS.description} characters`;
   if (m.image.trim() !== "" && !HTTPS.test(m.image.trim())) return "Image must be an https:// link";
   if (m.website.trim() !== "" && !HTTPS.test(m.website.trim())) return "Website must be an https:// link";
+  if (m.pqRoot !== void 0 && fromHex32(m.pqRoot) === null) return "Post-quantum root must be 32-byte hex";
   return null;
 }
 function contractUri(m) {
@@ -19221,6 +19341,9 @@ function contractUri(m) {
   if (m.description.trim()) json4.description = m.description.trim();
   if (m.image.trim()) json4.image = m.image.trim();
   if (m.website.trim()) json4.external_link = m.website.trim();
+  if (m.pqRoot && fromHex32(m.pqRoot) !== null) {
+    json4.pq = { v: PQ_VERSION, scheme: PQ_SCHEME, height: PQ_HEIGHT, root: m.pqRoot.toLowerCase() };
+  }
   const utf82 = new TextEncoder().encode(JSON.stringify(json4));
   return `data:application/json;base64,${btoa(String.fromCharCode(...utf82))}`;
 }
@@ -20561,16 +20684,6 @@ var PRESETS = [
       ["GOOGL", 20],
       ["META", 20]
     ]
-  },
-  {
-    id: "ai-on-base",
-    name: "AI on Base",
-    picks: [
-      ["VVV", 25],
-      ["VIRTUAL", 25],
-      ["CLANKER", 25],
-      ["BNKR", 25]
-    ]
   }
 ];
 var MAX_LEGS = 10;
@@ -20868,7 +20981,7 @@ function parseBasket(raw, stripped) {
   if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
   const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
   const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
-  const problem9 = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai, ai-on-base)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
+  const problem9 = symbols.length < 2 ? "List 2\u201310 tokens (e.g. buy $20 NVDAc + TSLAc + AAPLc) or a preset (mag7, mag7-btc, ai)." : symbols.length > MAX_LEGS ? `A basket takes at most ${MAX_LEGS} tokens.` : uniqueLower.size !== symbols.length ? "Remove duplicate tokens from the basket." : null;
   return { kind: "basket", raw, amountText, presetId: null, symbols, slippageBps, problem: problem9 };
 }
 function parseTrade(raw, stripped, verb) {
@@ -21065,7 +21178,7 @@ var BOT_SCHEMA = {
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
     { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
-    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai, ai-on-base)." },
+    { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
   ],
   docs: {
@@ -22146,10 +22259,11 @@ var FEATURES = [
     The desktop's furniture (2026-10-21, the owner: "sắp xếp lại thư mục" — put things in folders).
     Folders hold THIS app's programs only; no flag, because a folder is never the thing that is off.
   */
+  { id: "media", title: "Media Player", blurb: "open audio, video, and media links", window: "Media Player" },
   { id: "computer", title: "My Computer", blurb: "everything else: tools, games, settings", window: "My Computer" },
   { id: "folder-research", title: "Research", blurb: "radar, markets, profiles, Base apps", window: "Research" },
   { id: "folder-money", title: "Money", blurb: "treasury basket, bridge", window: "Money" },
-  { id: "folder-launchpad", title: "Launchpad", blurb: "the leaderboard, your Base card", window: "Launchpad" },
+  { id: "folder-launchpad", title: "Launchpad", blurb: "tokenized stocks, the leaderboard, your Base card", window: "Launchpad" },
   { id: "folder-games", title: "Games", blurb: "real mines, and trophies", window: "Games" },
   { id: "folder-agents", title: "Agents", blurb: "tools your AI agent can use", window: "Agents" },
   { id: "control", title: "Control Panel", blurb: "desktop pattern, sound, screen saver", window: "Control Panel" },
@@ -22173,7 +22287,7 @@ var DOC_PAGES = [
   {
     id: "verify",
     title: "Verify",
-    blurb: "check any link",
+    blurb: "verify links & post-quantum proofs",
     window: "Verify",
     path: "/verify"
   }
@@ -22181,10 +22295,10 @@ var DOC_PAGES = [
 var BY_ID = new Map(FEATURES.map((f) => [f.id, f]));
 var DOCS_BY_ID = new Map(DOC_PAGES.map((d) => [d.id, d]));
 var FOLDERS = {
-  computer: ["folder-research", "folder-money", "folder-launchpad", "folder-games", "terminal", "taskmgr", "control", "readme", "soon"],
+  computer: ["folder-research", "folder-money", "folder-launchpad", "folder-games", "media", "terminal", "taskmgr", "control", "readme", "soon"],
   "folder-research": ["research", "explore"],
   "folder-money": ["basket", "bridge"],
-  "folder-launchpad": ["leaderboard", "card"],
+  "folder-launchpad": ["stocks", "leaderboard", "card"],
   "folder-games": ["rugsweeper", "achievements"],
   "folder-agents": ["mcp", "x402", "api", "docs", "verify"]
 };
@@ -24124,8 +24238,20 @@ function keyLine(w) {
   if (w.key === "hidden") return { stamp: "key hidden", line: "never signed, key not on chain" };
   return { stamp: "key not read", line: "the key check did not finish" };
 }
+function glyphUnits(text) {
+  let u = 0;
+  for (const ch of text) {
+    if (ch === "M" || ch === "W") u += 0.98;
+    else if (ch >= "A" && ch <= "Z") u += 0.8;
+    else if (ch === "m" || ch === "w") u += 0.86;
+    else if ("ilI1.,:;|!' ".includes(ch)) u += 0.36;
+    else u += 0.64;
+  }
+  return Math.max(u, 1);
+}
 function fit(text, width, max) {
-  return Math.min(max, Math.floor(width / (Math.max(text.length, 1) * 0.62)));
+  if (!text) return max;
+  return Math.min(max, Math.floor(width / glyphUnits(text)));
 }
 function MenuBar({ w }) {
   return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
@@ -24466,18 +24592,24 @@ function body(w, i) {
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Field2, { fill: C.paper }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kicker, { y: TOP2 + 80, label: "your top coins", line: lead ? "these coins spoke to you." : "no coins traded yet." }),
       /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { className: R, children: [
-        lead ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 220, w: CW, h: 300, fill: C.ink, ink: C.paper, children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 440, text: "1", size: 200, fill: C.yellow }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 190, y: TOP2 + 400, text: ticker(lead.symbol), size: fit(ticker(lead.symbol), CW - 240, 120), fill: C.paper }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 194, y: TOP2 + 470, text: `${plural4(lead.trades, "trade")}${tag(lead) ? ` . ${tag(lead)}` : ""}`, size: 26, bold: true, fill: C.yellow })
-        ] }) : null,
-        rows.map((c, j) => /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 10, y: TOP2 + 680 + j * 120, text: String(j + 2), size: 84 }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + 100, y: TOP2 + 616 + j * 120, width: "50", height: "50", fill: KIND_COLOR[c.kind], stroke: C.ink, strokeWidth: "3" }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 172, y: TOP2 + 664 + j * 120, text: words(ticker(c.symbol), 14), size: 60 }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW, y: TOP2 + 656 + j * 120, text: plural4(c.trades, "trade"), size: 28, bold: true, anchor: "end" }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: TOP2 + 696 + j * 120, width: CW, height: "3", fill: C.ink })
-        ] }, `${c.symbol}-${j}`)),
+        lead ? (() => {
+          const leadSym = words(ticker(lead.symbol), 16);
+          return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 220, w: CW, h: 300, fill: C.ink, ink: C.paper, children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 30, y: TOP2 + 440, text: "1", size: 200, fill: C.yellow }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 190, y: TOP2 + 400, text: leadSym, size: fit(leadSym, CW - 230, 120), fill: C.paper }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 194, y: TOP2 + 470, text: `${plural4(lead.trades, "trade")}${tag(lead) ? ` . ${tag(lead)}` : ""}`, size: 26, bold: true, fill: C.yellow })
+          ] });
+        })() : null,
+        rows.map((c, j) => {
+          const rowSym = words(ticker(c.symbol), 14);
+          return /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 10, y: TOP2 + 680 + j * 120, text: String(j + 2), size: 84 }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0 + 100, y: TOP2 + 616 + j * 120, width: "50", height: "50", fill: KIND_COLOR[c.kind], stroke: C.ink, strokeWidth: "3" }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 172, y: TOP2 + 664 + j * 120, text: rowSym, size: fit(rowSym, CW - 390, 60) }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + CW, y: TOP2 + 656 + j * 120, text: plural4(c.trades, "trade"), size: 28, bold: true, anchor: "end" }),
+            /* @__PURE__ */ (0, import_jsx_runtime8.jsx)("rect", { x: X0, y: TOP2 + 696 + j * 120, width: CW, height: "3", fill: C.ink })
+          ] }, `${c.symbol}-${j}`);
+        }),
         total > 0 ? /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)("g", { children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 1170, text: `all ${n(total)} coins, by kind`, size: 24, bold: true, fill: KIT.dim }),
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Kinds, { x: X0, y: TOP2 + 1190, w: CW, kinds })
@@ -24499,7 +24631,7 @@ function body(w, i) {
         /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0, y: TOP2 + 540, text: t?.sells ? `from ${plural4(t.sells, "sell")}. sold minus cost, eth at that day's price` : "sold minus cost, counted when sold", size: 24, bold: true }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0, y: TOP2 + 620, w: half, h: 300, fill: C.cobalt, label: "best x", ink: C.paper, children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + 26, y: TOP2 + 620 + 180, text: bx, size: fit(bx, half - 52, 130), fill: C.paper }),
-          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 28, y: TOP2 + 620 + 250, text: t?.bestX ? ticker(t.bestX.symbol) : `no $${MIN_X_COST}+ position closed`, size: 24, bold: true, fill: C.yellow })
+          /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Mono, { x: X0 + 28, y: TOP2 + 620 + 250, text: t?.bestX ? words(ticker(t.bestX.symbol), 16) : `no $${MIN_X_COST}+ position closed`, size: 24, bold: true, fill: C.yellow })
         ] }),
         /* @__PURE__ */ (0, import_jsx_runtime8.jsxs)(Tile, { x: X0 + half + 32, y: TOP2 + 620, w: half, h: 300, fill: C.paper, label: "win rate", children: [
           /* @__PURE__ */ (0, import_jsx_runtime8.jsx)(Big, { x: X0 + half + 58, y: TOP2 + 620 + 180, text: t?.winRate != null ? `${t.winRate}%` : "too few sells", size: fit(t?.winRate != null ? `${t.winRate}%` : "too few sells", half - 52, 130) }),

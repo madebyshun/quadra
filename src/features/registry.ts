@@ -321,7 +321,7 @@ export const FEATURES: readonly Feature[] = [
     The desktop's furniture (2026-10-21, the owner: "sắp xếp lại thư mục" — put things in folders).
     Folders hold THIS app's programs only; no flag, because a folder is never the thing that is off.
   */
-  { id: "media", title: "Media Player", blurb: `watch ${BRAND.name} clips and open videos from this device`, window: "Media Player" },
+  { id: "media", title: "Media Player", blurb: "open audio, video, and media links", window: "Media Player" },
   { id: "computer", title: "My Computer", blurb: "everything else: tools, games, settings", window: "My Computer" },
   { id: "folder-research", title: "Research", blurb: "radar, markets, profiles, Base apps", window: "Research" },
   { id: "folder-money", title: "Money", blurb: "treasury basket, bridge", window: "Money" },

@@ -112,6 +112,7 @@ describe("the Windows menu", () => {
     const swap = screen.getByRole("menuitemcheckbox", { name: "Swap" });
     expect(send).toHaveAttribute("aria-checked", "true");
     expect(swap).toHaveAttribute("aria-checked", "false");
+    expect(swap).toHaveAccessibleDescription("Minimized");
     expect(swap).toHaveClass("menu__item--hidden");
     await user.click(swap);
     expect(onToggle).toHaveBeenCalledWith("swap");

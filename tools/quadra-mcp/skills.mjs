@@ -3997,6 +3997,7 @@ function parseSpots(body) {
   return out;
 }
 var POOL_ID = /^0x[0-9a-fA-F]{40}([0-9a-fA-F]{24})?$/;
+var OBSERVED_CHART_STALE_MS = 60 * 6e4;
 function parseBaseStocks(body) {
   const out = /* @__PURE__ */ new Map();
   for (const t of listOf(isObj(body) ? body.tokens : null)) {

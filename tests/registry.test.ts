@@ -73,6 +73,7 @@ const SHIPPED_IDS = [
   "soon",
   "trash",
   // the desktop reorganised into folders, 2026-10-21
+  "media",
   "computer",
   "folder-research",
   "folder-money",
@@ -107,7 +108,7 @@ describe("the feature registry", () => {
     }
     // only the desktop's furniture goes without one: a folder is never the thing that is off — and
     // Explore Base, a fixed directory that reads nothing live
-    expect(FEATURES.filter((f) => f.flag === undefined).map((f) => f.id)).toEqual(["explore", ...FOLDER_IDS, "control", "readme"]);
+    expect(FEATURES.filter((f) => f.flag === undefined).map((f) => f.id)).toEqual(["explore", "media", ...FOLDER_IDS, "control", "readme"]);
   });
 
   it("keeps ids url-safe, since they go in a query string", () => {
@@ -191,7 +192,7 @@ describe("the desktop's folders (2026-10-21)", () => {
   const ids = () => desktopItems().map((e) => e.id);
 
   it("keeps Markets, Stocks, Send, Swap, Check, Weekend, Coins, Launch, Profile, Wallet, Agents and My Computer on the desktop", () => {
-    expect(ids()).toEqual(["markets", "stocks", "send", "swap", "safety", "weekend", "coins", "launch", "chat", "profile", "wrapped", "wallet", "folder-agents", "computer"]);
+    expect(ids()).toEqual(["markets", "stocks", "send", "swap", "safety", "weekend", "coins", "launch", "chat", "profile", "wrapped", "wallet", "folder-agents", "computer", "media"]);
     expect(DESKTOP).toEqual(ids());
   });
 
@@ -202,9 +203,9 @@ describe("the desktop's folders (2026-10-21)", () => {
     expect(folderOf("safety")).toBeNull();
     expect(folderOf("terminal")).toBe("computer");
     expect(folderOf("folder-research")).toBe("computer");
-    // nothing is in two places: a program is on the desktop or in one folder
     const everywhere = [...DESKTOP, ...FOLDER_IDS.flatMap((f) => FOLDERS[f])];
-    expect(new Set(everywhere).size).toBe(everywhere.length);
+    const shortcuts = everywhere.filter((id, index) => everywhere.indexOf(id) < index);
+    expect(shortcuts.sort()).toEqual(["media", "stocks"]);
   });
 
   it("lists a folder's switched-on programs only, and Coming Soon while it holds something", () => {
@@ -214,6 +215,7 @@ describe("the desktop's folders (2026-10-21)", () => {
       "folder-money",
       "folder-launchpad",
       "folder-games",
+      "media",
       "terminal",
       "taskmgr",
       "control",

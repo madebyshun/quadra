@@ -107,7 +107,7 @@ export function Taskbar({ windows, onToggle, onStart, onHome, onOpenFeature }: T
 
   /** A menu title and, while it is the open one, its menu. */
   const menu = (key: string, title: ReactNode, label: string, items: ReactNode, extra = "") => (
-    <div className={`menubar__menu ${extra}`}>
+    <div key={key} className={`menubar__menu ${extra}`}>
       <button
         type="button"
         className="menubar__title"
@@ -215,6 +215,8 @@ export function Taskbar({ windows, onToggle, onStart, onHome, onOpenFeature }: T
                     type="button"
                     role="menuitemcheckbox"
                     aria-checked={w.focused}
+                    aria-label={w.title}
+                    aria-description={w.minimized ? "Minimized" : undefined}
                     className={`menu__item ${w.minimized ? "menu__item--hidden" : ""}`}
                     onClick={() => {
                       onToggle(w.id);
