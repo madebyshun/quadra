@@ -151,29 +151,55 @@ export function fillGaps(series: readonly Candle[], stepMs: number, count: numbe
 /** A chart, and — when this app's server served a remembered copy — how old it is, in seconds. */
 export type Chart = { readonly candles: readonly Candle[]; readonly staleSeconds: number | null };
 
+const observedChartCache = new Map<string, { chart: Chart; at: number }>();
+const OBSERVED_CHART_FRESH_MS = 60_000;
+const OBSERVED_CHART_STALE_MS = 60 * 60_000;
+
 /**
  * `token`'s own price history on `venue`, from `pool`, through this app's server (which caches
  * GeckoTerminal — `server/charts.ts`). `token=<address>` prices it whichever side of the pool it is.
  */
-export async function candles(venue: Venue, pool: string, token: string, range: Range, now: number = Date.now()): Promise<Chart> {
+export async function candles(venue: Venue, pool: string, token: string, range: Range, now: number = Date.now(), options?: { observedOnly?: boolean }): Promise<Chart> {
   const r = RANGES[range];
   const q = new URLSearchParams({ network: venue, pool, token, frame: r.frame, aggregate: String(r.aggregate), limit: String(r.limit) });
-  let res: Response;
+  const cacheKey = q.toString();
+  const cached = options?.observedOnly ? observedChartCache.get(cacheKey) : undefined;
+  if (cached && now - cached.at < OBSERVED_CHART_FRESH_MS) return cached.chart;
   try {
-    res = await fetch(`${CHARTS_PATH}/ohlcv?${q}`, { headers: { [SERVER_HEADER]: "1" } });
-  } catch {
-    throw new Error("This app's server could not be reached for the chart.");
+    let res: Response;
+    try {
+      res = await fetch(`${CHARTS_PATH}/ohlcv?${q}`, { headers: { [SERVER_HEADER]: "1" } });
+    } catch {
+      throw new Error("This app's server could not be reached for the chart.");
+    }
+    let body: unknown;
+    try {
+      body = await res.json();
+    } catch {
+      throw new Error("Charts need this app's server, which is not running here.");
+    }
+    if (!res.ok) {
+      throw Object.assign(
+        new Error(strOf(isObj(body) ? body.detail : null) ?? `The chart is unavailable right now (HTTP ${res.status}).`),
+        { status: res.status },
+      );
+    }
+    const stale = Number(res.headers.get("x-quadra-stale"));
+    const step = (r.frame === "minute" ? 60_000 : r.frame === "hour" ? 3_600_000 : 86_400_000) * r.aggregate;
+    const observed = parseCandles(body);
+    const series = options?.observedOnly ? observed.filter(({ t }) => t >= now - step * r.limit && t <= now) : fillGaps(observed, step, r.limit, now);
+    const chart = { candles: series, staleSeconds: Number.isFinite(stale) && stale > 0 ? stale : null };
+    if (options?.observedOnly && series.length >= 2) {
+      if (observedChartCache.size >= 128) observedChartCache.delete(observedChartCache.keys().next().value!);
+      observedChartCache.set(cacheKey, { chart, at: now });
+    }
+    return chart;
+  } catch (error) {
+    if (cached && now - cached.at < OBSERVED_CHART_STALE_MS) {
+      return { ...cached.chart, staleSeconds: (cached.chart.staleSeconds ?? 0) + Math.floor((now - cached.at) / 1000) };
+    }
+    throw error;
   }
-  let body: unknown;
-  try {
-    body = await res.json();
-  } catch {
-    throw new Error("Charts need this app's server, which is not running here.");
-  }
-  if (!res.ok) throw new Error(strOf(isObj(body) ? body.detail : null) ?? `The chart is unavailable right now (HTTP ${res.status}).`);
-  const stale = Number(res.headers.get("x-quadra-stale"));
-  const step = (r.frame === "minute" ? 60_000 : r.frame === "hour" ? 3_600_000 : 86_400_000) * r.aggregate;
-  return { candles: fillGaps(parseCandles(body), step, r.limit, now), staleSeconds: Number.isFinite(stale) && stale > 0 ? stale : null };
 }
 
 /** One recent swap from GeckoTerminal's pool trades endpoint. */
@@ -285,7 +311,7 @@ function shortPoolName(addr: string): string {
 export async function tokenPools(venue: Venue, token: string): Promise<readonly TokenPoolInfo[]> {
   const q = new URLSearchParams({ network: venue, token: token.toLowerCase() });
   const res = await fetch(`${CHARTS_PATH}/pools?${q}`, { headers: { [SERVER_HEADER]: "1" } });
-  if (!res.ok) throw new Error(`Pools unavailable (HTTP ${res.status}).`);
+  if (!res.ok) throw Object.assign(new Error(`Pools unavailable (HTTP ${res.status}).`), { status: res.status });
   return parseTokenPools(await res.json(), token);
 }
 

@@ -365,11 +365,7 @@ export function StocksLaunchPanel({ desktop = false }: { readonly desktop?: bool
               <div><h3 className="stocks__detail-symbol mono">{detail.stock.symbol}</h3><p className="dim">{detail.stock.name}</p></div>
               <button type="button" className="chip" onClick={() => setDetail()} aria-label="Close stock details">Back to list</button>
             </div>
-            {desktop ? <StockReadout key={detail.stock.address} stock={detail.stock} spot={detail.spot} /> : <dl className="stocks__kpis">
-              <div className="stocks__kpi"><dt>Token price</dt><dd>{detail.price === null ? "—" : usd(detail.price)}</dd></div>
-              <div className="stocks__kpi"><dt>Liquidity</dt><dd>{detail.liquidity > 0 ? `$${compact(detail.liquidity)}` : "—"}</dd></div>
-              <div className="stocks__kpi"><dt>Vol 24h</dt><dd>{detail.volume24h > 0 ? `$${compact(detail.volume24h)}` : "—"}</dd></div>
-            </dl>}
+            <StockReadout key={detail.stock.address} stock={detail.stock} spot={detail.spot} />
             <p className="stocks__pair-status" role="status">{detail.ready ? "Launch pair available" : pairState === "loading" ? "Checking launch pair…" : pairState === "unavailable" ? "Launch eligibility unavailable" : "Launch pair unavailable"}</p>
             <div className="stocks__detail-actions">
               <Gel onClick={() => openStockToken(detail.stock)}>Trade {detail.stock.symbol}</Gel>
@@ -473,7 +469,14 @@ export function StocksLaunchPanel({ desktop = false }: { readonly desktop?: bool
                 </thead>
                 <tbody>
                   {visible.map((item, idx) => (
-                    <tr key={item.stock.address} data-active={detail?.stock.address === item.stock.address || undefined}>
+                    <tr
+                      key={item.stock.address}
+                      data-active={detail?.stock.address === item.stock.address || undefined}
+                      onClick={(event) => {
+                        const trigger = event.currentTarget.querySelector("button");
+                        if (trigger && !trigger.contains(event.target as Node)) trigger.click();
+                      }}
+                    >
                       <td className="mono dim">#{idx + 1}</td>
                       <td>
                         <button

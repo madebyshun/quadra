@@ -1293,6 +1293,19 @@ describe("StocksLaunchPanel", () => {
     };
   }
 
+  it("opens stock details from a numeric cell in the desktop list", async () => {
+    markets({
+      get: (u) => u === `${STOCKS_PATH}/base` ? MARKETS_FX.coinbaseStocks : undefined,
+      rpc: () => DOWN,
+    });
+    render(<MemoryRouter initialEntries={["/?do=stocks"]}><StocksLaunchPanel desktop /><Where /></MemoryRouter>);
+    await settle();
+    const row = screen.getByRole("row", { name: /NVDAc/ });
+    await userEvent.click(within(row).getAllByRole("cell")[2]!);
+    expect(screen.getByRole("region", { name: "NVDAc details" })).toBeInTheDocument();
+    expect(screen.getByLabelText("stocks-url")).toHaveTextContent("stock=NVDAc");
+  });
+
   it("shows error when Coinbase stocks fail to load", async () => {
     markets({ get: (u) => (u === `${STOCKS_PATH}/base` ? DOWN : undefined), rpc: () => DOWN });
     const v = mountStocks();

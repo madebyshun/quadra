@@ -3,56 +3,97 @@ import { candles, tokenPools, type BaseStock, type Chart, type Spot } from "@/ad
 import { points } from "@/features/markets/Chart";
 import { compact, usd } from "@/skills/format";
 
+function isRateLimit(error: unknown): boolean {
+  return error instanceof Error && "status" in error && error.status === 429;
+}
+
+function hasHistory(chart: Chart | "unavailable" | null): boolean {
+  return Boolean(chart && chart !== "unavailable" && chart.candles.length >= 2);
+}
+
 export function StockReadout({ stock, spot }: { stock: BaseStock; spot: Spot | null }) {
-  const [history, setHistory] = useState<Chart | "loading" | "unavailable" | null>("loading");
+  const [history, setHistory] = useState<(Chart & { daily?: boolean }) | "loading" | "unavailable" | null>("loading");
   const [range, setRange] = useState<"1D" | "7D">("7D");
-  const [pools, setPools] = useState<readonly string[] | "unavailable" | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [rateLimited, setRateLimited] = useState(false);
   const [cursor, setCursor] = useState<number | null>(null);
-  const spotPool = spot?.pool;
+  const spotPool = spot?.pool.toLowerCase();
   const address = stock.address;
 
   useEffect(() => {
     let live = true;
-    tokenPools("base", address).then(
-      (matches) => live && setPools(matches.slice(0, 3).map((pool) => pool.address)),
-      () => live && setPools("unavailable"),
-    );
-    return () => { live = false; };
-  }, [address, attempt]);
-
-  useEffect(() => {
-    if (pools === null) return;
-    const candidates = [...new Set([
-      ...(pools === "unavailable" ? [] : pools),
-      ...(spotPool ? [spotPool.toLowerCase()] : []),
-    ])];
-    let live = true;
     setCursor(null);
     setHistory("loading");
+    setRateLimited(false);
+
     void (async () => {
-      let result: Chart | "unavailable" | null = pools === "unavailable" || candidates.length > 0 ? "unavailable" : null;
-      for (const pool of candidates) {
+      let result: (Chart & { daily?: boolean }) | "unavailable" | null = null;
+      const now = Date.now();
+      const attempted = new Set<string>();
+      let limited = false;
+      const read = async (pool: string) => {
+        if (!live || limited || attempted.has(pool)) return false;
+        attempted.add(pool);
+        try {
+          const chart = await candles("base", pool, address, range, now, { observedOnly: true });
+          if (!result || result === "unavailable" || chart.candles.length > result.candles.length) {
+            result = chart;
+          }
+          return chart.candles.length >= 2;
+        } catch (error) {
+          limited ||= isRateLimit(error);
+          result ??= "unavailable";
+          return false;
+        }
+      };
+
+      if ((!spotPool || !(await read(spotPool))) && !limited) {
         if (!live) return;
         try {
-          const chart = await candles("base", pool, address, range);
-          result = chart;
-          if (chart.candles.length >= 2) break;
-        } catch {
-          // Try another pool that lists this same token.
+          const pools = await tokenPools("base", address);
+          for (const pool of pools.slice(0, 3)) {
+            if (await read(pool.address.toLowerCase())) break;
+          }
+        } catch (error) {
+          limited ||= isRateLimit(error);
+          result ??= "unavailable";
         }
       }
-      if (live) setHistory(result);
+      if (live && !limited && range === "7D" && !hasHistory(result)) {
+        for (const pool of attempted) {
+          if (!live) return;
+          try {
+            const chart = await candles("base", pool, address, "30D", now, { observedOnly: true });
+            const recent = chart.candles.filter(({ t }) => t >= now - 7 * 86_400_000);
+            if (recent.length >= 2) {
+              result = { ...chart, candles: recent, daily: true };
+              break;
+            }
+          } catch (error) {
+            limited ||= isRateLimit(error);
+            if (limited) break;
+          }
+        }
+      }
+      if (live) {
+        setRateLimited(limited);
+        setHistory(result);
+      }
     })();
     return () => { live = false; };
-  }, [address, pools, range, spotPool]);
+  }, [address, attempt, range, spotPool]);
 
   const marketPrice = spot?.price;
   const price = marketPrice ?? stock.nav;
   const change = spot?.change;
   const series = history && typeof history !== "string" ? history.candles : [];
   const selected = cursor === null ? null : series[cursor];
-  const pointString = points(series, 520, 104, 6);
+  const start = series[0]?.t ?? 0;
+  const elapsed = (series[series.length - 1]?.t ?? start) - start;
+  const ratios = series.map(({ t }, i) => elapsed > 0 ? (t - start) / elapsed : i / Math.max(1, series.length - 1));
+  const pointString = points(series, 520, 104, 6).split(" ").map((point, i) =>
+    ratios[i] === undefined ? point : `${(6 + 508 * ratios[i]).toFixed(1)},${point.split(",")[1]}`,
+  ).join(" ");
   const [markerX, markerY] = cursor === null ? [] : pointString.split(" ")[cursor]?.split(",") ?? [];
   const stamp = selected ? new Date(selected.t).toLocaleString([], {
     month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
@@ -71,7 +112,7 @@ export function StockReadout({ stock, spot }: { stock: BaseStock; spot: Spot | n
       </div>
       <figure className="stock-readout__chart">
         <figcaption className="mono stock-readout__chart-head">
-          <span>price history{history && typeof history !== "string" && history.staleSeconds != null ? " / cached" : ""}</span>
+          <span>price history{history && typeof history !== "string" && history.staleSeconds != null ? " / cached" : ""}{history && typeof history !== "string" && history.daily ? " / daily" : ""}</span>
           <span className="coins__seg" role="group" aria-label="Price history range">
             {(["1D", "7D"] as const).map((period) => (
               <button key={period} type="button" className="coins__seg-btn" aria-pressed={range === period} onClick={() => {
@@ -98,8 +139,9 @@ export function StockReadout({ stock, spot }: { stock: BaseStock; spot: Spot | n
               const bounds = event.currentTarget.getBoundingClientRect();
               if (bounds.width <= 0) return;
               const x = (event.clientX - bounds.left) * 520 / bounds.width;
-              const index = Math.round((x - 6) / 508 * (series.length - 1));
-              setCursor(Math.max(0, Math.min(series.length - 1, index)));
+              const ratio = (x - 6) / 508;
+              setCursor(ratios.reduce((best, value, index) =>
+                Math.abs(value - ratio) < Math.abs(ratios[best]! - ratio) ? index : best, 0));
             }}
             onPointerLeave={() => setCursor(null)}
             onBlur={() => setCursor(null)}
@@ -128,12 +170,11 @@ export function StockReadout({ stock, spot }: { stock: BaseStock; spot: Spot | n
           </div>
         ) : (
           <p role="status">
-            {history === "loading" ? "Reading price history…" : history === "unavailable" ? "Could not load price history." : "No price history in this range."}
+            {history === "loading" ? "Reading price history…" : history === "unavailable" ? (rateLimited ? "Chart provider is busy. Try again shortly." : "Could not load price history.") : series.length === 1 ? `Only one price point in this range: ${usd(series[0]!.c)}.` : "No recorded trades in this range."}
             {history === "unavailable" ? (
               <button type="button" className="chip" onClick={() => {
                 setCursor(null);
                 setHistory("loading");
-                setPools(null);
                 setAttempt((n) => n + 1);
               }}>Retry</button>
             ) : null}

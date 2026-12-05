@@ -1949,8 +1949,17 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
 .stocks__toolbar .mk__search {
   min-width: min(180px, 100%);
 }
-.stocks-dir .mk__table tr[data-active] > td {
-  background: #e9e6ff;
+.stocks-dir .mk__table tbody tr {
+  cursor: pointer;
+}
+.stocks-dir .mk__table tbody tr:not([data-active]):hover > td {
+  background-color: #ddd4c3;
+}
+.stocks-dir .mk__table tbody tr[data-active] > td {
+  background-color: #e9e6ff;
+}
+.stocks-dir .mk__table tbody tr[data-active] > td:first-child {
+  box-shadow: inset 4px 0 0 var(--pt-select);
 }
 .stocks-dir--desktop .stocks__detail {
   padding: 0;
