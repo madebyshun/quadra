@@ -181,7 +181,8 @@ function MarketTokenDetail({
   const [chartStyle, setChartStyle] = useState<ChartStyle>("candles");
   const [range, setRange] = useState<Range>("15m");
   const [userPickedRange, setUserPickedRange] = useState(false);
-  const [series, setSeries] = useState<readonly Candle[] | "reading" | null>("reading");
+  const [chartAttempt, setChartAttempt] = useState(0);
+  const [series, setSeries] = useState<readonly Candle[] | "reading" | "unavailable" | null>("reading");
   const [tab, setTab] = useState<DetailTab>("trades");
   const [tradeFilter, setTradeFilter] = useState<"all" | "buy" | "sell">("all");
   const [trades, setTrades] = useState<readonly PoolTradeItem[] | "reading">("reading");
@@ -222,6 +223,7 @@ function MarketTokenDetail({
   const bestPool = pools[0] ?? null;
   const activePool = bestPool?.address ?? spot?.pool ?? null;
   const activeIsBase = bestPool ? bestPool.isBase : undefined;
+  const spotPool = spot?.pool;
 
   useEffect(() => {
     if (!activePool) {
@@ -233,25 +235,36 @@ function MarketTokenDetail({
     const order: readonly Range[] = userPickedRange
       ? [range]
       : [range, ...(["1D", "7D", "30D"] as const).filter((r) => r !== range)];
+    const candidates = [...new Set([activePool, spotPool].filter((pool): pool is string => Boolean(pool)).map((pool) => pool.toLowerCase()))];
     (async () => {
+      let hadResponse = false;
       for (const r of order) {
-        try {
-          const res = await candles("base", activePool, address, r);
-          if (res.candles.length >= 2) return { list: res.candles, used: r };
-        } catch {
-          // try wider range
+        for (const pool of candidates) {
+          if (!live) return;
+          try {
+            const res = await candles("base", pool, address, r);
+            hadResponse = true;
+            if (res.candles.length < 2) continue;
+            if (live) {
+              if (r !== range) setRange(r);
+              setSeries(res.candles);
+            }
+            return;
+          } catch (error) {
+            // More pool requests cannot recover a provider-wide rate limit.
+            if (error instanceof Error && "status" in error && error.status === 429) {
+              if (live) setSeries("unavailable");
+              return;
+            }
+          }
         }
       }
-      return { list: [] as readonly Candle[], used: range };
-    })().then(({ list, used }) => {
-      if (!live) return;
-      if (list.length >= 2 && used !== range) setRange(used);
-      setSeries(list.length >= 2 ? list : null);
-    });
+      if (live) setSeries(hadResponse ? null : "unavailable");
+    })();
     return () => {
       live = false;
     };
-  }, [activePool, address, range, userPickedRange]);
+  }, [activePool, spotPool, address, range, userPickedRange, chartAttempt]);
 
   useEffect(() => {
     if (!activePool) {
@@ -515,11 +528,16 @@ function MarketTokenDetail({
               ) : Array.isArray(series) && series.length >= 2 ? (
                 <CandleChart
                   series={series}
-                  title={`${symbol} / USD · ${bestPool?.dex ?? "Base"}`}
+                  title={`${symbol} / USD · Base`}
                   style={chartStyle}
                   label={`${symbol} price in USD`}
                   format={price}
                 />
+              ) : series === "unavailable" ? (
+                <div>
+                  <p role="status" className="dim">Could not load chart candles.</p>
+                  <button type="button" className="coins__seg-btn" onClick={() => setChartAttempt((attempt) => attempt + 1)}>Retry</button>
+                </div>
               ) : (
                 <p className="dim">No chart candles available for {symbol} on this timeframe yet.</p>
               )}

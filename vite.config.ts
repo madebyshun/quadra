@@ -62,8 +62,8 @@ function devRoutes(): Plugin {
       server.middlewares.use(CHARTS_PATH, asMiddleware(CHARTS_PATH, async (request) => {
         const response = await readChart(request);
         const url = new URL(request.url);
-        if (response.status !== 429 || url.pathname !== `${CHARTS_PATH}/ohlcv`) return response;
-        // Local IPs can be rate-limited even when the shared production cache has the candles.
+        if (response.status !== 429 && response.status !== 502) return response;
+        // The production proxy can still answer when the local GeckoTerminal connection fails.
         try {
           const shared = await fetch(new URL(url.pathname + url.search, "https://quadracomputer.xyz"), {
             headers: { "x-quadra": "1" },
@@ -72,7 +72,7 @@ function devRoutes(): Plugin {
           });
           if (shared.ok) return shared;
         } catch {
-          // Keep the local rate-limit response if the shared cache cannot be reached.
+          // Preserve the original upstream error if the production proxy is unavailable.
         }
         return response;
       }));
