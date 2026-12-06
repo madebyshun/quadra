@@ -1,18 +1,50 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { AT, blockLine, loaded, phaseAt, shouldPlayIntro, ZOOM_MS } from "@/intro/photo";
+import { AT, blockLine, LIVENESS_MS, loaded, nextBlock, phaseAt, shouldPlayIntro, ZOOM_MS } from "@/intro/photo";
 import { PulseContext } from "@/ui/usePulse";
 import { fakePulse, pulse } from "./pulseFake";
 import { PhotoIntro } from "@/intro/PhotoIntro";
 
-/** The photo intro: its clock, loading bar, and automatic handoff to the desktop. */
+/** The photo intro: mist reveal, beam impact+hitstop, icon, perceptual loading, completion hitstop, liveness. */
 
 afterEach(() => vi.useRealTimers());
 
 describe("the intro's arithmetic", () => {
-  it("starts cleanly at the logo icon, loads through welcome, then finishes", () => {
-    expect([0, AT.welcome - 1, AT.welcome, AT.menu - 1, AT.menu, 99_999].map(phaseAt)).toEqual(["icon", "icon", "welcome", "welcome", "menu", "menu"]);
-    expect([AT.welcome - 5, AT.welcome, (AT.welcome + AT.menu) / 2, AT.menu + 50].map(loaded)).toEqual([0, 0, 0.5, 1]);
+  it("advances through mist, beam, icon, welcome, full hitstop, and menu", () => {
+    expect(
+      [0, AT.beam - 1, AT.beam, AT.icon - 1, AT.icon, AT.welcome - 1, AT.welcome, AT.full - 1, AT.full, AT.menu - 1, AT.menu, 99_999].map(
+        phaseAt,
+      ),
+    ).toEqual([
+      "mist",
+      "mist",
+      "beam",
+      "beam",
+      "icon",
+      "icon",
+      "welcome",
+      "welcome",
+      "full",
+      "full",
+      "menu",
+      "menu",
+    ]);
+    expect(loaded(AT.welcome - 5)).toBe(0);
+    expect(loaded(AT.welcome)).toBe(0);
+    // Front-loaded perceptual curve: midpoint is noticeably past 50% and locks at 1 entering full hitstop
+    const mid = loaded((AT.welcome + AT.full) / 2);
+    expect(mid).toBeGreaterThan(0.55);
+    expect(mid).toBeLessThan(0.75);
+    expect(loaded(AT.full)).toBe(1);
+    expect(loaded(AT.menu + 50)).toBe(1);
+  });
+
+  it("keeps the displayed Base block monotonic even when a stale lower block arrives", () => {
+    expect(nextBlock(null, null)).toBeNull();
+    expect(nextBlock(null, 59_407_813)).toBe(59_407_813);
+    expect(nextBlock(59_407_813, 59_407_810)).toBe(59_407_813);
+    expect(nextBlock(59_407_813, null)).toBe(59_407_813);
+    expect(nextBlock(59_407_813, 59_407_815)).toBe(59_407_815);
   });
 
   it("says the latest block, or that it is still reading it", () => {
@@ -44,13 +76,31 @@ describe("the intro on screen", () => {
     return { view, to, onDone };
   }
 
-  it("starts with the logo icon and welcome loading bar, then automatically zooms into the desktop", async () => {
+  it("lifts mist, flashes the beam, shows the icon, loads to a 100% completion hitstop, and zooms into the desktop", async () => {
     const { to, onDone } = mount();
     const dialog = screen.getByRole("dialog", { name: "quadra is starting" });
+    expect(dialog).toHaveClass("pintro--mist");
+    expect(screen.getByRole("img", { name: /daisy meadow/ })).toBeInTheDocument();
+
+    await to(AT.beam + 20);
+    expect(dialog).toHaveClass("pintro--beam");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+
+    await to(AT.icon + 20);
     expect(dialog).toHaveClass("pintro--icon");
-    expect(screen.getByRole("img", { name: /straight on/ })).toBeInTheDocument();
-    await to(AT.welcome + (AT.menu - AT.welcome) / 2);
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+
+    await to((AT.welcome + AT.full) / 2);
+    expect(dialog).toHaveClass("pintro--welcome");
+    expect(screen.getByText("welcome to quadra")).toBeInTheDocument();
+    const midVal = Number(screen.getByRole("progressbar").getAttribute("aria-valuenow"));
+    expect(midVal).toBeGreaterThan(55);
+    expect(midVal).toBeLessThan(75);
+
+    await to(AT.full + 30);
+    expect(dialog).toHaveClass("pintro--full");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+
     await to(AT.menu + 10);
     expect(dialog).toHaveClass("pintro--zoom");
     await act(async () => {
@@ -60,16 +110,33 @@ describe("the intro on screen", () => {
     expect(onDone).toHaveBeenCalledWith(null);
   });
 
-  it("goes straight to the desktop on Esc, Skip, or clicking the screen", async () => {
-    for (const how of ["esc", "skip", "click"] as const) {
+  it("guarantees liveness and finishes even if requestAnimationFrame stalls in a background tab", async () => {
+    const onDone = vi.fn();
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation(() => 0);
+    try {
+      render(<PhotoIntro onDone={onDone} clock={() => 0} />);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(LIVENESS_MS + ZOOM_MS);
+      });
+      expect(onDone).toHaveBeenCalledTimes(1);
+      expect(onDone).toHaveBeenCalledWith(null);
+    } finally {
+      rafSpy.mockRestore();
+    }
+  });
+
+  it("goes straight to the desktop on Esc, Enter, Space, Skip, or clicking the screen", async () => {
+    for (const how of ["esc", "enter", "space", "skip", "click"] as const) {
       const { to, onDone, view } = mount();
       await to(AT.welcome + 100);
       if (how === "esc") {
-        // another key does nothing; a second Esc while it zooms does not hand over twice
         fireEvent.keyDown(window, { key: "a" });
         fireEvent.keyDown(window, { key: "Escape" });
         fireEvent.keyDown(window, { key: "Escape" });
       }
+      if (how === "enter") fireEvent.keyDown(window, { key: "Enter" });
+      if (how === "space") fireEvent.keyDown(window, { key: " " });
       if (how === "skip") fireEvent.click(screen.getByRole("button", { name: "skip" }));
       if (how === "click") fireEvent.click(screen.getByRole("dialog"));
       await act(async () => {
@@ -102,7 +169,7 @@ describe("the intro on screen", () => {
   it("steps aside to the desktop when the photograph cannot load", () => {
     const onDone = vi.fn();
     render(<PhotoIntro onDone={onDone} clock={() => 0} />);
-    fireEvent.error(screen.getByRole("img", { name: /straight on/ }));
+    fireEvent.error(screen.getByRole("img", { name: /daisy meadow/ }));
     expect(onDone).toHaveBeenCalledWith(null);
   });
 
@@ -110,11 +177,5 @@ describe("the intro on screen", () => {
     const { unmount } = render(<PhotoIntro onDone={vi.fn()} />);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     unmount();
-  });
-
-  it("shows no progressbar during the initial icon phase", () => {
-    mount();
-    expect(screen.getByRole("dialog")).toHaveClass("pintro--icon");
-    expect(screen.queryByRole("progressbar")).toBeNull();
   });
 });

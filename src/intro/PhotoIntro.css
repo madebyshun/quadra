@@ -1,4 +1,4 @@
-/* The intro (src/intro/PhotoIntro.tsx): the Quadra workstation on a sunlit green hill under blue sky. */
+/* The intro (src/intro/PhotoIntro.tsx): grey-white 1984 workstation in a sunlit daisy meadow + prod CRT boot. */
 .pintro {
   --ink: #141414;
   --paper: #f4f0e6;
@@ -7,176 +7,202 @@
   inset: 0 !important;
   z-index: 10000 !important;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse 46vw 16vh at 18% 22%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 70%),
-    radial-gradient(ellipse 38vw 14vh at 80% 18%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 72%),
-    radial-gradient(ellipse 30vw 12vh at 52% 28%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 75%),
-    linear-gradient(180deg, #2770d8 0%, #5da3eb 42%, #a8d7f7 66%, #4e921c 66.2%, #2c5b0d 100%);
+  background: #dbe6f0;
   font-family: "JetBrains Mono", Menlo, Consolas, monospace;
 }
 
-.pintro__hill {
+/* Aspect-locked cover frame: keeps the CRT aperture pixel-aligned on every viewport ratio. */
+.pintro__frame {
   position: absolute;
-  left: -12vw;
-  right: -12vw;
-  top: 61%;
-  bottom: -10vh;
-  border-radius: 50% 50% 0 0 / 18% 18% 0 0;
-  background:
-    radial-gradient(ellipse at 50% 10%, rgba(168, 224, 68, 0.38) 0%, transparent 55%),
-    linear-gradient(180deg, #62aa26 0%, #438116 38%, #29570c 100%);
-  box-shadow: inset 0 6px 24px rgba(255, 255, 255, 0.22);
-  pointer-events: none;
-}
-
-.pintro__stage {
-  position: absolute;
-  height: min(88vh, 94vw * 0.9);
-  aspect-ratio: 1000 / 900;
   left: 50%;
-  top: 52%;
+  top: 50%;
+  aspect-ratio: 1376 / 768;
+  width: max(100vw, calc(100vh * 1376 / 768));
   transform: translate(-50%, -50%) scale(1);
-  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), filter 0.7s ease;
+  will-change: transform, opacity;
 }
 
-.pintro__machine,
 .pintro__photo {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+  animation: pintro-focus 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.pintro--photo .pintro__hill {
-  display: none;
+@keyframes pintro-focus {
+  from {
+    transform: scale(1.03);
+    filter: blur(6px) brightness(1.07);
+  }
+  to {
+    transform: scale(1);
+    filter: blur(0) brightness(1);
+  }
 }
 
-.pintro--photo .pintro__stage {
-  height: auto;
-  width: max(100vw, 177.78vh);
-  aspect-ratio: 16 / 9;
-  top: 50%;
+/* Soft luminous morning mist that lifts smoothly to reveal the sunlit daisy meadow. */
+.pintro__mist {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 36%, rgba(238, 245, 250, 0.68), rgba(214, 226, 236, 0.86));
+  animation: pintro-mist-lift 660ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* Power LED lights up as soon as the machine powers on */
-.pintro--icon .pintro__led,
-.pintro--welcome .pintro__led,
-.pintro--menu .pintro__led,
-.pintro--zoom .pintro__led {
-  fill: #44f272;
-  filter: drop-shadow(0 0 6px #44f272);
+@keyframes pintro-mist-lift {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
+/* Recessed CRT glass overlay matched to the photographed bezel opening. */
 .pintro__screen {
   position: absolute;
+  z-index: 2;
   container-type: size;
-  border-radius: 5% / 6%;
+  border-radius: 6.5% / 8.5%;
   overflow: hidden;
-  background: #091124;
-  box-shadow: inset 0 0 6cqw #000b;
-}
-
-.pintro--photo .pintro__screen {
-  border-radius: 5.5% / 7%;
   background: transparent;
-  box-shadow: none;
+  transition: background-color 110ms ease-out;
 }
 
-.pintro--photo .pintro__screen::after {
-  display: none;
-}
-
-/* Power on: bright CRT horizontal sweep */
-.pintro--power .pintro__screen::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 2px;
-  background: #fff;
-  box-shadow: 0 0 14px 5px #fff;
-  animation: pintro-on 0.3s ease-out forwards;
-}
-
-@keyframes pintro-on {
-  from { transform: scaleX(0.05); opacity: 1; }
-  to { transform: scaleX(1) scaleY(60); opacity: 0.2; }
+.pintro--beam .pintro__screen {
+  background: rgba(12, 15, 20, 0.84);
 }
 
 .pintro--icon .pintro__screen,
 .pintro--welcome .pintro__screen,
+.pintro--full .pintro__screen,
 .pintro--menu .pintro__screen,
 .pintro--zoom .pintro__screen {
-  background: var(--paper);
+  background: radial-gradient(ellipse at 50% 46%, #f8f5ee 0%, var(--paper) 70%, #e5e0d4 100%);
+  box-shadow:
+    inset 0 11px 18px -4px rgba(18, 22, 26, 0.34),
+    inset 0 0 12px rgba(18, 22, 26, 0.2),
+    inset 0 -6px 12px -4px rgba(18, 22, 26, 0.14);
 }
 
-.pintro--photo.pintro--icon .pintro__screen,
-.pintro--photo.pintro--welcome .pintro__screen,
-.pintro--photo.pintro--menu .pintro__screen,
-.pintro--photo.pintro--zoom .pintro__screen {
-  background: transparent;
-}
-
-/* Scanlines, tube vignette, and gentle glass reflection */
-.pintro__screen::after {
+/* Subtle horizontal CRT scanlines, tube vignette, and gentle glass reflection. */
+.pintro--icon .pintro__screen::after,
+.pintro--welcome .pintro__screen::after,
+.pintro--full .pintro__screen::after,
+.pintro--menu .pintro__screen::after,
+.pintro--zoom .pintro__screen::after {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(125deg, rgba(255, 255, 255, 0.1) 0%, transparent 32%),
-    repeating-linear-gradient(to bottom, #0000 0 2px, #0000000f 2px 3px),
-    radial-gradient(ellipse at center, #0000 58%, #0000002e 100%);
-  animation: pintro-flicker 3s steps(30) infinite;
+    linear-gradient(132deg, rgba(255, 255, 255, 0.22) 0%, transparent 36%),
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgba(16, 20, 32, 0.04) 2px 3px),
+    radial-gradient(ellipse at center, transparent 58%, rgba(18, 22, 28, 0.18) 100%);
 }
 
-@keyframes pintro-flicker {
-  50% { opacity: 0.88; }
+/* Impact frame + 75ms horizontal electron-beam hitstop before warm raster bloom. */
+.pintro__beam {
+  position: absolute;
+  left: 3%;
+  right: 3%;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%) scaleX(0.03);
+  background: #ffffff;
+  box-shadow: 0 0 12px 3px rgba(255, 255, 255, 0.96), 0 0 28px 8px rgba(210, 226, 255, 0.65);
+  animation: pintro-beam 320ms linear forwards;
 }
 
+@keyframes pintro-beam {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0.03) scaleY(1);
+  }
+  /* Crisp 1-frame center dot impact ignition */
+  10% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(0.14) scaleY(2.2);
+  }
+  /* Snaps full width */
+  24% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1) scaleY(1.3);
+  }
+  /* Tactile ~75ms hitstop holding full horizontal beam tension */
+  48% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1) scaleY(1.3);
+  }
+  /* 1-frame bright white impact flash before flooding warm paper */
+  68% {
+    opacity: 1;
+    transform: translateY(-50%) scaleX(1.06) scaleY(115);
+    background: #ffffff;
+  }
+  100% {
+    opacity: 0.96;
+    transform: translateY(-50%) scaleX(1.08) scaleY(115);
+    background: var(--paper);
+  }
+}
+
+/* Prod icon beat inside the CRT glass (brief post-flash settle). */
 .pintro__icon {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 16cqw;
-  height: 16cqw;
+  width: 17cqw;
+  height: 17cqw;
   transform: translate(-50%, -50%);
-  animation: pintro-pop 0.4s ease-out;
+  animation: pintro-pop 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes pintro-pop {
-  from { opacity: 0; transform: translate(-50%, -50%) scale(0.85); }
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.84);
+  }
 }
 
+/* Prod welcome & loading dialog inside the CRT glass. */
 .pintro__dialog {
   position: absolute;
-  left: 12%;
-  right: 12%;
+  left: 11%;
+  right: 11%;
   top: 50%;
   transform: translateY(-50%);
-  padding: 5cqh 6cqw;
+  padding: 5.5cqh 6.2cqw;
   border: 2px solid var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
   background: var(--paper);
   color: var(--ink);
+  animation: pintro-dialog-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pintro-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-50% + 4px));
+  }
 }
 
 .pintro__welcome {
-  margin: 0 0 1.5cqh;
-  font: 700 6.2cqw/1.1 var(--font-serif);
+  margin: 0 0 1.6cqh;
+  font: 700 6.4cqw/1.1 var(--font-serif);
   color: var(--cobalt);
 }
 
 .pintro__line {
-  margin: 0 0 4cqh;
-  font-size: 3.6cqw;
+  margin: 0 0 4.2cqh;
+  font-size: 3.7cqw;
 }
 
 .pintro__bar {
-  height: 4.5cqh;
+  position: relative;
+  height: 4.8cqh;
   border: 2px solid var(--ink);
   background: var(--paper);
+  overflow: hidden;
 }
 
 .pintro__bar span {
@@ -185,189 +211,85 @@
   background: var(--cobalt);
 }
 
+/* Completion hitstop impact frame: crisp 1-beat brightness lock when the bar hits 100%. */
+.pintro--full .pintro__bar span {
+  animation: pintro-bar-lock 130ms ease-out both;
+}
+
+@keyframes pintro-bar-lock {
+  0% { filter: brightness(1.65); }
+  55% { filter: brightness(1.18); }
+  100% { filter: brightness(1); }
+}
+
 .pintro__block {
-  margin: 2.5cqh 0 0;
-  font-size: 3cqw;
+  margin: 2.6cqh 0 0;
+  font-size: 3.1cqw;
   color: #555;
+  font-variant-numeric: tabular-nums;
 }
 
-.pintro__foot {
-  position: absolute;
-  left: 9cqw;
-  bottom: 4.5cqh;
-  margin: 0;
-  font-size: 3cqw;
-  color: #555;
-}
-
-.pintro__menu {
-  height: 100%;
-  padding: 6.5cqh 9cqw;
-  box-sizing: border-box;
-  color: var(--ink);
-  animation: pintro-in 0.35s ease-out;
-}
-
-@keyframes pintro-in {
-  from { opacity: 0; transform: translateY(3cqh); }
-}
-
-.pintro__title {
-  margin: 0 0 3cqh;
-  font: 700 9cqw/1 var(--font-serif);
-  color: var(--cobalt);
-  letter-spacing: -0.03em;
-}
-
-.pintro__menu ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.pintro__menu li button,
-.pintro__desk {
-  display: flex;
-  gap: 3cqw;
-  width: 100%;
-  border: 0;
-  background: none;
-  padding: 0.7cqh 2cqw;
-  font-family: inherit;
-  font-size: 4.5cqw;
-  line-height: 1.35;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.pintro__n {
-  flex: none;
-  width: 7cqw;
-  text-align: right;
-  color: #6b6b6b;
-}
-
-.pintro__menu li button.is-at {
-  background: var(--cobalt);
-  color: var(--paper);
-}
-
-.pintro__menu li button.is-at .pintro__n {
-  color: var(--paper);
-}
-
-.pintro__desk {
-  margin-top: 2cqh;
-  font-size: 3.7cqw;
-  color: var(--cobalt);
-}
-
+/* Whisper-quiet skip affordance with generous coyote-time hit area (::before). */
 .pintro__skip {
+  z-index: 4;
   position: absolute;
-  right: 16px;
-  top: 16px;
-  border: 2px solid var(--ink);
-  background: var(--paper);
-  color: var(--ink);
-  font: 500 13px/1 "JetBrains Mono", Menlo, monospace;
-  padding: 8px 12px;
+  right: 18px;
+  top: 14px;
+  border: 0;
+  background: transparent;
+  color: #2b3a4a;
+  opacity: 0.44;
+  font: 500 12px/1 "JetBrains Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  padding: 6px 8px;
   cursor: pointer;
+  transition: opacity 180ms ease;
 }
 
-/* Choosing: zoom straight into the CRT glass */
-.pintro--zoom .pintro__stage {
-  transform: translate(-50%, -50%) scale(4.6);
-  transition: transform 0.65s cubic-bezier(0.6, 0, 0.8, 0.4);
+.pintro__skip::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
 }
 
+.pintro--welcome .pintro__skip,
+.pintro--full .pintro__skip {
+  opacity: 0.64;
+}
+
+.pintro__skip:hover,
+.pintro__skip:focus-visible {
+  opacity: 1;
+}
+
+/* Smooth optical zoom straight into the glowing CRT glass onto the desktop. */
 .pintro--zoom {
-  animation: pintro-out 0.65s ease-in forwards;
+  pointer-events: none;
+  animation: pintro-out 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pintro--zoom .pintro__frame {
+  animation: pintro-zoom-in 560ms cubic-bezier(0.32, 0, 0.24, 1) forwards;
+}
+
+.pintro--zoom .pintro__dialog,
+.pintro--zoom .pintro__icon {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
+.pintro--zoom .pintro__skip {
+  opacity: 0;
+}
+
+@keyframes pintro-zoom-in {
+  to {
+    transform: translate(-50%, -50%) scale(4.8);
+  }
 }
 
 @keyframes pintro-out {
-  70% { opacity: 1; }
-  to { opacity: 0; }
-}
-
-/* Portrait / mobile: keep the CRT glass large and readable while preserving the hill & sky */
-@media (max-aspect-ratio: 3/4) {
-  .pintro__stage {
-    height: auto;
-    width: 146vw;
-    top: 47%;
-  }
-  .pintro__menu li button,
-  .pintro__desk {
-    padding: 0.9cqh 2cqw;
-    font-size: 4.8cqw;
-  }
-}
-
-/* The boot signal lives inside the glass and follows the photograph into the desktop. */
-.pintro__glass-effects {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  overflow: hidden;
-}
-.pintro--icon .pintro__glass-effects {
-  animation: pintro-phosphor 850ms both;
-  background: #101433;
-}
-.pintro--icon .pintro__glass-effects::before,
-.pintro--icon .pintro__glass-effects::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-.pintro--icon .pintro__glass-effects::before {
-  background: #fff;
-  box-shadow: 0 0 18px 4px #aaaaff;
-  animation: pintro-beam 850ms both;
-}
-.pintro--icon .pintro__glass-effects::after {
-  background: repeating-linear-gradient(#10143338 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, #f4f0e6 0 20%, #a9baff 20% 40%, #5558e8 40% 60%, #2422cf 60% 80%, #161735 80%);
-  animation: pintro-test-signal 850ms both;
-}
-.pintro--welcome .pintro__glass-effects {
-  background: repeating-linear-gradient(transparent 0 3px, #2422cf18 3px 4px);
-}
-.pintro--welcome .pintro__glass-effects::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(transparent 42%, #fff5 50%, transparent 58%);
-  animation: pintro-scan 1.8s linear infinite;
-}
-.pintro--icon .pintro__icon { animation: pintro-logo-in 850ms both; }
-
-@keyframes pintro-phosphor {
-  0%, 59% { opacity: 1; }
-  82%, 100% { opacity: 0; }
-}
-@keyframes pintro-beam {
-  0%, 12% { opacity: 0; transform: scale(.04, .01); }
-  26% { opacity: 1; transform: scale(1, .015); }
-  49% { opacity: .85; transform: scale(1); }
-  64%, 100% { opacity: 0; }
-}
-@keyframes pintro-test-signal {
-  0%, 45% { opacity: 0; }
-  53%, 68% { opacity: 1; }
-  83%, 100% { opacity: 0; }
-}
-@keyframes pintro-logo-in {
-  0%, 62% { opacity: 0; }
-  88%, 100% { opacity: 1; }
-}
-@keyframes pintro-scan {
-  from { transform: translateY(-55%); }
-  to { transform: translateY(55%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pintro__glass-effects { display: none; }
-  .pintro--icon .pintro__icon { animation: none; }
+  0% { opacity: 1; }
+  62% { opacity: 1; }
+  100% { opacity: 0; }
 }

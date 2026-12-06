@@ -1,29 +1,55 @@
+export type Phase = "mist" | "beam" | "icon" | "welcome" | "full" | "menu" | "zoom";
+
 /**
- * The home page's first seconds (2026-11-19, the owner: "không cần tạo mô hình 3D nữa", then "dựng
- * lại intro với góc chính diện giống Zara, sử dụng lại đoạn intro trong màn hình cũ"). A computer
- * photographed straight on (src/assets/quadra-machine.jpg); only its screen is alive — real HTML laid
- * over the glass. It shows this app's icon, then the old intro's welcome box (welcome to quadra, a
- * loading bar, the latest Base block read from the chain), then zooms into the tube and hands over
- * to the desktop.
- *
- * Everything here is arithmetic, so it is tested without a browser.
+ * Intro choreography (milliseconds):
+ * 0..640      morning mist lifts, sunlit grey-white workstation pulls into focus
+ * 640..960    CRT impact frame + 75ms horizontal electron-beam hitstop -> warm raster bloom
+ * 960..1460   quadra icon pops inside the warm paper CRT glass
+ * 1460..3200  prod welcome & perceptual loading bar with monotonic Base block readout
+ * 3200..3330  130ms completion hitstop at 100% before zooming cleanly into the desktop
  */
+export const AT = {
+  beam: 640,
+  icon: 960,
+  welcome: 1460,
+  full: 3200,
+  menu: 3330,
+} as const;
 
-export type Phase = "icon" | "welcome" | "menu" | "zoom";
+/** How long the smooth optical zoom into the CRT tube takes before the desktop shows. */
+export const ZOOM_MS = 560;
 
-/** When each phase begins, in ms from the start: starts straight at the logo icon, then a relaxed ~2.2s loading bar (~3s total). */
-export const AT = { welcome: 850, menu: 3050 } as const;
-/** How long the zoom into the tube takes before the desktop shows. */
-export const ZOOM_MS = 650;
+/** Hard liveness ceiling so a throttled background tab can never stall the intro forever. */
+export const LIVENESS_MS = AT.menu + 1200;
 
-/** The phase at `ms` before anything is chosen. */
+/** The phase at `ms` before zooming into the desktop. */
 export function phaseAt(ms: number): Exclude<Phase, "zoom"> {
-  return ms < AT.welcome ? "icon" : ms < AT.menu ? "welcome" : "menu";
+  return ms < AT.beam
+    ? "mist"
+    : ms < AT.icon
+      ? "beam"
+      : ms < AT.welcome
+        ? "icon"
+        : ms < AT.full
+          ? "welcome"
+          : ms < AT.menu
+            ? "full"
+            : "menu";
 }
 
-/** How full the welcome box's loading bar is at `ms`, 0..1. */
+/**
+ * Perceived-latency loading curve (0..1): front-loaded so the bar visibly moves on frame 1,
+ * holds steady through the middle, then snaps cleanly to 1.0 entering the completion hitstop.
+ */
 export function loaded(ms: number): number {
-  return Math.min(1, Math.max(0, (ms - AT.welcome) / (AT.menu - AT.welcome)));
+  const raw = Math.min(1, Math.max(0, (ms - AT.welcome) / (AT.full - AT.welcome)));
+  return 1 - (1 - raw) ** 1.45;
+}
+
+/** Monotonic block guard (linearizable display): never regresses to a stale lower block number. */
+export function nextBlock(prev: number | null, incoming: number | null): number | null {
+  if (incoming === null) return prev;
+  return prev === null || incoming > prev ? incoming : prev;
 }
 
 /** The welcome box's measured line: the latest Base block, or that it is still being read. */
