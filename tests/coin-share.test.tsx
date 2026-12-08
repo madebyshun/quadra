@@ -17,7 +17,7 @@ afterEach(() => {
 
 describe("a coin's share card", () => {
   it("links the post back to the coin's own page, and names what the launchpad guarantees", () => {
-    expect(coinLink(c.token)).toBe(`${window.location.origin}/?do=coins&t=${c.token}`);
+    expect(coinLink(c.token)).toBe(`${window.location.origin}/launchpad/t/${c.token}`);
     const text = decodeURIComponent(postUrl(c).replace("https://x.com/intent/post?text=", ""));
     expect(text).toBe(`Test ($TEST) on Base, paired with AAPLc — launched on ${BRAND.name}: no admin, liquidity locked for good. ${coinLink(c.token)}`);
   });

@@ -145,7 +145,7 @@ describe("surface URL & host invariants", () => {
       }),
     ).toBe(`${MAIN_ORIGIN}${LAUNCHPAD_PATH}/t/${SAMPLE_CHECKSUM}`);
     expect(tokenShareUrl(SAMPLE_CHECKSUM, { hostname: BRAND.domain, origin: MAIN_ORIGIN, pathname: "/" })).toBe(
-      `${MAIN_ORIGIN}/?do=coins&t=${SAMPLE_CHECKSUM}`,
+      `${MAIN_ORIGIN}${LAUNCHPAD_PATH}/t/${SAMPLE_CHECKSUM}`,
     );
   });
 
