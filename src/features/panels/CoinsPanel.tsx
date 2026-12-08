@@ -32,6 +32,7 @@ import { Gel } from "@/ui/Gel";
 import { PlatinumSelect, type SelectGroup } from "@/ui/Select";
 import { useWalletSession } from "@/ui/WalletProvider";
 import { ReportView } from "@/features/panels/ReportView";
+import { PoolQuotes } from "@/features/panels/PoolQuotes";
 import { PoolTrade } from "@/features/panels/PoolTrade";
 import { CoinRewards } from "@/features/panels/CoinRewards";
 import { VerdictBadge } from "@/features/panels/VerdictBadge";
@@ -501,6 +502,12 @@ export function CoinPage({
       </header>
 
       <TokenStats page={page} value={value} holders={holders} market={market} live={liveSwaps} />
+      <PoolQuotes key={token} token={token} symbol={symbol}
+        quoteSymbol={value?.quoteSymbol ?? "quote asset"} quoteDecimals={value?.quoteDecimals ?? 18}
+        quoteUsd={value?.quoteUsd ?? null} spotInQuote={value ? value.supplyInQuote / 1e9 : null}
+        fee={fee === "reading" || "problem" in fee ? null : fee}
+        refreshPrice={() => setFresh((current) => current + 1)}
+      />
 
       <div className="coin__layout">
         <div className="coin__main stack">
@@ -556,8 +563,6 @@ export function CoinPage({
                     </a>{" "}
                     ({versionOf(record.factory)})
                   </dd>
-                  <dt>Liquidity (USD)</dt>
-                  <dd>{market?.liquidityUsd != null ? usd(market.liquidityUsd) : valueText(value)}</dd>
                   <dt>24h Volume</dt>
                   <dd>{market?.volume24h != null ? usd(market.volume24h) : "not read"}</dd>
                   <dt>Links</dt>
