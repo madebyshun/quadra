@@ -79,7 +79,7 @@ export async function GET(request) {
     ? `${name} ($${symbol}) | Quadra`
     : `${symbol ? `$${symbol}` : name || short} | Quadra`;
   const canonical = url.pathname.startsWith("/api/")
-    ? `${origin}${url.searchParams.get("view") === "desktop" ? `/?do=coins&t=${address}` : `${url.searchParams.get("view") === "launchpad" ? "/launchpad" : ""}/t/${address}`}`
+    ? `${origin}${url.searchParams.get("view") === "launch" ? "" : "/launchpad"}/t/${address}`
     : `${origin}${url.pathname}${url.search}`;
   const image = `${origin}/api/token-og/${address}.png`;
   const description = `View ${name || symbol || short} on Base with Quadra.`;

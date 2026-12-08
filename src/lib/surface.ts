@@ -48,14 +48,13 @@ export function desktopWindowUrl(id: string, extra: Readonly<Record<string, stri
   return `${MAIN_ORIGIN}/?${params.toString()}`;
 }
 
-/** Shareable URL for a coin: `/t/<addr>` on launch host, `/launchpad/t/<addr>` under `/launchpad`, else `/?do=coins&t=<addr>`. */
+/** Shareable token page whose server-rendered HTML contains the token’s social preview. */
 export function tokenShareUrl(
   token: string,
   loc: { readonly hostname: string; readonly origin: string; readonly pathname?: string },
 ): string {
   if (isLaunchHost(loc.hostname)) return `${loc.origin}/t/${token}`;
-  if (loc.pathname?.startsWith(LAUNCHPAD_PATH)) return `${loc.origin}${LAUNCHPAD_PATH}/t/${token}`;
-  return `${loc.origin}/?do=coins&t=${token}`;
+  return `${loc.origin}${LAUNCHPAD_PATH}/t/${token}`;
 }
 
 /** Preserve `?surface=launch` across internal navigation when previewing the launchpad on localhost/main host. */
