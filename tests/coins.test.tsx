@@ -2,12 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { decodeFunctionData, decodeFunctionResult } from "viem";
+import { decodeFunctionData } from "viem";
 import { CONTRACTS, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
 import { BRAND } from "@/brand";
 import { LAUNCHPAD_ABI } from "@/config/launchpad";
 import type { Market } from "@/skills/dexscreener";
-import { poolIdOf, type Launch, type PoolValue } from "@/skills/launchpad";
+import type { Launch, PoolValue } from "@/skills/launchpad";
 import { row } from "@/skills/types";
 import { OpenWindowProvider } from "@/features/openWindow";
 import { ago, assetsOf, CoinsPanel, coinReport, filterCoins, fromIndexedCoin, searchCoins, SHOWN_COINS, sortCoins, statsOf, versionOf, type Listed } from "@/features/panels/CoinsPanel";
@@ -35,16 +35,6 @@ const verdictMock = vi.hoisted(() => ({ fn: null as null | ((t: string) => Promi
 vi.mock("@/skills/verdict", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/skills/verdict")>();
   return { ...real, tokenVerdict: (t: string, now: number) => (verdictMock.fn ? verdictMock.fn(t) : real.tokenVerdict(t, now)) };
-});
-vi.mock("@/lib/v4swap", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/v4swap")>();
-  return {
-    ...real,
-    quoteV4: vi.fn(async (_key, zeroForOne) => {
-      if (!zeroForOne) throw new Error("Uniswap's quoter could not fill this swap from the pool");
-      return { amountOut: 100n * 10n ** 18n, gasEstimate: 0n };
-    }),
-  };
 });
 vi.mock("@/lib/connectors", () => ({ walletConnectProvider: vi.fn(), coinbaseProvider: vi.fn() }));
 
@@ -575,23 +565,19 @@ describe("the Coins window", () => {
     expect(screen.getByLabelText("url")).toHaveTextContent(`t=${T}`);
   });
 
-  it("shows exact launch-pool TVL, buy proceeds and unavailable sell routes", async () => {
+  it("displays DexScreener liquidity and 24h volume in the Pool tab when available", async () => {
     wallet(null);
     const base = getRoutes();
-    const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: LX.launchesTest as `0x${string}` });
     net({
       rpc: chainRoutes(),
       get: (u) =>
         u.startsWith("https://api.dexscreener.com/tokens/v1/base/") && u.toLowerCase().includes(T.toLowerCase())
-          ? [{ baseToken: { address: T, symbol: "test", name: "test" }, pairAddress: poolIdOf(key), priceUsd: "0.01", liquidity: { usd: 12345 }, volume: { h24: 6789 } }]
+          ? [{ baseToken: { address: T, symbol: "test", name: "test" }, pairAddress: `0x${"11".repeat(20)}`, priceUsd: "0.01", liquidity: { usd: 12345 }, volume: { h24: 6789 } }]
           : base(u),
     });
     mount(`/?do=coins&t=${T}`);
     await userEvent.click(await screen.findByRole("tab", { name: "Pool" }));
-    const quotes = within(await screen.findByRole("region", { name: "Pool TVL and trade quotes" }));
-    expect(await quotes.findByText("Pool TVL $12,345.00")).toBeInTheDocument();
-    expect(await quotes.findAllByText("No route")).toHaveLength(3);
-    expect(quotes.getAllByText("100 test")).toHaveLength(3);
+    expect(await screen.findByText("$12,345.00")).toBeInTheDocument();
     expect(screen.getAllByText("$6,789.00").length).toBeGreaterThan(0);
   });
 

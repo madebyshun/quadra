@@ -2460,24 +2460,3 @@ html:has(.intro), body:has(.intro) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .tx-toast__meter { animation: none; }
 }
-
-.coin__quotes-scroll {
-  overflow-x: auto;
-}
-
-.coin__quotes-table {
-  width: 100%;
-  border-collapse: collapse;
-  text-align: left;
-}
-
-.coin__quotes-table th,
-.coin__quotes-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-
-.coin__quotes-table th:first-child {
-  white-space: nowrap;
-}

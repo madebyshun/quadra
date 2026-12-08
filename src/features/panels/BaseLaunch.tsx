@@ -1,5 +1,4 @@
 import { BRAND } from "@/brand";
-import { tokenShareUrl } from "@/lib/surface";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PlatinumSelect, type SelectGroup } from "@/ui/Select";
@@ -176,7 +175,6 @@ export function reviewReport(m: Metadata, review: Review, creator: string): Repo
       row("Token address", `${review.token} (predicted — it exists once the launch confirms)`),
       row("Supply", `${SUPPLY_WORDS} ${m.symbol.trim()}, fixed — no admin, nobody can mint, pause or seize`, { tone: "ok" }),
       row("Paired with", pairedLabel, nonEth ? { href: explorer.token(pair.address) } : {}),
-      row("Initial liquidity", "The factory seeds the pool with the new token on one side. First Buy is a swap into that pool."),
       row("Pool", `Uniswap v4, ${m.symbol.trim()}/${pair.symbol}, ${fee} fee on every trade${review.v3 ? " — your choice" : ""}`),
       ...(review.v3 ? [row("Opening protection", openingText(review.v3.fee, review.v3.opening), { tone: "ok" as const })] : []),
       row("Opening value", `the whole supply ≈ ${opening.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${pair.symbol} at the first price — read from the launchpad`),
@@ -647,7 +645,6 @@ export function BaseLaunch() {
                 its page here
               </Gel>
             ) : null}
-            <a className="chip" href={tokenShareUrl(done.launched.token, window.location)}>Pool details &amp; LP</a>
             <a className="chip" href={`https://dexscreener.com/base/${done.launched.token}`} target="_blank" rel="noreferrer">
               chart
             </a>
