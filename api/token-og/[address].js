@@ -42,31 +42,54 @@ export async function GET(request) {
   const identity = tokenIdentity(address);
 
   if (segment.endsWith(".png") || url.searchParams.get("format") === "png") {
-    const { symbol, name, short } = await identity;
+    const logo = fetch(`${origin}/api/logo/${address}`, {
+      headers: { "x-quadra": "1" },
+      signal: AbortSignal.timeout(4500),
+    }).then(async (response) => {
+      const type = response.headers.get("content-type")?.split(";")[0];
+      if (!response.ok || (type !== "image/png" && type !== "image/jpeg")) return null;
+      const bytes = Buffer.from(await response.arrayBuffer());
+      return bytes.length > 0 && bytes.length <= 512 * 1024 ? `data:${type};base64,${bytes.toString("base64")}` : null;
+    }).catch(() => null);
+    const [{ symbol, name, short }, pfp] = await Promise.all([identity, logo]);
     const label = symbol ? `$${symbol}` : short;
-    const svg = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
-      <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#c6c9e8"/></pattern></defs>
+    const headingSize = Math.min(102, Math.floor(610 / Math.max(1, label.length) / 0.65));
+    const title = name || "Token on Base";
+    const titleLines = title.match(/.{1,32}(?:\s|$)|.{1,32}/gu) ?? [title];
+    const svg = `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+      <defs><pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#c6c9e8"/></pattern>
+      <pattern id="stripes" width="1" height="4" patternUnits="userSpaceOnUse"><path d="M0 .5h1" stroke="#9e9a90"/></pattern>
+      <clipPath id="portrait"><rect x="810" y="177" width="252" height="252"/></clipPath></defs>
       <rect width="1200" height="630" fill="#f3efe5"/><rect width="1200" height="630" fill="url(#dots)"/>
-      <rect x="76" y="74" width="1060" height="500" fill="#24221e"/>
-      <rect x="64" y="62" width="1060" height="500" fill="#fffdf6" stroke="#24221e" stroke-width="3"/>
-      <rect x="64" y="62" width="1060" height="60" fill="#d7d5d0" stroke="#24221e" stroke-width="3"/>
+      <rect x="71" y="67" width="1076" height="501" fill="#24221e"/>
+      <rect x="62" y="58" width="1076" height="501" fill="#fffdf6" stroke="#24221e" stroke-width="3"/>
+      <rect x="62" y="58" width="1076" height="54" fill="#d7d5d0" stroke="#24221e" stroke-width="3"/>
+      <rect x="84" y="76" width="17" height="17" fill="#f3efe5" stroke="#24221e" stroke-width="2"/>
+      <rect x="350" y="78" width="581" height="14" fill="url(#stripes)"/>
       <g font-family="JetBrains Mono" font-weight="bold" fill="#24221e">
-        <text x="94" y="100" font-size="23">quadra / token on base</text>
-        <text x="1094" y="100" text-anchor="end" font-size="21">BASE / 8453</text>
-        <rect x="94" y="149" width="1000" height="290" fill="#2422d8"/>
-        <text x="123" y="277" fill="#fffdf6" font-size="${label.length > 13 ? 67 : 96}">${escape(label)}</text>
-        <text x="126" y="355" fill="#fffdf6" font-size="24">${escape(name || "token details")}</text>
-        <text x="96" y="504" font-size="21">${address}</text>
+        <text x="119" y="92" font-size="20">quadra / launchpad</text>
+        <text x="1113" y="92" text-anchor="end" font-size="19">BASE / 8453</text>
+        <text x="101" y="178" font-size="18" letter-spacing="2" fill="#55534d">TOKEN ON BASE</text>
+        <text x="96" y="298" font-family="Libre Baskerville" font-size="${headingSize}" font-style="italic" font-weight="normal" fill="#2422d8">${escape(label)}</text>
+        ${titleLines.map((line, i) => `<text x="101" y="${355 + i * 37}" font-size="30">${escape(line.trim())}</text>`).join("")}
+        <path d="M101 448h102" stroke="#2422d8" stroke-width="4"/>
+        <path d="M101 483h996" stroke="#b9b3a6" stroke-dasharray="4 4"/>
+        <text x="101" y="523" font-size="19" fill="#55534d">${address}</text>
+        <rect x="801" y="168" width="280" height="280" fill="#24221e"/>
+        <rect x="794" y="161" width="280" height="280" fill="#d7d5d0" stroke="#24221e" stroke-width="2"/>
+        <rect x="809" y="176" width="254" height="254" fill="#2422d8" stroke="#24221e" stroke-width="2"/>
+        ${pfp ? `<image x="810" y="177" width="252" height="252" clip-path="url(#portrait)" preserveAspectRatio="xMidYMid slice" xlink:href="${pfp}"/>`
+          : `<text x="936" y="323" text-anchor="middle" font-size="58" fill="#fffdf6">${escape(symbol ? symbol.slice(0, 5) : "Q")}</text>`}
       </g>
     </svg>`;
     const png = new Resvg(svg, { font: {
       loadSystemFonts: false,
-      fontFiles: [join(process.cwd(), "src/server/fonts/JetBrainsMono-Bold.ttf")],
+      fontFiles: ["JetBrainsMono-Bold.ttf", "LibreBaskerville-Italic.ttf"].map((font) => join(process.cwd(), "src/server/fonts", font)),
       defaultFontFamily: "JetBrains Mono",
     } }).render().asPng();
     return new Response(png, { headers: {
       "content-type": "image/png",
-      "cache-control": symbol ? "public, max-age=300, s-maxage=3600" : "public, max-age=60",
+      "cache-control": symbol && pfp ? "public, max-age=300, s-maxage=3600" : "public, max-age=60",
     } });
   }
 
@@ -81,7 +104,7 @@ export async function GET(request) {
   const canonical = url.pathname.startsWith("/api/")
     ? `${origin}${url.searchParams.get("view") === "launch" ? "" : "/launchpad"}/t/${address}`
     : `${origin}${url.pathname}${url.search}`;
-  const image = `${origin}/api/token-og/${address}.png`;
+  const image = `${origin}/api/token-og/${address}.png?v=pfp1`;
   const description = `View ${name || symbol || short} on Base with Quadra.`;
   const tags = {
     description,

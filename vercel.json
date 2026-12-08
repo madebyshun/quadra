@@ -19,7 +19,7 @@
       "includeFiles": "src/server/fonts/**"
     },
     "api/token-og/[address].js": {
-      "includeFiles": "src/server/fonts/JetBrainsMono-Bold.ttf"
+      "includeFiles": "src/server/fonts/**"
     }
   },
   "headers": [
