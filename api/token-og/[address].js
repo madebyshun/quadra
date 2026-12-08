@@ -32,6 +32,33 @@ async function tokenIdentity(address) {
   }
 }
 
+const compactUsd = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2,
+});
+const priceUsd = new Intl.NumberFormat("en-US", {
+  style: "currency", currency: "USD", maximumSignificantDigits: 4,
+});
+const positive = (raw) => {
+  const value = Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : null;
+};
+
+async function tokenMarket(address) {
+  try {
+    const response = await fetch(`https://api.dexscreener.com/token-pairs/v1/base/${address}`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) return null;
+    const pairs = await response.json();
+    if (!Array.isArray(pairs)) return null;
+    return pairs
+      .filter((pair) => pair?.baseToken?.address?.toLowerCase() === address)
+      .sort((a, b) => (positive(b.liquidity?.usd) ?? 0) - (positive(a.liquidity?.usd) ?? 0))[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request) {
   const url = new URL(request.url);
   const segment = url.pathname.split("/").filter(Boolean).at(-1) ?? "";
@@ -51,7 +78,17 @@ export async function GET(request) {
       const bytes = Buffer.from(await response.arrayBuffer());
       return bytes.length > 0 && bytes.length <= 512 * 1024 ? `data:${type};base64,${bytes.toString("base64")}` : null;
     }).catch(() => null);
-    const [{ symbol, name, short }, pfp] = await Promise.all([identity, logo]);
+    const [{ symbol, name, short }, pfp, market] = await Promise.all([identity, logo, tokenMarket(address)]);
+    const cap = positive(market?.marketCap);
+    const fdv = positive(market?.fdv);
+    const price = positive(market?.priceUsd);
+    const liquidity = positive(market?.liquidity?.usd);
+    const quote = market?.quoteToken?.symbol;
+    const stats = [
+      [cap || !fdv ? "MARKET CAP" : "FDV", cap || fdv ? compactUsd.format(cap ?? fdv) : "—"],
+      ["PRICE", price ? priceUsd.format(price) : "—"],
+      ["LIQUIDITY", liquidity ? compactUsd.format(liquidity) : "—"],
+    ];
     const label = symbol ? `$${symbol}` : short;
     const headingSize = Math.min(102, Math.floor(610 / Math.max(1, label.length) / 0.65));
     const title = name || "Token on Base";
@@ -70,11 +107,17 @@ export async function GET(request) {
         <text x="119" y="92" font-size="20">quadra / launchpad</text>
         <text x="1113" y="92" text-anchor="end" font-size="19">BASE / 8453</text>
         <text x="101" y="178" font-size="18" letter-spacing="2" fill="#55534d">TOKEN ON BASE</text>
-        <text x="96" y="298" font-family="Libre Baskerville" font-size="${headingSize}" font-style="italic" font-weight="normal" fill="#2422d8">${escape(label)}</text>
-        ${titleLines.map((line, i) => `<text x="101" y="${355 + i * 37}" font-size="30">${escape(line.trim())}</text>`).join("")}
-        <path d="M101 448h102" stroke="#2422d8" stroke-width="4"/>
+        <text x="96" y="270" font-family="Libre Baskerville" font-size="${headingSize}" font-style="italic" font-weight="normal" fill="#2422d8">${escape(label)}</text>
+        ${titleLines.map((line, i) => `<text x="101" y="${316 + i * 32}" font-size="27">${escape(line.trim())}</text>`).join("")}
+        ${stats.map(([label, value], i) => {
+          const x = 101 + i * 222;
+          return `<rect x="${x}" y="375" width="208" height="76" fill="#f3efe5" stroke="#b9b3a6"/>
+            <text x="${x + 13}" y="399" font-size="16" fill="#55534d">${label}</text>
+            <text x="${x + 13}" y="433" font-size="${value.length > 12 ? 19 : 26}" fill="#2422d8">${escape(value)}</text>`;
+        }).join("")}
         <path d="M101 483h996" stroke="#b9b3a6" stroke-dasharray="4 4"/>
         <text x="101" y="523" font-size="19" fill="#55534d">${address}</text>
+        ${typeof quote === "string" && quote ? `<text x="1097" y="523" text-anchor="end" font-size="16" fill="#55534d">PAIR / ${escape(quote.slice(0, 18))}</text>` : ""}
         <rect x="801" y="168" width="280" height="280" fill="#24221e"/>
         <rect x="794" y="161" width="280" height="280" fill="#d7d5d0" stroke="#24221e" stroke-width="2"/>
         <rect x="809" y="176" width="254" height="254" fill="#2422d8" stroke="#24221e" stroke-width="2"/>
@@ -89,7 +132,7 @@ export async function GET(request) {
     } }).render().asPng();
     return new Response(png, { headers: {
       "content-type": "image/png",
-      "cache-control": symbol && pfp ? "public, max-age=300, s-maxage=3600" : "public, max-age=60",
+      "cache-control": symbol && pfp && market ? "public, max-age=60, s-maxage=300" : "public, max-age=60",
     } });
   }
 
@@ -104,7 +147,7 @@ export async function GET(request) {
   const canonical = url.pathname.startsWith("/api/")
     ? `${origin}${url.searchParams.get("view") === "launch" ? "" : "/launchpad"}/t/${address}`
     : `${origin}${url.pathname}${url.search}`;
-  const image = `${origin}/api/token-og/${address}.png?v=pfp1`;
+  const image = `${origin}/api/token-og/${address}.png?v=market1`;
   const description = `View ${name || symbol || short} on Base with Quadra.`;
   const tags = {
     description,
