@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isStock, RESTRICTED_TEXT, useStockAddresses, useStocksClosed } from "@/lib/region";
-import { quoteSwap, isRelayNoRoute, type SwapQuote } from "@/adapters/http/relay";
+import { isRelayNoRoute, type SwapQuote } from "@/adapters/http/relay";
+import { quoteBest, venueOf } from "@/lib/bestQuote";
 import { SIM_ACCOUNT } from "@/skills/simulate";
 import { launchOf } from "@/skills/launchpad";
 import { BASE } from "@/config/chain";
@@ -45,7 +46,7 @@ const SLIPPAGE = [
   { bps: 300, label: "3%" },
 ];
 
-type Review = {
+export type Review = {
   readonly sell: Asset;
   readonly buy: Asset;
   readonly amount: bigint;
@@ -60,8 +61,9 @@ export function impactTone(percent: string | null): Tone {
   return percent === null || Number.isNaN(n) ? "warn" : n > 5 ? "bad" : n > 1 ? "warn" : "ok";
 }
 
-function report(r: Review, balance: bigint, slippage: string): Report {
+export function report(r: Review, balance: bigint, slippage: string): Report {
   const { sell, buy, quote } = r;
+  const venue = venueOf(quote);
   const rows: Row[] = [
     row("You pay", `${formatAmount(r.amount, sell.decimals)} ${sell.symbol}`),
     row("Your balance", `${formatAmount(balance, sell.decimals)} ${sell.symbol}`, r.short ? { tone: "bad" } : {}),
@@ -70,7 +72,7 @@ function report(r: Review, balance: bigint, slippage: string): Report {
     row("Price impact", quote.impact === null ? "not reported" : `${quote.impact}%`, { tone: impactTone(quote.impact) }),
     ...(buy.kind === "erc20" ? [row("Token you get", buy.address, { href: explorer.token(buy.address) })] : []),
     // the swap step's own target, which checkSwap already held to one of Relay's verified pairs
-    row("Signs to", `Relay's verified contract ${toChecksumAddress(quote.steps[quote.steps.length - 1]!.tx.to)}`, {
+    row("Signs to", `${venue === "Aero" ? "Aero's verified SwapRouter, straight to the pool" : "Relay's verified contract"} ${toChecksumAddress(quote.steps[quote.steps.length - 1]!.tx.to)}`, {
       href: explorer.address(quote.steps[quote.steps.length - 1]!.tx.to),
       tone: "ok",
     }),
@@ -81,10 +83,12 @@ function report(r: Review, balance: bigint, slippage: string): Report {
     title: "Review",
     rows,
     notes: [
-      "Checked before you sign: where each transaction goes and how much it may take. The minimum is enforced inside Relay's contract call, which this app does not decode — so after the swap it measures what actually arrived.",
+      venue === "Aero"
+        ? "Checked before you sign: where each transaction goes and how much it may take. Routed straight to Aero's pool, where this stock trades deepest, because it pays more than Relay here; the minimum is in the router call this app built itself, and after the swap it measures what actually arrived."
+        : "Checked before you sign: where each transaction goes and how much it may take. The minimum is enforced inside Relay's contract call, which this app does not decode — so after the swap it measures what actually arrived.",
       `Quoted ${new Date(r.quotedAt).toLocaleTimeString()}. After a minute the quote must be fetched again.`,
     ],
-    sources: ["Relay (quote)", `${BASE.name} RPC (tokens, balances)`],
+    sources: [venue === "Aero" ? "Aero's Metaquoter (quote, compared with Relay's)" : "Relay (quote)", `${BASE.name} RPC (tokens, balances)`],
   };
 }
 
@@ -152,7 +156,7 @@ export function SwapPanel({ fixed }: { readonly fixed?: { readonly sell: Picked;
             if (live) setEst(null);
             return;
           }
-          const q = await quoteSwap({ user: ready?.account ?? SIM_ACCOUNT, sell, buy, amount: value, slippageBps: slippage.bps });
+          const q = await quoteBest({ user: ready?.account ?? SIM_ACCOUNT, sell, buy, amount: value, slippageBps: slippage.bps });
           if (live) setEst({ out: q.out, decimals: buy.decimals, symbol: buy.symbol });
         } catch {
           if (live) setEst(null);
@@ -192,7 +196,7 @@ export function SwapPanel({ fixed }: { readonly fixed?: { readonly sell: Picked;
       if (value === 0n) throw new Error("Enter an amount above zero.");
       const [balance, quote] = await Promise.all([
         balanceOf(sell, account),
-        quoteSwap({ user: account, sell, buy, amount: value, slippageBps: slippage.bps }),
+        quoteBest({ user: account, sell, buy, amount: value, slippageBps: slippage.bps }),
       ]);
       setReview({ sell, buy, amount: value, quote, quotedAt: Date.now(), balance, short: balance < value });
     } catch (e) {

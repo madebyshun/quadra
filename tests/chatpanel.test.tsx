@@ -266,6 +266,13 @@ describe("swap, send, collect", () => {
     expect(S.built[0]).toMatchObject({ to: TOKEN });
     expect(screen.getByRole("link", { name: /Block #77/ })).toBeInTheDocument();
   });
+  it("says when the quote goes straight to Aero's pool", async () => {
+    const { AERO } = await import("@/config/aero");
+    S.quoteSwap.mockResolvedValue({ ...swapQuote, steps: [{ label: "Swap", tx: { to: AERO.router, data: "0x12" } }] });
+    await mount();
+    await send("swap 0.01 ETH to usdc");
+    expect(await said(/Aero pool quote, better than Relay here/)).toBeInTheDocument();
+  });
   it("refuses the same token, a zero balance, and missing funds", async () => {
     await mount();
     await send("swap 1 eth to eth");

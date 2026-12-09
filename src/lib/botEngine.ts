@@ -3,7 +3,7 @@ import {
   checkFactory, collectTx, launchFactory, launchPairs, launchTx, newSalt, predictToken, quoteOf,
   type Metadata, type Pair,
 } from "@/adapters/http/launchpad";
-import { quoteSwap } from "@/adapters/http/relay";
+import { quoteBest, venueOf } from "@/lib/bestQuote";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
 import { feePercent } from "@/config/launchpad";
 import { sameAddress, toChecksumAddress } from "@/lib/address";
@@ -86,7 +86,7 @@ export const BOT_SCHEMA = {
     { example: "my coins", requiresAccount: true, description: "Your " + BRAND.name + " launches and waiting LP fees (80% creator share)." },
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx for the user's OWN wallet to sign, only when they ask to launch from it. Otherwise use launchForYou (POST /api/launch): no wallet, no signature." },
-    { example: "swap 0.01 ETH to " + TK + "", requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "swap 0.01 ETH to " + TK + "", requiresAccount: true, description: "Unsigned swap tx (plus ERC-20 approve tx if needed): USDC and a stock straight through Aero's pool when it pays more than Relay, else Relay." },
     { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." },
   ],
@@ -310,7 +310,7 @@ async function runBotCommand(req: BotRequest): Promise<BotResult> {
         ? resolveAmountFromBalance(parsed.amountText, sell, await balanceOf(sell, account))
         : parseAmount(parsed.amountText, sell.decimals);
       if (amountIn <= 0n) throw new Error(`Amount must be greater than 0 ${sell.symbol}.`);
-      const quote = await quoteSwap({ user: account, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
+      const quote = await quoteBest({ user: account, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
       const txs: UnsignedTx[] = quote.steps.map((s) => ({
         chainId: 8453,
         to: s.tx.to,
@@ -322,7 +322,7 @@ async function runBotCommand(req: BotRequest): Promise<BotResult> {
         ok: true,
         kind: "swap",
         chainId: 8453,
-        summary: `Unsigned Relay swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote.out, buy.decimals, 6)} ${buy.symbol}.`,
+        summary: `Unsigned ${venueOf(quote) === "Aero" ? "Aero pool" : "Relay"} swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote.out, buy.decimals, 6)} ${buy.symbol}.`,
         data: {
           account,
           sell: sell.symbol,

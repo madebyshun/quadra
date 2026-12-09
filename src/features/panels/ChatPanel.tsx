@@ -4,7 +4,8 @@ import {
   checkFactory, collectTx, launchedIn, launchFactory, launchPairs, launchTx, newSalt, predictToken, quoteOf,
   type LaunchFee, type Launched, type Metadata, type Pair,
 } from "@/adapters/http/launchpad";
-import { quoteSwap, type SwapQuote } from "@/adapters/http/relay";
+import type { SwapQuote } from "@/adapters/http/relay";
+import { quoteBest, venueOf } from "@/lib/bestQuote";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
 import { feePercent } from "@/config/launchpad";
 import { useInbox, useOpenWindow } from "@/features/openWindow";
@@ -270,10 +271,10 @@ export function ChatPanel() {
         const amountIn = resolveAmountFromBalance(parsed.amountText, sell, await balanceOf(sell, ready.account));
         if (amountIn <= 0n) throw new Error(`Your wallet holds 0 ${sell.symbol} to trade on ${BASE.name}.`);
         await assertFunds(ready.account, sell, amountIn);
-        const quote = await quoteSwap({ user: ready.account, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
+        const quote = await quoteBest({ user: ready.account, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
         pushMsg({
           role: "bot",
-          text: "Relay quote ready on Base 8453. review and click Confirm swap to sign.",
+          text: `${venueOf(quote) === "Aero" ? "Aero pool quote, better than Relay here," : "Relay quote"} ready on Base 8453. review and click Confirm swap to sign.`,
           kvs: [
             { k: "You pay", v: `${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol}` },
             { k: "Est. receive", v: `${tokenAmount(quote.out, buy.decimals, 6)} ${buy.symbol}` },

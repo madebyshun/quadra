@@ -213,6 +213,11 @@ describe("swap", () => {
     S.quoteSwap.mockResolvedValue({ ...quote, impact: undefined });
     expect((await run("swap 25% usdc to eth", { account: ACCOUNT })).data).toMatchObject({ impactPct: "0" });
   });
+  it("names Aero when the swap goes straight to Aero's pool", async () => {
+    const { AERO } = await import("@/config/aero");
+    S.quoteSwap.mockResolvedValue({ ...quote, steps: [{ tx: { to: AERO.router, data: "0x12" }, label: "Swap" }] });
+    expect((await run("swap 0.01 ETH to usdc", { account: ACCOUNT })).summary).toMatch(/^Unsigned Aero pool swap ready/);
+  });
   it("refuses a missing account, the same token twice, and zero", async () => {
     expect((await run("swap 1 eth to usdc")).error).toMatch(/valid 0x/);
     expect((await run("swap 1 eth to eth", { account: ACCOUNT })).error).toMatch(/two different/);

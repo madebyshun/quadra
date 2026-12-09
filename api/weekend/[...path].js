@@ -20646,6 +20646,102 @@ async function quoteSwap(req, treasury = CONTRACTS.treasury) {
   return { ...checkSwap(body2, req), feeOn: treasury !== null };
 }
 
+// src/config/aero.ts
+var AERO = {
+  factory: "0x9CB220581b91b0C83223012FE69688b92aD07a76",
+  router: "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418",
+  quoter: "0x1dDfeC5058180C207F55BB77D95AcDd0d8227868"
+};
+var AERO_SPACINGS = [1, 10, 50, 100, 150, 200, 250];
+
+// src/lib/aeroswap.ts
+var FACTORY_ABI = parseAbi(["function getPool(address,address,int24) view returns (address)"]);
+var POOL_ABI = parseAbi(["function liquidity() view returns (uint128)", "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, bool)"]);
+var QUOTER_ABI2 = parseAbi(["function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"]);
+var ROUTER_ABI2 = parseAbi([
+  "struct ExactInputSingleParams { address tokenIn; address tokenOut; int24 tickSpacing; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; uint160 sqrtPriceLimitX96; }",
+  "function exactInputSingle(ExactInputSingleParams params) payable returns (uint256)",
+  "function sweepTokenWithFee(address token, uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
+  "function multicall(bytes[] data) payable returns (bytes[])"
+]);
+var ZERO5 = "0x0000000000000000000000000000000000000000";
+var DEADLINE_S = 20 * 60;
+var same4 = (a, b) => a.toLowerCase() === b.toLowerCase();
+function aeroToken(req) {
+  const { sell, buy } = req;
+  if (sell.kind !== "erc20" || buy.kind !== "erc20") return null;
+  if (same4(sell.address, USDC.address) && !same4(buy.address, USDC.address)) return buy.address;
+  if (same4(buy.address, USDC.address) && !same4(sell.address, USDC.address)) return sell.address;
+  return null;
+}
+async function aeroPool(token) {
+  const found = await Promise.all(
+    AERO_SPACINGS.map(async (spacing) => {
+      const raw = await ethCall(AERO.factory, encodeFunctionData({ abi: FACTORY_ABI, functionName: "getPool", args: [USDC.address, token, spacing] }));
+      const address2 = decodeFunctionResult({ abi: FACTORY_ABI, functionName: "getPool", data: raw });
+      if (same4(address2, ZERO5)) return null;
+      const liq = await ethCall(address2, encodeFunctionData({ abi: POOL_ABI, functionName: "liquidity" }));
+      return { address: toChecksumAddress(address2), spacing, liquidity: decodeFunctionResult({ abi: POOL_ABI, functionName: "liquidity", data: liq }) };
+    })
+  );
+  const pools = found.filter((p) => p !== null && p.liquidity > 0n);
+  return pools.length === 0 ? null : pools.reduce((a, b) => b.liquidity > a.liquidity ? b : a);
+}
+function impactOf(before, after, sellIsToken0) {
+  const ratio = Number(after) / Number(before);
+  const moved = sellIsToken0 ? ratio * ratio - 1 : 1 / (ratio * ratio) - 1;
+  return (-Math.abs(moved) * 100).toFixed(2);
+}
+async function quoteAero(req, treasury = CONTRACTS.treasury, now = Date.now) {
+  const token = aeroToken(req);
+  if (token === null) throw new Error("Aero: this pair is not USDC and one token.");
+  const sell = req.sell;
+  const buy = req.buy;
+  const pool = await aeroPool(token);
+  if (pool === null) throw new Error(`Aero: ${req.buy.symbol === "USDC" ? req.sell.symbol : req.buy.symbol} has no USDC pool on Aero.`);
+  const [quoted, slot0] = await Promise.all([
+    ethCall(AERO.quoter, encodeFunctionData({ abi: QUOTER_ABI2, functionName: "quoteExactInputSingleV3", args: [pool.address, sell.address, req.amount, 0n] })),
+    ethCall(pool.address, encodeFunctionData({ abi: POOL_ABI, functionName: "slot0" }))
+  ]);
+  const [gross, after] = decodeFunctionResult({ abi: QUOTER_ABI2, functionName: "quoteExactInputSingleV3", data: quoted });
+  const [before] = decodeFunctionResult({ abi: POOL_ABI, functionName: "slot0", data: slot0 });
+  if (gross === 0n) throw new Error("Aero: the pool would return nothing for this amount.");
+  const fee = treasury ? gross * BigInt(FEE_BPS) / 10000n : 0n;
+  const out = gross - fee;
+  const min = out * BigInt(1e4 - req.slippageBps) / 10000n;
+  const grossMin = gross * BigInt(1e4 - req.slippageBps) / 10000n;
+  const recipient = req.recipient ?? req.user;
+  const deadline = BigInt(Math.floor(now() / 1e3) + DEADLINE_S);
+  const swap = (to, minimum) => encodeFunctionData({
+    abi: ROUTER_ABI2,
+    functionName: "exactInputSingle",
+    args: [{ tokenIn: sell.address, tokenOut: buy.address, tickSpacing: pool.spacing, recipient: to, deadline, amountIn: req.amount, amountOutMinimum: minimum, sqrtPriceLimitX96: 0n }]
+  });
+  const data = treasury ? encodeFunctionData({
+    abi: ROUTER_ABI2,
+    functionName: "multicall",
+    args: [[swap(AERO.router, grossMin), encodeFunctionData({ abi: ROUTER_ABI2, functionName: "sweepTokenWithFee", args: [buy.address, grossMin, recipient, BigInt(FEE_BPS), treasury] })]]
+  }) : swap(recipient, min);
+  const steps = [];
+  if (await allowance(sell.address, req.user, AERO.router) < req.amount) {
+    steps.push({ label: `Approve Aero to move exactly this much ${req.sell.symbol}`, tx: { to: sell.address, data: approveData(AERO.router, req.amount) } });
+  }
+  steps.push({ label: `Swap ${req.sell.symbol} for ${req.buy.symbol} on Aero`, tx: { to: AERO.router, data } });
+  const sellIsToken0 = BigInt(sell.address) < BigInt(buy.address);
+  return { steps, out, min, impact: impactOf(before, after, sellIsToken0), feeOn: treasury !== null };
+}
+
+// src/lib/bestQuote.ts
+var venueOf = (q) => q.steps[q.steps.length - 1].tx.to.toLowerCase() === AERO.router.toLowerCase() ? "Aero" : "Relay";
+async function quoteBest(req, deps = { aero: quoteAero, relay: quoteSwap }) {
+  if (aeroToken(req) === null) return deps.relay(req);
+  const [aero, relay] = await Promise.allSettled([deps.aero(req), deps.relay(req)]);
+  if (aero.status === "fulfilled" && relay.status === "fulfilled") return aero.value.out >= relay.value.out ? aero.value : relay.value;
+  if (aero.status === "fulfilled") return aero.value;
+  if (relay.status === "fulfilled") return relay.value;
+  throw relay.reason;
+}
+
 // src/lib/basket.ts
 var PRESETS = [
   {
@@ -20708,7 +20804,7 @@ var USDC_DOMAIN = {
 };
 
 // src/lib/basketRouter.ts
-var ROUTER_ABI2 = parseAbi([
+var ROUTER_ABI3 = parseAbi([
   "struct Leg { address target; uint256 amountIn; address tokenOut; uint256 minOut; bytes data; }",
   "function buy(Leg[] legs, uint256 deadline) returns (uint256)",
   "function buyWithPermit(Leg[] legs, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256)"
@@ -20727,7 +20823,7 @@ function deadlineFrom(nowMs) {
   return BigInt(Math.floor(nowMs / 1e3) + ROUTER_DEADLINE_SECONDS);
 }
 function buyData(legs, deadline) {
-  return encodeFunctionData({ abi: ROUTER_ABI2, functionName: "buy", args: [legs, deadline] });
+  return encodeFunctionData({ abi: ROUTER_ABI3, functionName: "buy", args: [legs, deadline] });
 }
 
 // src/server/indexerPath.ts
@@ -21189,7 +21285,7 @@ var BOT_SCHEMA = {
     { example: "my coins", requiresAccount: true, description: "Your " + BRAND.name + " launches and waiting LP fees (80% creator share)." },
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx for the user's OWN wallet to sign, only when they ask to launch from it. Otherwise use launchForYou (POST /api/launch): no wallet, no signature." },
-    { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned swap tx (plus ERC-20 approve tx if needed): USDC and a stock straight through Aero's pool when it pays more than Relay, else Relay." },
     { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
   ],
@@ -21379,7 +21475,7 @@ async function runBotCommand(req) {
       const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
       const amountIn = needsBal ? resolveAmountFromBalance(parsed.amountText, sell, await balanceOf(sell, account2)) : parseAmount(parsed.amountText, sell.decimals);
       if (amountIn <= 0n) throw new Error(`Amount must be greater than 0 ${sell.symbol}.`);
-      const quote2 = await quoteSwap({ user: account2, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
+      const quote2 = await quoteBest({ user: account2, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
       const txs2 = quote2.steps.map((s) => ({
         chainId: 8453,
         to: s.tx.to,
@@ -21391,7 +21487,7 @@ async function runBotCommand(req) {
         ok: true,
         kind: "swap",
         chainId: 8453,
-        summary: `Unsigned Relay swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote2.out, buy.decimals, 6)} ${buy.symbol}.`,
+        summary: `Unsigned ${venueOf(quote2) === "Aero" ? "Aero pool" : "Relay"} swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote2.out, buy.decimals, 6)} ${buy.symbol}.`,
         data: {
           account: account2,
           sell: sell.symbol,

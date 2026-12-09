@@ -4493,6 +4493,149 @@ async function quoteSwap(req, treasury = CONTRACTS.treasury) {
   return { ...checkSwap(body, req), feeOn: treasury !== null };
 }
 
+// src/config/aero.ts
+var AERO = {
+  factory: "0x9CB220581b91b0C83223012FE69688b92aD07a76",
+  router: "0x9Ee35Bf1bd69a03c6F0393582030fCe8Bb93D418",
+  quoter: "0x1dDfeC5058180C207F55BB77D95AcDd0d8227868"
+};
+var AERO_SPACINGS = [1, 10, 50, 100, 150, 200, 250];
+
+// src/lib/erc20.ts
+var ETH = { kind: "native", symbol: "ETH", decimals: 18 };
+var ETH_GAS_RESERVE = 5n * 10n ** 13n;
+async function readToken(address) {
+  const call2 = (functionName) => ethCall(address, encodeFunctionData({ abi: erc20Abi, functionName }));
+  let decimals;
+  try {
+    decimals = decodeFunctionResult({ abi: erc20Abi, functionName: "decimals", data: await call2("decimals") });
+  } catch {
+    throw new Error(`${address} does not answer decimals() like a token on Base. Check the address.`);
+  }
+  let symbol;
+  try {
+    symbol = decodeFunctionResult({ abi: erc20Abi, functionName: "symbol", data: await call2("symbol") });
+  } catch {
+    symbol = `${address.slice(0, 6)}\u2026`;
+  }
+  return { kind: "erc20", address, symbol, decimals };
+}
+async function balanceOf(asset, owner) {
+  if (asset.kind === "native") return quantity(await rpc("eth_getBalance", [owner, "latest"]), "the ETH balance");
+  const data = await ethCall(asset.address, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [owner] }));
+  return decodeFunctionResult({ abi: erc20Abi, functionName: "balanceOf", data });
+}
+async function allowance(token, owner, spender) {
+  const data = await ethCall(
+    token,
+    encodeFunctionData({ abi: erc20Abi, functionName: "allowance", args: [owner, spender] })
+  );
+  return decodeFunctionResult({ abi: erc20Abi, functionName: "allowance", data });
+}
+function transferData(to, amount) {
+  return encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] });
+}
+function approveData(spender, amount) {
+  return encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
+}
+var DELEGATION = /^0xef0100([0-9a-fA-F]{40})$/;
+function kindOfCode(code) {
+  if (code === "0x") return { kind: "wallet" };
+  const delegated = DELEGATION.exec(code);
+  return delegated ? { kind: "delegated", to: toChecksumAddress(`0x${delegated[1]}`) } : { kind: "contract" };
+}
+async function accountKind(address) {
+  return kindOfCode(hexData(await rpc("eth_getCode", [address, "latest"]), "the account's code"));
+}
+
+// src/lib/aeroswap.ts
+var FACTORY_ABI = parseAbi(["function getPool(address,address,int24) view returns (address)"]);
+var POOL_ABI = parseAbi(["function liquidity() view returns (uint128)", "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, bool)"]);
+var QUOTER_ABI = parseAbi(["function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"]);
+var ROUTER_ABI = parseAbi([
+  "struct ExactInputSingleParams { address tokenIn; address tokenOut; int24 tickSpacing; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; uint160 sqrtPriceLimitX96; }",
+  "function exactInputSingle(ExactInputSingleParams params) payable returns (uint256)",
+  "function sweepTokenWithFee(address token, uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
+  "function multicall(bytes[] data) payable returns (bytes[])"
+]);
+var ZERO = "0x0000000000000000000000000000000000000000";
+var DEADLINE_S = 20 * 60;
+var same = (a, b) => a.toLowerCase() === b.toLowerCase();
+function aeroToken(req) {
+  const { sell, buy } = req;
+  if (sell.kind !== "erc20" || buy.kind !== "erc20") return null;
+  if (same(sell.address, USDC.address) && !same(buy.address, USDC.address)) return buy.address;
+  if (same(buy.address, USDC.address) && !same(sell.address, USDC.address)) return sell.address;
+  return null;
+}
+async function aeroPool(token) {
+  const found = await Promise.all(
+    AERO_SPACINGS.map(async (spacing) => {
+      const raw = await ethCall(AERO.factory, encodeFunctionData({ abi: FACTORY_ABI, functionName: "getPool", args: [USDC.address, token, spacing] }));
+      const address = decodeFunctionResult({ abi: FACTORY_ABI, functionName: "getPool", data: raw });
+      if (same(address, ZERO)) return null;
+      const liq = await ethCall(address, encodeFunctionData({ abi: POOL_ABI, functionName: "liquidity" }));
+      return { address: toChecksumAddress(address), spacing, liquidity: decodeFunctionResult({ abi: POOL_ABI, functionName: "liquidity", data: liq }) };
+    })
+  );
+  const pools = found.filter((p) => p !== null && p.liquidity > 0n);
+  return pools.length === 0 ? null : pools.reduce((a, b) => b.liquidity > a.liquidity ? b : a);
+}
+function impactOf(before, after, sellIsToken0) {
+  const ratio = Number(after) / Number(before);
+  const moved = sellIsToken0 ? ratio * ratio - 1 : 1 / (ratio * ratio) - 1;
+  return (-Math.abs(moved) * 100).toFixed(2);
+}
+async function quoteAero(req, treasury = CONTRACTS.treasury, now = Date.now) {
+  const token = aeroToken(req);
+  if (token === null) throw new Error("Aero: this pair is not USDC and one token.");
+  const sell = req.sell;
+  const buy = req.buy;
+  const pool = await aeroPool(token);
+  if (pool === null) throw new Error(`Aero: ${req.buy.symbol === "USDC" ? req.sell.symbol : req.buy.symbol} has no USDC pool on Aero.`);
+  const [quoted, slot0] = await Promise.all([
+    ethCall(AERO.quoter, encodeFunctionData({ abi: QUOTER_ABI, functionName: "quoteExactInputSingleV3", args: [pool.address, sell.address, req.amount, 0n] })),
+    ethCall(pool.address, encodeFunctionData({ abi: POOL_ABI, functionName: "slot0" }))
+  ]);
+  const [gross, after] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInputSingleV3", data: quoted });
+  const [before] = decodeFunctionResult({ abi: POOL_ABI, functionName: "slot0", data: slot0 });
+  if (gross === 0n) throw new Error("Aero: the pool would return nothing for this amount.");
+  const fee = treasury ? gross * BigInt(FEE_BPS) / 10000n : 0n;
+  const out = gross - fee;
+  const min = out * BigInt(1e4 - req.slippageBps) / 10000n;
+  const grossMin = gross * BigInt(1e4 - req.slippageBps) / 10000n;
+  const recipient = req.recipient ?? req.user;
+  const deadline = BigInt(Math.floor(now() / 1e3) + DEADLINE_S);
+  const swap = (to, minimum) => encodeFunctionData({
+    abi: ROUTER_ABI,
+    functionName: "exactInputSingle",
+    args: [{ tokenIn: sell.address, tokenOut: buy.address, tickSpacing: pool.spacing, recipient: to, deadline, amountIn: req.amount, amountOutMinimum: minimum, sqrtPriceLimitX96: 0n }]
+  });
+  const data = treasury ? encodeFunctionData({
+    abi: ROUTER_ABI,
+    functionName: "multicall",
+    args: [[swap(AERO.router, grossMin), encodeFunctionData({ abi: ROUTER_ABI, functionName: "sweepTokenWithFee", args: [buy.address, grossMin, recipient, BigInt(FEE_BPS), treasury] })]]
+  }) : swap(recipient, min);
+  const steps = [];
+  if (await allowance(sell.address, req.user, AERO.router) < req.amount) {
+    steps.push({ label: `Approve Aero to move exactly this much ${req.sell.symbol}`, tx: { to: sell.address, data: approveData(AERO.router, req.amount) } });
+  }
+  steps.push({ label: `Swap ${req.sell.symbol} for ${req.buy.symbol} on Aero`, tx: { to: AERO.router, data } });
+  const sellIsToken0 = BigInt(sell.address) < BigInt(buy.address);
+  return { steps, out, min, impact: impactOf(before, after, sellIsToken0), feeOn: treasury !== null };
+}
+
+// src/lib/bestQuote.ts
+var venueOf = (q) => q.steps[q.steps.length - 1].tx.to.toLowerCase() === AERO.router.toLowerCase() ? "Aero" : "Relay";
+async function quoteBest(req, deps = { aero: quoteAero, relay: quoteSwap }) {
+  if (aeroToken(req) === null) return deps.relay(req);
+  const [aero, relay] = await Promise.allSettled([deps.aero(req), deps.relay(req)]);
+  if (aero.status === "fulfilled" && relay.status === "fulfilled") return aero.value.out >= relay.value.out ? aero.value : relay.value;
+  if (aero.status === "fulfilled") return aero.value;
+  if (relay.status === "fulfilled") return relay.value;
+  throw relay.reason;
+}
+
 // src/lib/amount.ts
 var DECIMAL = /^\d*\.?\d*$/;
 function parseAmount(input, decimals) {
@@ -4588,7 +4731,7 @@ var USDC_DOMAIN = {
 };
 
 // src/lib/basketRouter.ts
-var ROUTER_ABI = parseAbi([
+var ROUTER_ABI2 = parseAbi([
   "struct Leg { address target; uint256 amountIn; address tokenOut; uint256 minOut; bytes data; }",
   "function buy(Leg[] legs, uint256 deadline) returns (uint256)",
   "function buyWithPermit(Leg[] legs, uint256 deadline, uint8 v, bytes32 r, bytes32 s) returns (uint256)"
@@ -4607,54 +4750,7 @@ function deadlineFrom(nowMs) {
   return BigInt(Math.floor(nowMs / 1e3) + ROUTER_DEADLINE_SECONDS);
 }
 function buyData(legs, deadline) {
-  return encodeFunctionData({ abi: ROUTER_ABI, functionName: "buy", args: [legs, deadline] });
-}
-
-// src/lib/erc20.ts
-var ETH = { kind: "native", symbol: "ETH", decimals: 18 };
-var ETH_GAS_RESERVE = 5n * 10n ** 13n;
-async function readToken(address) {
-  const call2 = (functionName) => ethCall(address, encodeFunctionData({ abi: erc20Abi, functionName }));
-  let decimals;
-  try {
-    decimals = decodeFunctionResult({ abi: erc20Abi, functionName: "decimals", data: await call2("decimals") });
-  } catch {
-    throw new Error(`${address} does not answer decimals() like a token on Base. Check the address.`);
-  }
-  let symbol;
-  try {
-    symbol = decodeFunctionResult({ abi: erc20Abi, functionName: "symbol", data: await call2("symbol") });
-  } catch {
-    symbol = `${address.slice(0, 6)}\u2026`;
-  }
-  return { kind: "erc20", address, symbol, decimals };
-}
-async function balanceOf(asset, owner) {
-  if (asset.kind === "native") return quantity(await rpc("eth_getBalance", [owner, "latest"]), "the ETH balance");
-  const data = await ethCall(asset.address, encodeFunctionData({ abi: erc20Abi, functionName: "balanceOf", args: [owner] }));
-  return decodeFunctionResult({ abi: erc20Abi, functionName: "balanceOf", data });
-}
-async function allowance(token, owner, spender) {
-  const data = await ethCall(
-    token,
-    encodeFunctionData({ abi: erc20Abi, functionName: "allowance", args: [owner, spender] })
-  );
-  return decodeFunctionResult({ abi: erc20Abi, functionName: "allowance", data });
-}
-function transferData(to, amount) {
-  return encodeFunctionData({ abi: erc20Abi, functionName: "transfer", args: [to, amount] });
-}
-function approveData(spender, amount) {
-  return encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] });
-}
-var DELEGATION = /^0xef0100([0-9a-fA-F]{40})$/;
-function kindOfCode(code) {
-  if (code === "0x") return { kind: "wallet" };
-  const delegated = DELEGATION.exec(code);
-  return delegated ? { kind: "delegated", to: toChecksumAddress(`0x${delegated[1]}`) } : { kind: "contract" };
-}
-async function accountKind(address) {
-  return kindOfCode(hexData(await rpc("eth_getCode", [address, "latest"]), "the account's code"));
+  return encodeFunctionData({ abi: ROUTER_ABI2, functionName: "buy", args: [legs, deadline] });
 }
 
 // src/skills/format.ts
@@ -5104,9 +5200,9 @@ function readHookAddress(raw) {
 }
 
 // src/skills/launchpads.ts
-var ZERO = "0x0000000000000000000000000000000000000000";
+var ZERO2 = "0x0000000000000000000000000000000000000000";
 var DEAD = "0x000000000000000000000000000000000000dead";
-var same = (a, b) => a.toLowerCase() === b.toLowerCase();
+var same2 = (a, b) => a.toLowerCase() === b.toLowerCase();
 var pct = (n) => `${Number(n.toFixed(2))}%`;
 async function read2(abi, to, functionName, args) {
   const data = encodeFunctionData({ abi, functionName, args });
@@ -5142,12 +5238,12 @@ function basepadPad(info) {
 }
 function dopplerPad(data) {
   const [, , governance, migrator, initializer, , , forSale, supply, integrator] = data;
-  if (same(initializer, ZERO)) return null;
-  const feel = same(integrator, FEEL_INTEGRATOR);
+  if (same2(initializer, ZERO2)) return null;
+  const feel = same2(integrator, FEEL_INTEGRATOR);
   const guarantees = [
     ...supply > 0n ? [`${pct(Number(forSale * 10000n / supply) / 100)} of the supply sold through its pool`] : [],
-    ...same(governance, DEAD) ? ["no governance"] : [],
-    ...same(migrator, DOPPLER_NOOP_MIGRATOR) ? ["its liquidity never migrates (Doppler's NoOpMigrator)"] : []
+    ...same2(governance, DEAD) ? ["no governance"] : [],
+    ...same2(migrator, DOPPLER_NOOP_MIGRATOR) ? ["its liquidity never migrates (Doppler's NoOpMigrator)"] : []
   ];
   return {
     kind: "proven",
@@ -5161,12 +5257,12 @@ function dopplerPad(data) {
   };
 }
 function clankerPad(admin, factory = CLANKER_FACTORY, name = "Clanker") {
-  const named = admin && !same(admin, ZERO) ? { admin: toChecksumAddress(admin) } : {};
+  const named = admin && !same2(admin, ZERO2) ? { admin: toChecksumAddress(admin) } : {};
   return { kind: "proven", id: "clanker", name, address: factory, how: `${name}'s factory recorded its deployment`, guarantees: [], launcher: null, ...named };
 }
 var CLANKER_TOKEN_ABI = parseAbi(["function originalAdmin() view returns (address)"]);
 async function clankerOf(token, info, factory = CLANKER_FACTORY, name = "Clanker") {
-  if (same(info[0], ZERO)) return null;
+  if (same2(info[0], ZERO2)) return null;
   const admin = await read2(CLANKER_TOKEN_ABI, token, "originalAdmin", []).then((a) => a, refusedIsNull);
   return clankerPad(admin, factory, name);
 }
@@ -5198,7 +5294,7 @@ function addressWord(raw, wordIndex) {
   const start = 2 + wordIndex * 64;
   if (raw.length < start + 64) return null;
   const addr2 = `0x${raw.slice(start + 24, start + 64)}`;
-  return same(addr2, ZERO) ? null : toChecksumAddress(addr2);
+  return same2(addr2, ZERO2) ? null : toChecksumAddress(addr2);
 }
 async function virtualsOf(token) {
   const data = encodeFunctionData({ abi: VIRTUALS_ABI, functionName: "tokenInfo", args: [token] });
@@ -5211,7 +5307,7 @@ async function virtualsOf(token) {
       const creator = addressWord(raw, base);
       const recordedToken = addressWord(raw, base + 1);
       const agentToken = addressWord(raw, base + 3);
-      const matches = recordedToken && same(recordedToken, token) || agentToken && same(agentToken, token);
+      const matches = recordedToken && same2(recordedToken, token) || agentToken && same2(agentToken, token);
       if (!creator || !matches) return null;
       return {
         kind: "proven",
@@ -5272,7 +5368,7 @@ async function launchpadOf(token, ours = launchOf(token)) {
   }
   if (proven) return proven;
   const claims = await read2(BASEPAD_ABI, token, "factory", []).catch(refusedIsNull);
-  if (typeof claims === "string" && same(claims, BASEPAD.factory)) {
+  if (typeof claims === "string" && same2(claims, BASEPAD.factory)) {
     return { kind: "claimed", name: "basepad.si", why: "the token names basepad's factory as its maker, but the factory has no record of it" };
   }
   if (typeof claims === "string") {
@@ -5578,7 +5674,7 @@ function atLeastOne(l) {
   return l.factoryCalls > 0 ? l : { ...l, factoryCalls: 1, callsComplete: false };
 }
 var DELEGATED = /^0xef0100/i;
-var same2 = (a, b) => a.toLowerCase() === b.toLowerCase();
+var same3 = (a, b) => a.toLowerCase() === b.toLowerCase();
 async function originOf(token, pairs, pad3 = null) {
   const padVia = pad3 ? { address: pad3.address, name: pad3.name } : null;
   if (pad3?.launcher) return { via: padVia, launcher: atLeastOne(await launcherProfile(pad3.launcher, pad3.address)) };
@@ -5596,10 +5692,10 @@ async function originOf(token, pairs, pad3 = null) {
     if (bundle) return { via: padVia, launcher: null, relay: "an ERC-4337 bundle" };
     return { via: padVia, launcher: atLeastOne(await launcherProfile(from, padVia.address)) };
   }
-  const creator = found.creator && !same2(found.creator, from) ? found.creator : null;
+  const creator = found.creator && !same3(found.creator, from) ? found.creator : null;
   if (creator) {
     const known = KNOWN_LAUNCHPADS[creator.toLowerCase()]?.name ?? null;
-    const via = { address: creator, name: (to && same2(to, creator) ? toName : null) ?? known };
+    const via = { address: creator, name: (to && same3(to, creator) ? toName : null) ?? known };
     if (bundle) return { via, launcher: null, relay: "an ERC-4337 bundle" };
     const l = await launcherProfile(from, creator);
     return { via, launcher: atLeastOne(l) };
@@ -5607,13 +5703,13 @@ async function originOf(token, pairs, pad3 = null) {
   if (bundle) return { via: null, launcher: null, relay: "an ERC-4337 bundle" };
   if (!to) return { via: null, launcher: await launcherProfile(from, null) };
   const code = String(await rpc("eth_getCode", [from, "latest"]));
-  if (same2(to, from) || DELEGATED.test(code)) return { via: null, launcher: await launcherProfile(from, null), relay: "an EIP-7702 smart account" };
+  if (same3(to, from) || DELEGATED.test(code)) return { via: null, launcher: await launcherProfile(from, null), relay: "an EIP-7702 smart account" };
   return { via: { address: to, name: toName }, launcher: atLeastOne(await launcherProfile(from, to)) };
 }
 
 // src/skills/launchpad.ts
 var LAUNCHED_TOPIC = toHex2(keccak2562(utf8("Launched(address,address,bytes32,uint256,uint256)")));
-var ZERO2 = "0x0000000000000000000000000000000000000000";
+var ZERO3 = "0x0000000000000000000000000000000000000000";
 var topicAddress = (t) => t ? toChecksumAddress(`0x${t.slice(-40)}`) : null;
 function factories() {
   return [CONTRACTS.launchFactoryV3, CONTRACTS.launchFactory, CONTRACTS.launchFactoryV1].filter((f) => f !== null);
@@ -5625,7 +5721,7 @@ async function launchOf(token) {
   for (const factory of factories()) {
     const data = encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launches", args: [token] });
     const record = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(factory, data) });
-    if (record.creator !== ZERO2) {
+    if (record.creator !== ZERO3) {
       return { factory, creator: toChecksumAddress(record.creator), creatorRecipient: toChecksumAddress(record.creatorRecipient) };
     }
   }
@@ -5741,7 +5837,7 @@ var REFERRED_TOPIC = toHex2(keccak2562(utf8("Referred(address,address)")));
 async function referrerOf(factory, token) {
   const data = encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "referrerOf", args: [token] });
   const at = decodeFunctionResult({ abi: LAUNCHPAD_V3_ABI, functionName: "referrerOf", data: await ethCall(factory, data) });
-  return at.toLowerCase() === ZERO2 ? null : toChecksumAddress(at);
+  return at.toLowerCase() === ZERO3 ? null : toChecksumAddress(at);
 }
 async function v3ReferrerOf(record, token) {
   if (!record || !isV3(record.factory)) return null;
@@ -6933,7 +7029,7 @@ function normalize2(name) {
 }
 
 // src/skills/names.ts
-var ZERO3 = "0x0000000000000000000000000000000000000000";
+var ZERO4 = "0x0000000000000000000000000000000000000000";
 var REGISTRY_ABI = [
   { type: "function", name: "resolver", stateMutability: "view", inputs: [{ name: "node", type: "bytes32" }], outputs: [{ type: "address" }] }
 ];
@@ -6944,7 +7040,7 @@ var RESOLVER_ABI = [
 async function resolverOf(node) {
   const data = encodeFunctionData({ abi: REGISTRY_ABI, functionName: "resolver", args: [node] });
   const out = decodeFunctionResult({ abi: REGISTRY_ABI, functionName: "resolver", data: await ethCall(BASENAMES.registry, data) });
-  return out === ZERO3 ? null : out;
+  return out === ZERO4 ? null : out;
 }
 function fullName(text) {
   const trimmed = text.trim();
@@ -6956,7 +7052,7 @@ async function addressOf(name) {
   if (resolver === null) return null;
   const data = encodeFunctionData({ abi: RESOLVER_ABI, functionName: "addr", args: [node] });
   const out = decodeFunctionResult({ abi: RESOLVER_ABI, functionName: "addr", data: await ethCall(resolver, data) });
-  return out === ZERO3 ? null : out;
+  return out === ZERO4 ? null : out;
 }
 async function nameOf(address) {
   const node = namehash(`${address.toLowerCase().slice(2)}.${BASENAMES.reverseSuffix}`);
@@ -7084,7 +7180,7 @@ function uint128(value2, what) {
   if (value2 < 1n || value2 > MAX_UINT128) throw new Error(`${what} must be more than zero and fit in 128 bits; it was ${value2}.`);
   return value2;
 }
-var QUOTER_ABI = parseAbi([
+var QUOTER_ABI2 = parseAbi([
   "function quoteExactInputSingle(((address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bool zeroForOne, uint128 exactAmount, bytes hookData) params) returns (uint256 amountOut, uint256 gasEstimate)"
 ]);
 var keyArg = (key) => ({
@@ -7109,14 +7205,14 @@ function quoteCall(key, zeroForOne, amountIn) {
   return {
     to: UNISWAP_V4.quoter,
     data: encodeFunctionData({
-      abi: QUOTER_ABI,
+      abi: QUOTER_ABI2,
       functionName: "quoteExactInputSingle",
       args: [{ poolKey: keyArg(key), zeroForOne, exactAmount: uint128(amountIn, "The amount in"), hookData: "0x" }]
     })
   };
 }
 function quoteFrom(answer) {
-  const [amountOut, gasEstimate] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInputSingle", data: answer });
+  const [amountOut, gasEstimate] = decodeFunctionResult({ abi: QUOTER_ABI2, functionName: "quoteExactInputSingle", data: answer });
   return { amountOut, gasEstimate };
 }
 function minOutFor(quote2, slippageBps) {
@@ -7126,7 +7222,7 @@ function minOutFor(quote2, slippageBps) {
   if (quote2 < 0n) throw new Error("A quote cannot be negative.");
   return quote2 * BigInt(1e4 - slippageBps) / 10000n;
 }
-var ROUTER_ABI2 = parseAbi(["function execute(bytes commands, bytes[] inputs, uint256 deadline) payable"]);
+var ROUTER_ABI3 = parseAbi(["function execute(bytes commands, bytes[] inputs, uint256 deadline) payable"]);
 var PERMIT2_ABI = parseAbi([
   "function approve(address token, address spender, uint160 amount, uint48 expiration)",
   "function allowance(address user, address token, address spender) view returns (uint160 amount, uint48 expiration, uint48 nonce)"
@@ -7155,7 +7251,7 @@ function buildSwap(p) {
   const commands = `0x${V4_SWAP.toString(16).padStart(2, "0")}`;
   return {
     to: UNISWAP_V4.universalRouter,
-    data: encodeFunctionData({ abi: ROUTER_ABI2, functionName: "execute", args: [commands, [input], BigInt(deadline)] }),
+    data: encodeFunctionData({ abi: ROUTER_ABI3, functionName: "execute", args: [commands, [input], BigInt(deadline)] }),
     value: currencyIn.toLowerCase() === NATIVE3 ? amountIn : 0n
   };
 }
@@ -7821,7 +7917,7 @@ var BOT_SCHEMA = {
     { example: "my coins", requiresAccount: true, description: "Your " + BRAND.name + " launches and waiting LP fees (80% creator share)." },
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
     { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx for the user's OWN wallet to sign, only when they ask to launch from it. Otherwise use launchForYou (POST /api/launch): no wallet, no signature." },
-    { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
+    { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned swap tx (plus ERC-20 approve tx if needed): USDC and a stock straight through Aero's pool when it pays more than Relay, else Relay." },
     { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
   ],
@@ -8011,7 +8107,7 @@ async function runBotCommand(req) {
       const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
       const amountIn = needsBal ? resolveAmountFromBalance(parsed.amountText, sell, await balanceOf(sell, account2)) : parseAmount(parsed.amountText, sell.decimals);
       if (amountIn <= 0n) throw new Error(`Amount must be greater than 0 ${sell.symbol}.`);
-      const quote2 = await quoteSwap({ user: account2, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
+      const quote2 = await quoteBest({ user: account2, sell, buy, amount: amountIn, slippageBps: parsed.slippageBps });
       const txs2 = quote2.steps.map((s) => ({
         chainId: 8453,
         to: s.tx.to,
@@ -8023,7 +8119,7 @@ async function runBotCommand(req) {
         ok: true,
         kind: "swap",
         chainId: 8453,
-        summary: `Unsigned Relay swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote2.out, buy.decimals, 6)} ${buy.symbol}.`,
+        summary: `Unsigned ${venueOf(quote2) === "Aero" ? "Aero pool" : "Relay"} swap ready: ${tokenAmount(amountIn, sell.decimals, 6)} ${sell.symbol} to ~${tokenAmount(quote2.out, buy.decimals, 6)} ${buy.symbol}.`,
         data: {
           account: account2,
           sell: sell.symbol,
@@ -8192,7 +8288,7 @@ function parseLogs(body) {
     return [{ block, tx, from: `0x${topics[1].slice(26)}`.toLowerCase(), to: `0x${topics[2].slice(26)}`.toLowerCase(), value: BigInt(data === "0x" ? 0 : data) }];
   });
 }
-var ZERO4 = "0x0000000000000000000000000000000000000000";
+var ZERO5 = "0x0000000000000000000000000000000000000000";
 var DEAD2 = "0x000000000000000000000000000000000000dead";
 function analyze(logs, pools, launchBlock) {
   const byTx = /* @__PURE__ */ new Map();
@@ -8214,12 +8310,12 @@ function analyze(logs, pools, launchBlock) {
     if (t.recipients.size >= SPRAY) sprays.push({ tx, recipients: t.recipients.size });
     const fromPool = [...t.delta].some(([who, d]) => pools.has(who) && d < 0n);
     for (const [who, d] of t.delta) {
-      if (fromPool && d > 0n && !pools.has(who) && who !== ZERO4) buys.push({ block: t.block, tx, buyer: who, amount: d });
+      if (fromPool && d > 0n && !pools.has(who) && who !== ZERO5) buys.push({ block: t.block, tx, buyer: who, amount: d });
     }
   }
   buys.sort((a, b) => a.block - b.block);
-  const minted = logs.some((l) => l.from === ZERO4);
-  const holders = minted ? [...balance].filter(([who, b]) => b > 0n && !pools.has(who) && who !== ZERO4 && who !== DEAD2).sort((a, b) => b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0).slice(0, 3).map(([address, amount]) => ({ address, amount })) : null;
+  const minted = logs.some((l) => l.from === ZERO5);
+  const holders = minted ? [...balance].filter(([who, b]) => b > 0n && !pools.has(who) && who !== ZERO5 && who !== DEAD2).sort((a, b) => b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0).slice(0, 3).map(([address, amount]) => ({ address, amount })) : null;
   return { launchBlock, buys, holders, sprays };
 }
 function operators(wallets) {

@@ -3,9 +3,9 @@ import { RebalancePreview } from "@/features/panels/RebalancePreview";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { baseStocks, spots, type BaseStock } from "@/adapters/http/markets";
 import { quoteSwap, type SwapQuote } from "@/adapters/http/relay";
+import { quoteBest, spenderOf, venueOf } from "@/lib/bestQuote";
 import { BASE, CONTRACTS, USDC } from "@/config/chain";
 import { TRADE_CRYPTO } from "@/config/markets";
-import { RELAY_PAIRS } from "@/config/routes";
 import { sameAddress } from "@/lib/address";
 import { formatAmount, parseAmount } from "@/lib/amount";
 import { basketProblem, MAX_LEGS, MIN_TOP_UP_LEG, PRESETS, split, topUp, weightsNow, type BasketAsset, type Leg } from "@/lib/basket";
@@ -73,8 +73,14 @@ async function retrying<T>(ask: () => Promise<T>): Promise<T> {
 }
 
 /** One leg's quote, asked again while Relay says it is busy. */
-export async function quoteLeg(user: string, asset: BasketAsset, amount: bigint): Promise<SwapQuote> {
-  return retrying(() => quoteSwap({ user, sell: USDC_ASSET, buy: asAsset(asset), amount, slippageBps: SLIPPAGE_BPS }));
+/**
+ * One leg's quote. With `aero`, the better of Aero's own pool and Relay (`quoteBest`); without, Relay
+ * alone — for the BasketRouter path, whose deployed contract calls Relay's pinned contracts only, so
+ * the review never shows a price that path could not sign.
+ */
+export async function quoteLeg(user: string, asset: BasketAsset, amount: bigint, aero = true): Promise<SwapQuote> {
+  const req = { user, sell: USDC_ASSET, buy: asAsset(asset), amount, slippageBps: SLIPPAGE_BPS };
+  return retrying(() => (aero ? quoteBest(req) : quoteSwap(req)));
 }
 
 type Row = { readonly symbol: string; readonly weight: string };
@@ -222,6 +228,9 @@ export function BasketPanel({ requestedAsset, onAssetHandled }: {
   const activeAccount = useRef(ready?.account);
   activeAccount.current = ready?.account;
   const batch = useBasketBatch(ready?.account ?? null, signingProvider);
+  const canBatch = batch.capability === "supported" || batch.capability === "ready";
+  /** Aero's better prices are shown only when the way this wallet will buy can sign them: a batch, or step by step. */
+  const aeroSignable = canBatch || !CONTRACTS.basketRouter;
   const [routerBusy, setRouterBusy] = useState(false);
   const purchaseLocked = routerBusy || recovery.locked || strengthProgress !== null || busy || steps.running || batch.working || batch.pending !== null;
 
@@ -341,7 +350,7 @@ export function BasketPanel({ requestedAsset, onAssetHandled }: {
       }
       if (asked++ > 0) await sleep(PACE.gapMs);
       try {
-        const quote = await quoteLeg(ready!.account, p.leg.asset, p.amount);
+        const quote = await quoteLeg(ready!.account, p.leg.asset, p.amount, aeroSignable);
         const impact = impactOf(quote);
         out.push({ ...p, quote, problem: impact !== null && impact > LOUD ? `moves its market ${impact.toFixed(2)}% — too thin for this size` : null });
       } catch (e) {
@@ -370,16 +379,14 @@ export function BasketPanel({ requestedAsset, onAssetHandled }: {
         {
           label: `Approve exactly ${formatAmount(p.amount, USDC.decimals)} USDC for ${p.leg.asset.symbol}`,
           build: async (): Promise<TxRequest> => {
-            const q = await quoteLeg(account, p.leg.asset, p.amount);
+            const q = await quoteLeg(account, p.leg.asset, p.amount, aeroSignable);
             const impact = impactOf(q);
             if (impact !== null && impact > LOUD) throw new Error(`${p.leg.asset.symbol} now moves its market ${impact.toFixed(2)}% — review the basket again.`);
             fresh.set(i, q);
             const approve = q.steps.find((s) => s.label.startsWith("Approve"));
             if (approve) return approve.tx;
-            // Relay saw an allowance already in place; set it to exactly this leg anyway, for the proxy this quote uses
-            const swap = q.steps[q.steps.length - 1]!;
-            const pair = RELAY_PAIRS.find((x) => sameAddress(x.approvalProxy, swap.tx.to))!;
-            return { to: USDC.address, data: approveData(pair.approvalProxy, p.amount) };
+            // an allowance was already in place; set it to exactly this leg anyway, for the contract this quote uses
+            return { to: USDC.address, data: approveData(spenderOf(q), p.amount) };
           },
         },
         { label: `Buy ${p.leg.asset.symbol}`, build: () => fresh.get(i)!.steps.at(-1)!.tx },
@@ -409,7 +416,10 @@ export function BasketPanel({ requestedAsset, onAssetHandled }: {
   const onBatchBuy = () => batch.buy(async () => {
     const remaining = buyable.slice(bought);
     const router = CONTRACTS.basketRouter;
-    if (router) {
+    // a leg Aero prices better cannot go through the deployed BasketRouter (Relay's contracts only), so
+    // such a basket is signed as raw legs in the same atomic batch instead
+    const anyAero = review!.priced.some((p) => p.quote !== null && venueOf(p.quote) === "Aero");
+    if (router && !anyAero) {
       // One confirmation for a wallet that can batch: an exact USDC approval to the router and its `buy`
       // in the same atomic batch — the router checks every leg's minimum and refunds what is unused.
       const legs: RouterLeg[] = [];
@@ -438,12 +448,7 @@ export function BasketPanel({ requestedAsset, onAssetHandled }: {
       const impact = impactOf(q);
       if (impact !== null && impact > LOUD) throw new Error(`${p.leg.asset.symbol} now moves its market ${impact.toFixed(2)}% — review the basket again.`);
       if (q.steps.filter((step) => !step.label.startsWith("Approve")).length !== 1) throw new Error("A basket leg needs one same-chain swap. Nothing was sent.");
-      for (const step of q.steps) {
-        if (!step.label.startsWith("Approve")) {
-          const pair = RELAY_PAIRS.find((x) => sameAddress(x.approvalProxy, step.tx.to))!;
-          rawLegs.push({ proxy: pair.approvalProxy, amount: p.amount, swap: step.tx });
-        }
-      }
+      rawLegs.push({ proxy: spenderOf(q), amount: p.amount, swap: q.steps.at(-1)!.tx });
       priced.push({ ...p, quote: q });
     }
     // Conservative preparation budget, not a claim about Relay's quote expiry. The wallet
@@ -653,7 +658,6 @@ export function BasketPanel({ requestedAsset, onAssetHandled }: {
   const currentBoundary = allocationHandles.find(({ left }) => left.index === (draggingAllocation ? focusedBoundary : hoveredBoundary ?? focusedBoundary));
   const canDragAllocation = !purchaseLocked && !overAllocated && allWeightsPositive && allocation.every(({ weight }) => Number.isInteger(weight));
   const activeCount = rows.filter((r) => r.symbol.trim() !== "").length;
-  const canBatch = batch.capability === "supported" || batch.capability === "ready";
   const execMode = canBatch ? "1 SIGN" : CONTRACTS.basketRouter ? "1 TX" : "STEP";
 
   // with no rows there is nothing to map, so nothing changes

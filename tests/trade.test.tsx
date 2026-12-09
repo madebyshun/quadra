@@ -17,6 +17,8 @@ import { copy } from "./fixtures/base";
 import { AAPL_ON_BASE, MARKETS_FX, NVDA_ON_BASE } from "./fixtures/markets";
 import { ROUTES_FX, SWAPPER, USER } from "./fixtures/routes";
 import { contractAt, DOWN, ethCalls, json, net, simulated, useNet } from "./net";
+vi.mock("@/lib/aeroswap", async (orig) => ({ ...(await orig<typeof import("@/lib/aeroswap")>()), quoteAero: () => Promise.reject(new Error("Aero: not routed in this test")) }));
+
 
 /**
  * Trade — the owner's ask of 2026-09-30: "build trade for the tokens on Base, Crypto and Stocks".
