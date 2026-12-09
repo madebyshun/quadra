@@ -1,4 +1,4 @@
-import { decodeFunctionData, encodeAbiParameters, encodeFunctionResult, parseAbi, parseAbiParameters } from "viem";
+import { decodeFunctionData, encodeAbiParameters, encodePacked, encodeFunctionResult, parseAbi, parseAbiParameters } from "viem";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const S = vi.hoisted(() => ({ calls: new Map<string, (data: string) => string>(), allowance: 0n }));
@@ -12,11 +12,12 @@ vi.mock("@/skills/http", async (orig) => ({
 }));
 vi.mock("@/lib/erc20", async (orig) => ({ ...(await orig<typeof import("@/lib/erc20")>()), allowance: async () => S.allowance }));
 
-import { aeroPool, aeroToken, DEADLINE_S, impactOf, quoteAero, ROUTER_ABI } from "@/lib/aeroswap";
-import { quoteBest, spenderOf, venueOf } from "@/lib/bestQuote";
+import { aeroEthToken, aeroPool, aeroToken, DEADLINE_S, impactOf, quoteAero, quoteAeroEth, ROUTER_ABI } from "@/lib/aeroswap";
+import { isRelayFlake, quoteBest, RELAY_RETRY_MS, spenderOf, venueOf } from "@/lib/bestQuote";
 import { RELAY_PAIRS } from "@/config/routes";
+import { toChecksumAddress } from "@/lib/address";
 import { AERO } from "@/config/aero";
-import { USDC } from "@/config/chain";
+import { USDC, WETH } from "@/config/chain";
 import { FEE_BPS } from "@/config/routes";
 import type { SwapQuote, SwapRequest } from "@/adapters/http/relay";
 
@@ -36,6 +37,7 @@ const POOL = parseAbi(["function liquidity() view returns (uint128)", "function 
 const QUOTER = parseAbi(["function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"]);
 const addr = (a: string) => encodeAbiParameters(parseAbiParameters("address"), [a as `0x${string}`]);
 const SQRT = 2n ** 96n;
+const toChecksum = (a: string) => toChecksumAddress(a);
 
 /** The chain: NVDAc has pools at spacing 1 (thin) and 10 (deep); the quoter answers `out`. */
 function chain(out = 773_000_000n, pools: Record<number, string> = { 1: POOL1, 10: POOL10 }) {
@@ -154,6 +156,24 @@ describe("quoteAero", () => {
 });
 
 describe("quoteBest", () => {
+  it("asks Relay once more when its simulation failed, and gives up on any other refusal", async () => {
+    const flake = new Error("Relay: Final transaction simulation failed.");
+    const waits: number[] = [];
+    const wait = async (ms: number) => void waits.push(ms);
+    const relayQ = q(9n, "0x0000000000000000000000000000000000000001");
+    let n = 0;
+    const once = async () => (n++ === 0 ? Promise.reject(flake) : relayQ);
+    expect(await quoteBest(req({ sell: eth }), { aero: async () => Promise.reject(new Error("x")), relay: once }, wait)).toBe(relayQ);
+    expect(waits).toEqual([RELAY_RETRY_MS]);
+    await expect(quoteBest(req({ sell: eth }), { aero: async () => Promise.reject(new Error("x")), relay: async () => Promise.reject(flake) }, wait)).rejects.toBe(flake);
+    const other = new Error("Relay: no routes found");
+    await expect(quoteBest(req({ sell: eth }), { aero: async () => Promise.reject(new Error("x")), relay: async () => Promise.reject(other) }, wait)).rejects.toBe(other);
+    expect(waits).toHaveLength(2);
+    expect(isRelayFlake("final transaction simulation failed")).toBe(true);
+    let m = 0;
+    expect(await quoteBest(req({ sell: eth }), { aero: async () => relayQ, relay: async () => (m++ === 0 ? Promise.reject(flake) : relayQ) })).toBe(relayQ);
+  });
+
   const q = (out: bigint, to: string): SwapQuote => ({ steps: [{ label: "swap", tx: { to } }], out, min: out, impact: null, feeOn: false });
   const aeroQ = q(10n, AERO.router);
   const relayQ = q(9n, "0x3333333333333333333333333333333333333333");
@@ -162,7 +182,7 @@ describe("quoteBest", () => {
     expect(await quoteBest(req(), { aero: async () => aeroQ, relay: async () => relayQ })).toBe(aeroQ);
     expect(await quoteBest(req(), { aero: async () => q(8n, AERO.router), relay: async () => relayQ })).toBe(relayQ);
     const aero = vi.fn();
-    expect(await quoteBest(req({ sell: eth }), { aero, relay: async () => relayQ })).toBe(relayQ);
+    expect(await quoteBest(req({ sell: eth, buy: usdc }), { aero, relay: async () => relayQ })).toBe(relayQ);
     expect(aero).not.toHaveBeenCalled();
     expect(venueOf(relayQ)).toBe("Relay");
   });
@@ -201,5 +221,101 @@ describe("spenderOf", () => {
     expect(spenderOf(q(AERO.router))).toBe(AERO.router);
     expect(spenderOf(q(RELAY_PAIRS[0]!.approvalProxy.toLowerCase()))).toBe(RELAY_PAIRS[0]!.approvalProxy);
     expect(() => spenderOf(q("0x3333333333333333333333333333333333333333"))).toThrow(/not a pinned Relay contract/);
+  });
+});
+
+describe("ETH through USDC on Aero", () => {
+  const now = () => 1_800_000_000_000;
+  const MULTI = parseAbi(["function quoteExactInput(address[] pools, address tokenIn, uint256 amountIn) returns (uint256 amountOut, uint160[] sqrtPriceX96AfterList, uint32[] ticksCrossedList)"]);
+  const seen: { pools: readonly string[]; tokenIn: string }[] = [];
+  function chainEth(out = 4_256_210n) {
+    chain();
+    seen.length = 0;
+    S.calls.set(AERO.quoter.toLowerCase(), (data) => {
+      const { args } = decodeFunctionData({ abi: MULTI, data: data as `0x${string}` });
+      seen.push({ pools: args[0], tokenIn: args[1] });
+      return encodeFunctionResult({ abi: MULTI, functionName: "quoteExactInput", result: [out, [SQRT, (SQRT * 1001n) / 1000n], [1, 1]] });
+    });
+  }
+
+  it("names the token and the side, and leaves USDC, WETH and token pairs alone", () => {
+    expect(aeroEthToken(req({ sell: eth, buy: stock }))).toEqual({ token: STOCK, buying: true });
+    expect(aeroEthToken(req({ sell: stock, buy: eth }))).toEqual({ token: STOCK, buying: false });
+    expect([aeroEthToken(req({ sell: eth, buy: usdc })), aeroEthToken(req({ sell: eth, buy: weth })), aeroEthToken(req({ sell: weth, buy: eth })), aeroEthToken(req())]).toEqual([null, null, null, null]);
+  });
+
+  it("buys with ETH as value: one swap over WETH/USDC then the stock's pool, swept to the user with the fee", async () => {
+    chainEth();
+    const q = await quoteAeroEth(req({ sell: eth, buy: stock, amount: 10n ** 16n }), TREASURY, now);
+    const fee = (4_256_210n * BigInt(FEE_BPS)) / 10_000n;
+    expect(q.out).toBe(4_256_210n - fee);
+    expect(q.feeOn).toBe(true);
+    expect(q.impact).toBe("-0.20");
+    expect(seen[0]).toEqual({ pools: [toChecksum(POOL10), toChecksum(POOL10)], tokenIn: WETH.address });
+    expect(q.steps).toHaveLength(1);
+    expect(q.steps[0]!.label).toBe("Swap ETH for NVDAc on Aero, through USDC");
+    const tx = q.steps[0]!.tx;
+    expect(tx).toMatchObject({ to: AERO.router, value: 10n ** 16n });
+    expect(venueOf(q)).toBe("Aero");
+    const outer = decodeFunctionData({ abi: ROUTER_ABI, data: tx.data! });
+    const [swap, sweep] = (outer.args as readonly [readonly `0x${string}`[]])[0];
+    const s1 = decodeFunctionData({ abi: ROUTER_ABI, data: swap! });
+    const grossMin = (4_256_210n * 9_950n) / 10_000n;
+    expect(s1.functionName).toBe("exactInput");
+    expect(s1.args![0]).toMatchObject({
+      path: encodePacked(["address", "int24", "address", "int24", "address"], [WETH.address, 10, USDC.address, 10, STOCK]),
+      recipient: AERO.router,
+      amountIn: 10n ** 16n,
+      amountOutMinimum: grossMin,
+      deadline: BigInt(1_800_000_000 + DEADLINE_S),
+    });
+    expect(decodeFunctionData({ abi: ROUTER_ABI, data: sweep! }).functionName).toBe("sweepTokenWithFee");
+  });
+
+  it("without a fee address, buys straight to the recipient in one call", async () => {
+    chainEth();
+    const q = await quoteAeroEth(req({ sell: eth, buy: stock, recipient: TREASURY }), null, now);
+    const call = decodeFunctionData({ abi: ROUTER_ABI, data: q.steps[0]!.tx.data! });
+    expect(call.functionName).toBe("exactInput");
+    expect(call.args![0]).toMatchObject({ recipient: TREASURY, amountOutMinimum: q.min });
+  });
+
+  it("sells for ETH: an exact approval, the swap into the router, then WETH unwrapped to the user, with or without the fee", async () => {
+    chainEth(9_871_929_824_767_290n);
+    const q = await quoteAeroEth(req({ sell: stock, buy: eth, amount: 4_000_000n }), TREASURY, now);
+    expect(q.steps.map((s) => s.label)).toEqual(["Approve Aero to move exactly this much NVDAc", "Swap NVDAc for ETH on Aero, through USDC"]);
+    expect(q.steps[1]!.tx.value).toBeUndefined();
+    expect(seen[0]!.tokenIn.toLowerCase()).toBe(STOCK);
+    const [swap, unwrap] = (decodeFunctionData({ abi: ROUTER_ABI, data: q.steps[1]!.tx.data! }).args as readonly [readonly `0x${string}`[]])[0];
+    expect(decodeFunctionData({ abi: ROUTER_ABI, data: swap! }).args![0]).toMatchObject({ path: encodePacked(["address", "int24", "address", "int24", "address"], [STOCK, 10, USDC.address, 10, WETH.address]), recipient: AERO.router });
+    const u = decodeFunctionData({ abi: ROUTER_ABI, data: unwrap! });
+    expect(u.functionName).toBe("unwrapWETH9WithFee");
+    expect((u.args as readonly unknown[]).map((v) => String(v).toLowerCase())).toEqual([String((9_871_929_824_767_290n * 9_950n) / 10_000n), USER, String(FEE_BPS), TREASURY]);
+    S.allowance = 4_000_000n;
+    const plain = await quoteAeroEth(req({ sell: stock, buy: eth, amount: 4_000_000n }), null, now);
+    expect(plain.steps).toHaveLength(1);
+    const [, unwrap2] = (decodeFunctionData({ abi: ROUTER_ABI, data: plain.steps[0]!.tx.data! }).args as readonly [readonly `0x${string}`[]])[0];
+    expect(decodeFunctionData({ abi: ROUTER_ABI, data: unwrap2! })).toMatchObject({ functionName: "unwrapWETH9", args: [plain.min, USER] });
+  });
+
+  it("refuses a pair it does not route, a missing pool, and an empty answer, by name", async () => {
+    await expect(quoteAeroEth(req())).rejects.toThrow("not ETH and one token");
+    chain(1n, {});
+    await expect(quoteAeroEth(req({ sell: eth, buy: stock }))).rejects.toThrow("no WETH/USDC pool");
+    S.calls.set(AERO.factory.toLowerCase(), (data) => {
+      const { args } = decodeFunctionData({ abi: FACTORY, data: data as `0x${string}` });
+      return addr(String(args[1]).toLowerCase() === WETH.address.toLowerCase() && Number(args[2]) === 10 ? POOL10 : "0x0000000000000000000000000000000000000000");
+    });
+    await expect(quoteAeroEth(req({ sell: stock, buy: eth }))).rejects.toThrow("NVDAc has no USDC pool on Aero");
+    chainEth(0n);
+    await expect(quoteAeroEth(req({ sell: eth, buy: stock }))).rejects.toThrow("would return nothing");
+  });
+
+  it("is the ETH half of quoteBest's Aero side by default", async () => {
+    chainEth();
+    const q = await quoteBest(req({ sell: eth, buy: stock }), undefined, async () => {});
+    expect(venueOf(q)).toBe("Aero");
+    chain();
+    expect(venueOf(await quoteBest(req(), undefined, async () => {}))).toBe("Aero");
   });
 });

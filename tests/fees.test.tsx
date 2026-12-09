@@ -8,7 +8,7 @@ import { pinnedPayee } from "@/config/payees";
 import { BridgePanel } from "@/features/panels/BridgePanel";
 import { WalletProvider } from "@/ui/WalletProvider";
 import type { Eip1193Provider, Eip1193Request } from "@/lib/wallet";
-vi.mock("@/lib/aeroswap", async (orig) => ({ ...(await orig<typeof import("@/lib/aeroswap")>()), quoteAero: () => Promise.reject(new Error("Aero: not routed in this test")) }));
+vi.mock("@/lib/aeroswap", async (orig) => ({ ...(await orig<typeof import("@/lib/aeroswap")>()), quoteAero: () => Promise.reject(new Error("Aero: not routed in this test")), quoteAeroEth: () => Promise.reject(new Error("Aero: not routed in this test")) }));
 import { erc20Abi } from "viem";
 import { copy, walletReads } from "./fixtures/base";
 import { ROUTES_FX, USER } from "./fixtures/routes";

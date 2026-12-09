@@ -1139,7 +1139,7 @@ var init_base = __esm({
 });
 
 // node_modules/viem/_esm/errors/abi.js
-var AbiConstructorNotFoundError, AbiConstructorParamsNotFoundError, AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiErrorInputsNotFoundError, AbiErrorNotFoundError, AbiErrorSignatureNotFoundError, AbiEventSignatureEmptyTopicsError, AbiEventSignatureNotFoundError, AbiEventNotFoundError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiFunctionSignatureNotFoundError, AbiItemAmbiguityError, BytesSizeMismatchError, DecodeLogDataMismatch, DecodeLogTopicsMismatch, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError;
+var AbiConstructorNotFoundError, AbiConstructorParamsNotFoundError, AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiErrorInputsNotFoundError, AbiErrorNotFoundError, AbiErrorSignatureNotFoundError, AbiEventSignatureEmptyTopicsError, AbiEventSignatureNotFoundError, AbiEventNotFoundError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiFunctionSignatureNotFoundError, AbiItemAmbiguityError, BytesSizeMismatchError, DecodeLogDataMismatch, DecodeLogTopicsMismatch, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError, UnsupportedPackedAbiType;
 var init_abi = __esm({
   "node_modules/viem/_esm/errors/abi.js"() {
     "use strict";
@@ -1445,6 +1445,13 @@ var init_abi = __esm({
           `"${type}" is not a valid definition type.`,
           'Valid types: "function", "event", "error"'
         ].join("\n"), { name: "InvalidDefinitionTypeError" });
+      }
+    };
+    UnsupportedPackedAbiType = class extends BaseError2 {
+      constructor(type) {
+        super(`Type "${type}" is not supported for packed encoding.`, {
+          name: "UnsupportedPackedAbiType"
+        });
       }
     };
   }
@@ -2447,10 +2454,11 @@ var init_slice = __esm({
 });
 
 // node_modules/viem/_esm/utils/regex.js
-var bytesRegex2, integerRegex2;
+var arrayRegex, bytesRegex2, integerRegex2;
 var init_regex2 = __esm({
   "node_modules/viem/_esm/utils/regex.js"() {
     "use strict";
+    arrayRegex = /^(.*)\[([0-9]*)\]$/;
     bytesRegex2 = /^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/;
     integerRegex2 = /^(u?int)(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/;
   }
@@ -14272,7 +14280,7 @@ var require_reed_solomon_encoder = __commonJS({
       this.degree = degree;
       this.genPoly = Polynomial.generateECPolynomial(this.degree);
     };
-    ReedSolomonEncoder.prototype.encode = function encode4(data) {
+    ReedSolomonEncoder.prototype.encode = function encode5(data) {
       if (!this.genPoly) {
         throw new Error("Encoder not initialized");
       }
@@ -19111,8 +19119,8 @@ function getEncodableList(list2) {
         else
           cursor.pushUint32(bodyLength);
       }
-      for (const { encode: encode4 } of list2) {
-        encode4(cursor);
+      for (const { encode: encode5 } of list2) {
+        encode5(cursor);
       }
     }
   };
@@ -22080,6 +22088,76 @@ init_formatBlockParameter();
 // node_modules/viem/_esm/utils/index.js
 init_encodeFunctionData();
 
+// node_modules/viem/_esm/utils/abi/encodePacked.js
+init_abi();
+init_address();
+init_isAddress();
+init_concat();
+init_pad();
+init_toHex();
+init_regex2();
+function encodePacked(types, values) {
+  if (types.length !== values.length)
+    throw new AbiEncodingLengthMismatchError({
+      expectedLength: types.length,
+      givenLength: values.length
+    });
+  const data = [];
+  for (let i = 0; i < types.length; i++) {
+    const type = types[i];
+    const value2 = values[i];
+    data.push(encode(type, value2));
+  }
+  return concatHex(data);
+}
+function encode(type, value2, isArray = false) {
+  if (type === "address") {
+    const address2 = value2;
+    if (!isAddress(address2))
+      throw new InvalidAddressError({ address: address2 });
+    return pad(address2.toLowerCase(), {
+      size: isArray ? 32 : null
+    });
+  }
+  if (type === "string")
+    return stringToHex(value2);
+  if (type === "bytes")
+    return value2;
+  if (type === "bool")
+    return pad(boolToHex(value2), { size: isArray ? 32 : 1 });
+  const intMatch = type.match(integerRegex2);
+  if (intMatch) {
+    const [_type, baseType, bits = "256"] = intMatch;
+    const size5 = Number.parseInt(bits, 10) / 8;
+    return numberToHex(value2, {
+      size: isArray ? 32 : size5,
+      signed: baseType === "int"
+    });
+  }
+  const bytesMatch = type.match(bytesRegex2);
+  if (bytesMatch) {
+    const [_type, size5] = bytesMatch;
+    if (Number.parseInt(size5, 10) !== (value2.length - 2) / 2)
+      throw new BytesSizeMismatchError({
+        expectedSize: Number.parseInt(size5, 10),
+        givenSize: (value2.length - 2) / 2
+      });
+    return pad(value2, { dir: "right", size: isArray ? 32 : null });
+  }
+  const arrayMatch = type.match(arrayRegex);
+  if (arrayMatch && Array.isArray(value2)) {
+    const [_type, childType] = arrayMatch;
+    const data = [];
+    for (let i = 0; i < value2.length; i++) {
+      data.push(encode(childType, value2[i], true));
+    }
+    if (data.length === 0)
+      return "0x";
+    return concatHex(data);
+  }
+  throw new UnsupportedPackedAbiType(type);
+}
+
 // node_modules/viem/_esm/utils/authorization/serializeAuthorizationList.js
 init_toHex();
 
@@ -23444,7 +23522,7 @@ init_Errors();
 init_Hex();
 
 // node_modules/viem/node_modules/ox/_esm/core/Solidity.js
-var arrayRegex = /^(.*)\[([0-9]*)\]$/;
+var arrayRegex2 = /^(.*)\[([0-9]*)\]$/;
 var bytesRegex3 = /^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/;
 var integerRegex3 = /^(u?int)(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/;
 var maxInt82 = 2n ** (8n - 1n) - 1n;
@@ -23765,7 +23843,7 @@ function prepareParameter({ checksumAddress: checksumAddress2 = false, parameter
   }
   throw new InvalidTypeError(parameter.type);
 }
-function encode(preparedParameters) {
+function encode2(preparedParameters) {
   let staticSize = 0;
   for (let i = 0; i < preparedParameters.length; i++) {
     const { dynamic, encoded } = preparedParameters[i];
@@ -23821,7 +23899,7 @@ function encodeArray2(value2, options) {
     preparedParameters.push(preparedParam);
   }
   if (dynamic || dynamicChild) {
-    const data = encode(preparedParameters);
+    const data = encode2(preparedParameters);
     if (dynamic) {
       const length2 = fromNumber(preparedParameters.length, { size: 32 });
       return {
@@ -23912,7 +23990,7 @@ function encodeTuple2(value2, options) {
   }
   return {
     dynamic,
-    encoded: dynamic ? encode(preparedParameters) : concat2(...preparedParameters.map(({ encoded }) => encoded))
+    encoded: dynamic ? encode2(preparedParameters) : concat2(...preparedParameters.map(({ encoded }) => encoded))
   };
 }
 function getArrayComponents2(type) {
@@ -24175,7 +24253,7 @@ function decode(parameters, data, options = {}) {
   }
   return values;
 }
-function encode2(parameters, values, options) {
+function encode3(parameters, values, options) {
   const { checksumAddress: checksumAddress2 = false } = options ?? {};
   if (parameters.length !== values.length)
     throw new LengthMismatchError({
@@ -24187,12 +24265,12 @@ function encode2(parameters, values, options) {
     parameters,
     values
   });
-  const data = encode(preparedParameters);
+  const data = encode2(preparedParameters);
   if (data.length === 0)
     return "0x";
   return data;
 }
-function encodePacked(types, values) {
+function encodePacked2(types, values) {
   if (types.length !== values.length)
     throw new LengthMismatchError({
       expectedLength: types.length,
@@ -24202,12 +24280,12 @@ function encodePacked(types, values) {
   for (let i = 0; i < types.length; i++) {
     const type = types[i];
     const value2 = values[i];
-    data.push(encodePacked.encode(type, value2));
+    data.push(encodePacked2.encode(type, value2));
   }
   return concat2(...data);
 }
-(function(encodePacked2) {
-  function encode4(type, value2, isArray = false) {
+(function(encodePacked3) {
+  function encode5(type, value2, isArray = false) {
     if (type === "address") {
       const address2 = value2;
       assert4(address2);
@@ -24238,12 +24316,12 @@ function encodePacked(types, values) {
         });
       return padRight(value2, isArray ? 32 : 0);
     }
-    const arrayMatch = type.match(arrayRegex);
+    const arrayMatch = type.match(arrayRegex2);
     if (arrayMatch && Array.isArray(value2)) {
       const [_type, childType] = arrayMatch;
       const data = [];
       for (let i = 0; i < value2.length; i++) {
-        data.push(encode4(childType, value2[i], true));
+        data.push(encode5(childType, value2[i], true));
       }
       if (data.length === 0)
         return "0x";
@@ -24251,8 +24329,8 @@ function encodePacked(types, values) {
     }
     throw new InvalidTypeError(type);
   }
-  encodePacked2.encode = encode4;
-})(encodePacked || (encodePacked = {}));
+  encodePacked3.encode = encode5;
+})(encodePacked2 || (encodePacked2 = {}));
 function from5(parameters) {
   if (Array.isArray(parameters) && typeof parameters[0] === "string")
     return parseAbiParameters(parameters);
@@ -24396,8 +24474,8 @@ function getEncodableList2(list2) {
         else
           cursor.pushUint32(bodyLength);
       }
-      for (const { encode: encode4 } of list2) {
-        encode4(cursor);
+      for (const { encode: encode5 } of list2) {
+        encode5(cursor);
       }
     }
   };
@@ -24733,7 +24811,7 @@ function wrap(value2) {
     payload: getSignPayload(value2.authorization),
     signature: from7(value2.authorization)
   });
-  const suffix = encode2(suffixParameters, [
+  const suffix = encode3(suffixParameters, [
     {
       ...value2.authorization,
       delegation: value2.authorization.address,
@@ -25485,7 +25563,7 @@ var NotFoundError = class extends BaseError3 {
 
 // node_modules/viem/node_modules/ox/_esm/core/AbiConstructor.js
 init_Hex();
-function encode3(...parameters) {
+function encode4(...parameters) {
   const [abiConstructor, options] = (() => {
     if (Array.isArray(parameters[0])) {
       const [abi2, options2] = parameters;
@@ -25494,7 +25572,7 @@ function encode3(...parameters) {
     return parameters;
   })();
   const { bytecode, args } = options;
-  return concat2(bytecode, abiConstructor.inputs?.length && args?.length ? encode2(abiConstructor.inputs, args) : "0x");
+  return concat2(bytecode, abiConstructor.inputs?.length && args?.length ? encode3(abiConstructor.inputs, args) : "0x");
 }
 function from11(abiConstructor) {
   return from10(abiConstructor);
@@ -25548,7 +25626,7 @@ function encodeData2(...parameters) {
     args
   }) : abiFunction;
   const selector = getSelector3(item);
-  const data = args.length > 0 ? encode2(item.inputs, args) : void 0;
+  const data = args.length > 0 ? encode3(item.inputs, args) : void 0;
   return data ? concat2(selector, data) : selector;
 }
 function from13(abiFunction, options = {}) {
@@ -25594,7 +25672,7 @@ async function simulateCalls(client, parameters) {
   const account = parameters.account ? parseAccount(parameters.account) : void 0;
   if (traceAssetChanges && !account)
     throw new BaseError2("`account` is required when `traceAssetChanges` is true");
-  const getBalanceData = account ? encode3(from11("constructor(bytes, bytes)"), {
+  const getBalanceData = account ? encode4(from11("constructor(bytes, bytes)"), {
     bytecode: deploylessCallViaBytecodeBytecode,
     args: [
       getBalanceCode,
@@ -25905,7 +25983,7 @@ function unwrap2(wrapped) {
 }
 function wrap2(value2) {
   const { data, signature, to } = value2;
-  return concat2(encode2(from5("address, bytes, bytes"), [
+  return concat2(encode3(from5("address, bytes, bytes"), [
     to,
     data,
     signature
@@ -32043,12 +32121,19 @@ var AERO_SPACINGS = [1, 10, 50, 100, 150, 200, 250];
 // src/lib/aeroswap.ts
 var FACTORY_ABI = parseAbi(["function getPool(address,address,int24) view returns (address)"]);
 var POOL_ABI = parseAbi(["function liquidity() view returns (uint128)", "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, bool)"]);
-var QUOTER_ABI2 = parseAbi(["function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"]);
+var QUOTER_ABI2 = parseAbi([
+  "function quoteExactInput(address[] pools, address tokenIn, uint256 amountIn) returns (uint256 amountOut, uint160[] sqrtPriceX96AfterList, uint32[] ticksCrossedList)",
+  "function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"
+]);
 var ROUTER_ABI2 = parseAbi([
   "struct ExactInputSingleParams { address tokenIn; address tokenOut; int24 tickSpacing; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; uint160 sqrtPriceLimitX96; }",
   "function exactInputSingle(ExactInputSingleParams params) payable returns (uint256)",
   "function sweepTokenWithFee(address token, uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
-  "function multicall(bytes[] data) payable returns (bytes[])"
+  "function multicall(bytes[] data) payable returns (bytes[])",
+  "struct ExactInputParams { bytes path; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; }",
+  "function exactInput(ExactInputParams params) payable returns (uint256)",
+  "function unwrapWETH9(uint256 amountMinimum, address recipient) payable",
+  "function unwrapWETH9WithFee(uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable"
 ]);
 var ZERO5 = "0x0000000000000000000000000000000000000000";
 var DEADLINE_S = 20 * 60;
@@ -32058,6 +32143,13 @@ function aeroToken(req) {
   if (sell.kind !== "erc20" || buy.kind !== "erc20") return null;
   if (same4(sell.address, USDC.address) && !same4(buy.address, USDC.address)) return buy.address;
   if (same4(buy.address, USDC.address) && !same4(sell.address, USDC.address)) return sell.address;
+  return null;
+}
+function aeroEthToken(req) {
+  const { sell, buy } = req;
+  const plain = (a) => a.kind === "erc20" && !same4(a.address, USDC.address) && !same4(a.address, WETH.address);
+  if (sell.kind === "native" && plain(buy)) return { token: buy.address, buying: true };
+  if (buy.kind === "native" && plain(sell)) return { token: sell.address, buying: false };
   return null;
 }
 async function aeroPool(token) {
@@ -32116,12 +32208,61 @@ async function quoteAero(req, treasury = CONTRACTS.treasury, now = Date.now) {
   const sellIsToken0 = BigInt(sell.address) < BigInt(buy.address);
   return { steps, out, min, impact: impactOf(before, after, sellIsToken0), feeOn: treasury !== null };
 }
+async function quoteAeroEth(req, treasury = CONTRACTS.treasury, now = Date.now) {
+  const route = aeroEthToken(req);
+  if (route === null) throw new Error("Aero: this pair is not ETH and one token.");
+  const [ethPool, tokenPool] = await Promise.all([aeroPool(WETH.address), aeroPool(route.token)]);
+  const name = route.buying ? req.buy.symbol : req.sell.symbol;
+  if (ethPool === null) throw new Error("Aero: no WETH/USDC pool on Aero.");
+  if (tokenPool === null) throw new Error(`Aero: ${name} has no USDC pool on Aero.`);
+  const hops = route.buying ? { pools: [ethPool, tokenPool], tokens: [WETH.address, USDC.address, route.token] } : { pools: [tokenPool, ethPool], tokens: [route.token, USDC.address, WETH.address] };
+  const [quoted, slot0] = await Promise.all([
+    ethCall(AERO.quoter, encodeFunctionData({ abi: QUOTER_ABI2, functionName: "quoteExactInput", args: [hops.pools.map((p) => p.address), hops.tokens[0], req.amount] })),
+    ethCall(tokenPool.address, encodeFunctionData({ abi: POOL_ABI, functionName: "slot0" }))
+  ]);
+  const [gross, afters] = decodeFunctionResult({ abi: QUOTER_ABI2, functionName: "quoteExactInput", data: quoted });
+  const [before] = decodeFunctionResult({ abi: POOL_ABI, functionName: "slot0", data: slot0 });
+  if (gross === 0n) throw new Error("Aero: the pools would return nothing for this amount.");
+  const fee = treasury ? gross * BigInt(FEE_BPS) / 10000n : 0n;
+  const out = gross - fee;
+  const min = out * BigInt(1e4 - req.slippageBps) / 10000n;
+  const grossMin = gross * BigInt(1e4 - req.slippageBps) / 10000n;
+  const recipient = req.recipient ?? req.user;
+  const deadline = BigInt(Math.floor(now() / 1e3) + DEADLINE_S);
+  const path = encodePacked(
+    ["address", "int24", "address", "int24", "address"],
+    [hops.tokens[0], hops.pools[0].spacing, hops.tokens[1], hops.pools[1].spacing, hops.tokens[2]]
+  );
+  const toRouter = !route.buying || treasury !== null;
+  const swap = encodeFunctionData({ abi: ROUTER_ABI2, functionName: "exactInput", args: [{ path, recipient: toRouter ? AERO.router : recipient, deadline, amountIn: req.amount, amountOutMinimum: toRouter ? grossMin : min }] });
+  const pay = route.buying ? treasury ? [encodeFunctionData({ abi: ROUTER_ABI2, functionName: "sweepTokenWithFee", args: [route.token, grossMin, recipient, BigInt(FEE_BPS), treasury] })] : [] : treasury ? [encodeFunctionData({ abi: ROUTER_ABI2, functionName: "unwrapWETH9WithFee", args: [grossMin, recipient, BigInt(FEE_BPS), treasury] })] : [encodeFunctionData({ abi: ROUTER_ABI2, functionName: "unwrapWETH9", args: [min, recipient] })];
+  const data = pay.length === 0 ? swap : encodeFunctionData({ abi: ROUTER_ABI2, functionName: "multicall", args: [[swap, ...pay]] });
+  const steps = [];
+  if (!route.buying && await allowance(route.token, req.user, AERO.router) < req.amount) {
+    steps.push({ label: `Approve Aero to move exactly this much ${req.sell.symbol}`, tx: { to: route.token, data: approveData(AERO.router, req.amount) } });
+  }
+  steps.push({ label: `Swap ${req.sell.symbol} for ${req.buy.symbol} on Aero, through USDC`, tx: route.buying ? { to: AERO.router, data, value: req.amount } : { to: AERO.router, data } });
+  const after = afters[route.buying ? 1 : 0];
+  const inIsToken0 = route.buying ? BigInt(USDC.address) < BigInt(route.token) : BigInt(route.token) < BigInt(USDC.address);
+  return { steps, out, min, impact: impactOf(before, after, inIsToken0), feeOn: treasury !== null };
+}
 
 // src/lib/bestQuote.ts
 var venueOf = (q) => q.steps[q.steps.length - 1].tx.to.toLowerCase() === AERO.router.toLowerCase() ? "Aero" : "Relay";
-async function quoteBest(req, deps = { aero: quoteAero, relay: quoteSwap }) {
-  if (aeroToken(req) === null) return deps.relay(req);
-  const [aero, relay] = await Promise.allSettled([deps.aero(req), deps.relay(req)]);
+var RELAY_RETRY_MS = 800;
+var isRelayFlake = (e) => /final transaction simulation failed/i.test(e instanceof Error ? e.message : String(e));
+async function quoteBest(req, deps = { aero: (r) => aeroToken(r) === null ? quoteAeroEth(r) : quoteAero(r), relay: quoteSwap }, wait2 = (ms) => new Promise((r) => setTimeout(r, ms))) {
+  const relay1 = async (r) => {
+    try {
+      return await deps.relay(r);
+    } catch (e) {
+      if (!isRelayFlake(e)) throw e;
+      await wait2(RELAY_RETRY_MS);
+      return deps.relay(r);
+    }
+  };
+  if (aeroToken(req) === null && aeroEthToken(req) === null) return relay1(req);
+  const [aero, relay] = await Promise.allSettled([deps.aero(req), relay1(req)]);
   if (aero.status === "fulfilled" && relay.status === "fulfilled") return aero.value.out >= relay.value.out ? aero.value : relay.value;
   if (aero.status === "fulfilled") return aero.value;
   if (relay.status === "fulfilled") return relay.value;

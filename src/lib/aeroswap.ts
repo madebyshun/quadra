@@ -1,7 +1,7 @@
-import { decodeFunctionResult, encodeFunctionData, parseAbi } from "viem";
+import { decodeFunctionResult, encodeFunctionData, encodePacked, parseAbi } from "viem";
 import type { SwapQuote, SwapRequest } from "@/adapters/http/relay";
 import { AERO, AERO_SPACINGS } from "@/config/aero";
-import { USDC } from "@/config/chain";
+import { USDC, WETH } from "@/config/chain";
 import { FEE_BPS } from "@/config/routes";
 import { CONTRACTS } from "@/config/chain";
 import { toChecksumAddress } from "@/lib/address";
@@ -27,12 +27,17 @@ import { ethCall } from "@/skills/http";
 
 const FACTORY_ABI = parseAbi(["function getPool(address,address,int24) view returns (address)"]);
 const POOL_ABI = parseAbi(["function liquidity() view returns (uint128)", "function slot0() view returns (uint160 sqrtPriceX96, int24 tick, uint16, uint16, uint16, bool)"]);
-const QUOTER_ABI = parseAbi(["function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"]);
+const QUOTER_ABI = parseAbi([
+  "function quoteExactInput(address[] pools, address tokenIn, uint256 amountIn) returns (uint256 amountOut, uint160[] sqrtPriceX96AfterList, uint32[] ticksCrossedList)","function quoteExactInputSingleV3(address pool, address tokenIn, uint256 amountIn, uint160 sqrtPriceLimitX96) returns (uint256 amountOut, uint160 sqrtPriceX96After, uint32 ticksCrossed)"]);
 export const ROUTER_ABI = parseAbi([
   "struct ExactInputSingleParams { address tokenIn; address tokenOut; int24 tickSpacing; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; uint160 sqrtPriceLimitX96; }",
   "function exactInputSingle(ExactInputSingleParams params) payable returns (uint256)",
   "function sweepTokenWithFee(address token, uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
   "function multicall(bytes[] data) payable returns (bytes[])",
+  "struct ExactInputParams { bytes path; address recipient; uint256 deadline; uint256 amountIn; uint256 amountOutMinimum; }",
+  "function exactInput(ExactInputParams params) payable returns (uint256)",
+  "function unwrapWETH9(uint256 amountMinimum, address recipient) payable",
+  "function unwrapWETH9WithFee(uint256 amountMinimum, address recipient, uint256 feeBips, address feeRecipient) payable",
 ]);
 
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -49,6 +54,19 @@ export function aeroToken(req: Pick<SwapRequest, "sell" | "buy">): string | null
   if (sell.kind !== "erc20" || buy.kind !== "erc20") return null;
   if (same(sell.address, USDC.address) && !same(buy.address, USDC.address)) return buy.address;
   if (same(buy.address, USDC.address) && !same(sell.address, USDC.address)) return sell.address;
+  return null;
+}
+
+/**
+ * ETH ↔ a token through Aero in two hops, ETH ⇄ USDC ⇄ token, in one transaction: the token and whether
+ * it is bought; else null. MEASURED 2026-12-09: Relay, the only ETH route before, refused about a third of
+ * ETH → stock quotes ("Final transaction simulation failed"). USDC and WETH themselves are not routed here.
+ */
+export function aeroEthToken(req: Pick<SwapRequest, "sell" | "buy">): { readonly token: string; readonly buying: boolean } | null {
+  const { sell, buy } = req;
+  const plain = (a: SwapRequest["sell"]) => a.kind === "erc20" && !same(a.address, USDC.address) && !same(a.address, WETH.address);
+  if (sell.kind === "native" && plain(buy)) return { token: (buy as { address: string }).address, buying: true };
+  if (buy.kind === "native" && plain(sell)) return { token: (sell as { address: string }).address, buying: false };
   return null;
 }
 
@@ -119,4 +137,59 @@ export async function quoteAero(req: SwapRequest, treasury: string | null = CONT
   steps.push({ label: `Swap ${req.sell.symbol} for ${req.buy.symbol} on Aero`, tx: { to: AERO.router, data } });
   const sellIsToken0 = BigInt(sell.address) < BigInt(buy.address);
   return { steps, out, min, impact: impactOf(before, after, sellIsToken0), feeOn: treasury !== null };
+}
+
+/**
+ * ETH ↔ a token through Aero's router `exactInput` over WETH/USDC and the token's USDC pool. Buying sends
+ * ETH as value (the router wraps it); selling unwraps WETH to the user at the end. With a fee address the
+ * output lands in the router first and `sweepTokenWithFee` / `unwrapWETH9WithFee` pay the user and the
+ * treasury in the same call, the minimum enforced there.
+ */
+export async function quoteAeroEth(req: SwapRequest, treasury: string | null = CONTRACTS.treasury, now: () => number = Date.now): Promise<SwapQuote> {
+  const route = aeroEthToken(req);
+  if (route === null) throw new Error("Aero: this pair is not ETH and one token.");
+  const [ethPool, tokenPool] = await Promise.all([aeroPool(WETH.address), aeroPool(route.token)]);
+  const name = route.buying ? req.buy.symbol : req.sell.symbol;
+  if (ethPool === null) throw new Error("Aero: no WETH/USDC pool on Aero.");
+  if (tokenPool === null) throw new Error(`Aero: ${name} has no USDC pool on Aero.`);
+  const hops = route.buying
+    ? { pools: [ethPool, tokenPool], tokens: [WETH.address, USDC.address, route.token] }
+    : { pools: [tokenPool, ethPool], tokens: [route.token, USDC.address, WETH.address] };
+  const [quoted, slot0] = await Promise.all([
+    ethCall(AERO.quoter, encodeFunctionData({ abi: QUOTER_ABI, functionName: "quoteExactInput", args: [hops.pools.map((p) => p.address as `0x${string}`), hops.tokens[0] as `0x${string}`, req.amount] })),
+    ethCall(tokenPool.address, encodeFunctionData({ abi: POOL_ABI, functionName: "slot0" })),
+  ]);
+  const [gross, afters] = decodeFunctionResult({ abi: QUOTER_ABI, functionName: "quoteExactInput", data: quoted });
+  const [before] = decodeFunctionResult({ abi: POOL_ABI, functionName: "slot0", data: slot0 });
+  if (gross === 0n) throw new Error("Aero: the pools would return nothing for this amount.");
+  const fee = treasury ? (gross * BigInt(FEE_BPS)) / 10_000n : 0n;
+  const out = gross - fee;
+  const min = (out * BigInt(10_000 - req.slippageBps)) / 10_000n;
+  const grossMin = (gross * BigInt(10_000 - req.slippageBps)) / 10_000n;
+  const recipient = (req.recipient ?? req.user) as `0x${string}`;
+  const deadline = BigInt(Math.floor(now() / 1000) + DEADLINE_S);
+  const path = encodePacked(
+    ["address", "int24", "address", "int24", "address"],
+    [hops.tokens[0] as `0x${string}`, hops.pools[0]!.spacing, hops.tokens[1] as `0x${string}`, hops.pools[1]!.spacing, hops.tokens[2] as `0x${string}`],
+  );
+  // selling ends in WETH, which the router unwraps; buying with a fee ends in the router, which sweeps
+  const toRouter = !route.buying || treasury !== null;
+  const swap = encodeFunctionData({ abi: ROUTER_ABI, functionName: "exactInput", args: [{ path, recipient: toRouter ? AERO.router : recipient, deadline, amountIn: req.amount, amountOutMinimum: toRouter ? grossMin : min }] });
+  const pay = route.buying
+    ? treasury
+      ? [encodeFunctionData({ abi: ROUTER_ABI, functionName: "sweepTokenWithFee", args: [route.token as `0x${string}`, grossMin, recipient, BigInt(FEE_BPS), treasury as `0x${string}`] })]
+      : []
+    : treasury
+      ? [encodeFunctionData({ abi: ROUTER_ABI, functionName: "unwrapWETH9WithFee", args: [grossMin, recipient, BigInt(FEE_BPS), treasury as `0x${string}`] })]
+      : [encodeFunctionData({ abi: ROUTER_ABI, functionName: "unwrapWETH9", args: [min, recipient] })];
+  const data = pay.length === 0 ? swap : encodeFunctionData({ abi: ROUTER_ABI, functionName: "multicall", args: [[swap, ...pay]] });
+  const steps: SwapQuote["steps"][number][] = [];
+  if (!route.buying && (await allowance(route.token, req.user, AERO.router)) < req.amount) {
+    steps.push({ label: `Approve Aero to move exactly this much ${req.sell.symbol}`, tx: { to: route.token, data: approveData(AERO.router, req.amount) } });
+  }
+  steps.push({ label: `Swap ${req.sell.symbol} for ${req.buy.symbol} on Aero, through USDC`, tx: route.buying ? { to: AERO.router, data, value: req.amount } : { to: AERO.router, data } });
+  // the stock's own pool is where a size moves the price; its price after the swap is that hop's
+  const after = afters[route.buying ? 1 : 0]!;
+  const inIsToken0 = route.buying ? BigInt(USDC.address) < BigInt(route.token) : BigInt(route.token) < BigInt(USDC.address);
+  return { steps, out, min, impact: impactOf(before, after, inIsToken0), feeOn: treasury !== null };
 }

@@ -15,7 +15,7 @@ import { copy, walletReads } from "./fixtures/base";
 import { ROUTES_FX, SWAPPER, USDC_ETH, USER } from "./fixtures/routes";
 import { TRANSFER_TOPIC } from "@/lib/transact";
 import { contractAt, ethCalls, json, net, simulated, useNet } from "./net";
-vi.mock("@/lib/aeroswap", async (orig) => ({ ...(await orig<typeof import("@/lib/aeroswap")>()), quoteAero: () => Promise.reject(new Error("Aero: not routed in this test")) }));
+vi.mock("@/lib/aeroswap", async (orig) => ({ ...(await orig<typeof import("@/lib/aeroswap")>()), quoteAero: () => Promise.reject(new Error("Aero: not routed in this test")), quoteAeroEth: () => Promise.reject(new Error("Aero: not routed in this test")) }));
 
 
 const launchOf = vi.fn();
