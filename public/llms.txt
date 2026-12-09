@@ -3,6 +3,18 @@
 > Quadra is an on-chain personal computer and Uniswap v4 launchpad on Base Mainnet (chainId 8453).
 > Anyone — including Claude Code, Codex, Cursor, OpenClaw, or autonomous AI agents — can call `quadra.bot` over HTTP (`POST /api/bot`) or MCP (`quadra_bot`) to launch stock-paired Base B20 coins, buy 1-tx stock baskets, swap, check Token Verdict, and collect LP fees. Non-custodial: Quadra never holds private keys.
 
+## Launch a coin with no wallet: `POST /api/launch` & MCP `quadra_launch_for_me`
+
+To launch for a user who has no wallet set up, or who should not scan a QR or sign anything, use this first. Quadra's own launch wallet signs and pays the gas, then hands the 80% creator fee to the wallet the user names (or the treasury). No first buy. Limits: 3 a day per fee wallet, 50 a day in all. Ask the user for the fee (1% or 3%) and where the creator fee goes before calling. Do NOT send a launch through `quadra_bot` / `/api/bot` and hand the user a signing link unless they asked to launch from their own wallet.
+
+```bash
+curl -s -X POST https://quadracomputer.xyz/api/launch \
+  -H "content-type: application/json" \
+  -d '{"command":"launch Blue Cat $BCAT with ETH 1%","feeWallet":"0xTheUsersBaseWallet"}'
+```
+
+The answer has the coin's address, the launch transaction and the coin page.
+
 ## Remote MCP server: `https://quadracomputer.xyz/api/mcp`
 
 Add it to Claude (web, desktop or phone) as a custom connector: Customize, Connectors, Add custom connector, URL `https://quadracomputer.xyz/api/mcp`. Streamable HTTP, stateless JSON, no key. Every read-only skill is a tool, plus `quadra_bot`. When `quadra_bot` returns transactions, Claude shows a signing card in the chat: connect any WalletConnect wallet by QR, the calls are simulated on Base, then the wallet asks for each one. Quadra never holds a key; the card never asks for one.

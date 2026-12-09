@@ -34,7 +34,7 @@ describe("the Base Wrapped link", () => {
     // MEASURED 2026-12-04: "/w" fell to the catch-all and previewed the home page's card
     const { readFileSync } = await import("node:fs");
     const config = JSON.parse(readFileSync("vercel.json", "utf8")) as { rewrites: { source: string; destination: string }[] };
-    const all = new RegExp(`^${config.rewrites[0]!.source}$`);
+    const all = new RegExp(`^${config.rewrites.find((r) => r.destination === "/index.html")!.source}$`);
     expect(all.test("/base-wrapped-2026")).toBe(false);
     expect(all.test("/about")).toBe(true);
     expect(config.rewrites).toContainEqual({ source: "/base-wrapped-2026", destination: "/api/w/home" });

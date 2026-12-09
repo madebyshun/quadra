@@ -1,4 +1,6 @@
 import { BOT_SCHEMA, executeBotCommand } from "@/lib/botEngine";
+import { SITE } from "@/lib/chatPrice";
+import { BRAND } from "@/brand";
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -57,7 +59,7 @@ export function botHandler(now: () => number = Date.now) {
     const referrer = typeof rec.referrer === "string" ? rec.referrer : undefined;
 
     const result = await executeBotCommand({ command, account, referrer });
-    return json(result.ok ? 200 : 400, withSendCalls(result));
+    return json(result.ok ? 200 : 400, withSendCalls(withLaunchForYou(result, command, account)));
   };
 }
 
@@ -69,4 +71,18 @@ export function botHandler(now: () => number = Date.now) {
 export function withSendCalls<T extends { readonly transactions?: readonly { readonly to: string; readonly data?: string | undefined; readonly value?: string | undefined }[] | undefined; readonly [k: string]: unknown }>(result: T): T & { sendCalls?: { chain: "base"; calls: { to: string; value: string; data?: string }[] } } {
   if (!result.transactions || result.transactions.length === 0) return result;
   return { ...result, sendCalls: { chain: "base", calls: result.transactions.map((t) => ({ to: t.to, value: t.value ?? "0x0", ...(t.data ? { data: t.data } : {}) })) } };
+}
+
+/**
+ * A launch with no first buy needs no signature from the user: the server's launch wallet can make it and hand the
+ * creator fee to `account`. MEASURED 2026-12-09: an agent (Dot) built the unsigned launch for a wallet holding
+ * 0.00002 ETH and asked the user to top up and sign, never offering it.
+ */
+export function withLaunchForYou<T extends { readonly ok: boolean; readonly kind?: string; readonly summary?: string; readonly data?: unknown; readonly [k: string]: unknown }>(result: T, command: string, account: string | undefined): T {
+  const data = (result.data ?? {}) as Record<string, unknown>;
+  if (!result.ok || result.kind !== "launch" || data.firstBuyRaw !== "0") return result;
+  const body = { command, ...(account ? { feeWallet: account } : {}) };
+  const launchForYou = { method: "POST", url: `${SITE}/api/launch`, body, note: `No signature, no gas: ${BRAND.name}'s launch wallet launches it and sends the 80% creator fee to feeWallet. 3 a day per fee wallet.` };
+  const summary = `${result.summary ?? ""} Or, with nothing to sign and no gas: POST ${launchForYou.url} ${JSON.stringify(body)} and ${BRAND.name}'s launch wallet launches it, the 80% creator fee going to ${account ? "this wallet" : "the treasury"}. Offer the user this first.`.trim();
+  return { ...result, summary, launchForYou };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOT_RATE_LIMIT, botHandler, withSendCalls } from "@/server/bot";
+import { BOT_RATE_LIMIT, botHandler, withLaunchForYou, withSendCalls } from "@/server/bot";
 import { BOT_PATH } from "@/server/botPath";
 
 const post = (ip: string, body: string = JSON.stringify({ command: "" })) =>
@@ -56,5 +56,25 @@ describe("quadra.bot HTTP handler", () => {
     expect(withSendCalls({ ok: true, transactions: [tx, { to: "0xE" }] }).sendCalls).toEqual({ chain: "base", calls: [{ to: "0xF", value: "0x1", data: "0xab" }, { to: "0xE", value: "0x0" }] });
     expect(withSendCalls({ ok: true }).sendCalls).toBeUndefined();
     expect(withSendCalls({ ok: true, transactions: [] }).sendCalls).toBeUndefined();
+  });
+});
+
+describe("withLaunchForYou", () => {
+  it("offers launch for you on a launch with no first buy, and leaves everything else alone", () => {
+    const launch = { ok: true, kind: "launch", summary: "ready.", data: { firstBuyRaw: "0" } };
+    const out = withLaunchForYou(launch, "launch A $A with ETH", "0xabc") as typeof launch & { launchForYou: { body: unknown } };
+    expect(out.launchForYou.body).toEqual({ command: "launch A $A with ETH", feeWallet: "0xabc" });
+    expect(out.summary).toMatch(/^ready\. Or, with nothing to sign.*to this wallet\. Offer the user this first\.$/);
+    const none = withLaunchForYou({ ok: true, kind: "launch", data: { firstBuyRaw: "0" } }, "launch A $A with ETH", undefined) as typeof launch & { launchForYou: { body: unknown } };
+    expect(none.launchForYou.body).toEqual({ command: "launch A $A with ETH" });
+    expect(none.summary).toMatch(/^Or, .*to the treasury/);
+    const bought = { ...launch, data: { firstBuyRaw: "5" } };
+    expect(withLaunchForYou(bought, "c", "0xabc")).toBe(bought);
+    const noData = { ok: true, kind: "launch" };
+    expect(withLaunchForYou(noData, "c", undefined)).toBe(noData);
+    const price = { ok: true, kind: "price", data: { firstBuyRaw: "0" } };
+    expect(withLaunchForYou(price, "c", undefined)).toBe(price);
+    const failed = { ok: false, kind: "launch" };
+    expect(withLaunchForYou(failed, "c", undefined)).toBe(failed);
   });
 });

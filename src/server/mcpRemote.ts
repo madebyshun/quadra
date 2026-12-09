@@ -133,16 +133,21 @@ async function callTool(params: Record<string, unknown>, sponsor: Sponsor | null
   }
   if (name === BOT_TOOL) {
     // a host with no MCP Apps (a terminal: Codex, Claude Code) shows no card, so the link to sign in a browser always travels with it
-    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(typeof args.command === "string" ? args.command : "")}`;
+    const command = typeof args.command === "string" ? args.command : "";
+    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(command)}`;
     const result = await executeBotCommand({
-      command: typeof args.command === "string" ? args.command : "",
+      command,
       account: typeof args.account === "string" ? args.account : undefined,
       referrer: typeof args.referrer === "string" ? args.referrer : undefined,
     });
     // the text is for the model; the card reads structuredContent
     if (!result.ok && !args.account && NEEDS_WALLET.test(result.error ?? "")) {
       const needs = { ok: true, kind: "needs-wallet", needsWallet: true, summary: "Connect a wallet to build this for it.", compliance: result.compliance };
-      const text = `No address is needed. A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and the card builds the transactions for that wallet. Do not ask the user for an address. A host that cannot (a terminal) must give the user this link to do it in their browser: ${signLink} .`;
+      // MEASURED 2026-12-09: a host (Dot) sent a launch through quadra_bot and handed the user a link; launch for you needs none
+      const launchFirst = sponsor && /^\s*launch\b/i.test(command)
+        ? `This is a launch: call ${LAUNCH_TOOL} instead, which needs no wallet, no link and no signature. ${LAUNCH_ASK} Only if the user asks to launch from their own wallet (for a first buy with no opening fee), use the card or the link below. `
+        : "";
+      const text = `${launchFirst}No address is needed. A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and the card builds the transactions for that wallet. Do not ask the user for an address. A host that cannot (a terminal) must give the user this link to do it in their browser: ${signLink} .`;
       return { content: [{ type: "text", text }], structuredContent: needs, isError: false };
     }
     const text = result.ok

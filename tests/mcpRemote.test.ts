@@ -135,6 +135,21 @@ describe("tools/call", () => {
     expect((await call(mcpHandler(), rpc("tools/call", { name: "quadra_bot", arguments: { command: "launch x" } }))).result.isError).toBe(true);
   });
 
+  it("points a launch asked without a wallet at launch for you, when this server has one", async () => {
+    const sponsor = { address: "0x1" as const, launch: vi.fn() };
+    const refusal = { ok: false, kind: "error", summary: "s", error: "Pass a valid 0x Base wallet address in `account` for this command.", compliance: "c" };
+    B.exec.mockResolvedValueOnce(refusal);
+    const out = (await call(mcpHandler({ sponsor }), rpc("tools/call", { name: "quadra_bot", arguments: { command: "  Launch Blue Cat $BCAT with ETH" } }))).result;
+    expect(out.content[0].text).toMatch(/^This is a launch: call quadra_launch_for_me instead/);
+    expect(out.content[0].text).toContain("?do=chat&cmd=");
+    B.exec.mockResolvedValueOnce(refusal);
+    const swap = (await call(mcpHandler({ sponsor }), rpc("tools/call", { name: "quadra_bot", arguments: { command: "swap 1 ETH to USDC" } }))).result;
+    expect(swap.content[0].text).toMatch(/^No address is needed/);
+    B.exec.mockResolvedValueOnce(refusal);
+    const noSponsor = (await call(mcpHandler(), rpc("tools/call", { name: "quadra_bot", arguments: { command: "launch Blue Cat $BCAT with ETH" } }))).result;
+    expect(noSponsor.content[0].text).toMatch(/^No address is needed/);
+  });
+
   it("says no card for a read, and the bot's own error when it refuses; ignores arguments that are not text", async () => {
     B.exec.mockResolvedValueOnce({ ok: true, kind: "price", summary: "price.", compliance: "c" });
     const read = (await call(mcpHandler(), rpc("tools/call", { name: "quadra_bot", arguments: { command: 1, account: 2, referrer: 3 } }))).result;

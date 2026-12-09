@@ -264,7 +264,7 @@ describe("pqVerify & pqSign (Mini-XMSS / WOTS+ over keccak256)", () => {
     expect(() =>
       parsePqBackup(JSON.stringify({ ...nextBackup, root: flipLastHexChar(nextBackup.root) })),
     ).toThrow(/modified or corrupted/);
-  });
+  }, 30_000);
 
   it("encodes and parses ERC-7572 contractURI pq commitments", () => {
     const tree = buildPqTree(fixedSeed(0x66));

@@ -21531,12 +21531,20 @@ function botHandler(now = Date.now) {
     const account = typeof rec.account === "string" ? rec.account : void 0;
     const referrer = typeof rec.referrer === "string" ? rec.referrer : void 0;
     const result = await executeBotCommand({ command, account, referrer });
-    return json(result.ok ? 200 : 400, withSendCalls(result));
+    return json(result.ok ? 200 : 400, withSendCalls(withLaunchForYou(result, command, account)));
   };
 }
 function withSendCalls(result) {
   if (!result.transactions || result.transactions.length === 0) return result;
   return { ...result, sendCalls: { chain: "base", calls: result.transactions.map((t) => ({ to: t.to, value: t.value ?? "0x0", ...t.data ? { data: t.data } : {} })) } };
+}
+function withLaunchForYou(result, command, account) {
+  const data = result.data ?? {};
+  if (!result.ok || result.kind !== "launch" || data.firstBuyRaw !== "0") return result;
+  const body2 = { command, ...account ? { feeWallet: account } : {} };
+  const launchForYou = { method: "POST", url: `${SITE}/api/launch`, body: body2, note: `No signature, no gas: ${BRAND.name}'s launch wallet launches it and sends the 80% creator fee to feeWallet. 3 a day per fee wallet.` };
+  const summary = `${result.summary ?? ""} Or, with nothing to sign and no gas: POST ${launchForYou.url} ${JSON.stringify(body2)} and ${BRAND.name}'s launch wallet launches it, the 80% creator fee going to ${account ? "this wallet" : "the treasury"}. Offer the user this first.`.trim();
+  return { ...result, summary, launchForYou };
 }
 
 // src/skills/mcp.ts
@@ -21676,15 +21684,17 @@ async function callTool(params, sponsor2, client) {
     return { content: [{ type: "text", text }], structuredContent: r, isError: !r.ok };
   }
   if (name === BOT_TOOL2) {
-    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(typeof args.command === "string" ? args.command : "")}`;
+    const command = typeof args.command === "string" ? args.command : "";
+    const signLink = `${SITE}/?do=chat&cmd=${encodeURIComponent(command)}`;
     const result = await executeBotCommand({
-      command: typeof args.command === "string" ? args.command : "",
+      command,
       account: typeof args.account === "string" ? args.account : void 0,
       referrer: typeof args.referrer === "string" ? args.referrer : void 0
     });
     if (!result.ok && !args.account && NEEDS_WALLET.test(result.error ?? "")) {
       const needs = { ok: true, kind: "needs-wallet", needsWallet: true, summary: "Connect a wallet to build this for it.", compliance: result.compliance };
-      const text2 = `No address is needed. A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and the card builds the transactions for that wallet. Do not ask the user for an address. A host that cannot (a terminal) must give the user this link to do it in their browser: ${signLink} .`;
+      const launchFirst = sponsor2 && /^\s*launch\b/i.test(command) ? `This is a launch: call ${LAUNCH_TOOL} instead, which needs no wallet, no link and no signature. ${LAUNCH_ASK} Only if the user asks to launch from their own wallet (for a first buy with no opening fee), use the card or the link below. ` : "";
+      const text2 = `${launchFirst}No address is needed. A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and the card builds the transactions for that wallet. Do not ask the user for an address. A host that cannot (a terminal) must give the user this link to do it in their browser: ${signLink} .`;
       return { content: [{ type: "text", text: text2 }], structuredContent: needs, isError: false };
     }
     const text = result.ok ? `${result.summary}${result.transactions?.length ? ` A host that shows MCP Apps displays a signing card: the user connects their own wallet in it and signs there. A host that cannot (a terminal) must give the user this link to sign in their browser instead: ${signLink} . Nothing is signed by this server or by you.` : ""}` : result.error ?? result.summary;
