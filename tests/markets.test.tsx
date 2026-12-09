@@ -1306,6 +1306,15 @@ describe("StocksLaunchPanel", () => {
     expect(screen.getByLabelText("stocks-url")).toHaveTextContent("stock=NVDAc");
   });
 
+  it("links the desktop list to Traders", async () => {
+    markets({ get: (u) => (u === `${STOCKS_PATH}/base` ? MARKETS_FX.coinbaseStocks : undefined), rpc: () => DOWN });
+    const open = vi.fn();
+    render(<MemoryRouter><OpenWindowProvider open={open}><StocksLaunchPanel desktop /></OpenWindowProvider></MemoryRouter>);
+    await settle();
+    await userEvent.click(screen.getByRole("button", { name: "who is trading" }));
+    expect(open).toHaveBeenCalledWith("traders");
+  });
+
   it("shows error when Coinbase stocks fail to load", async () => {
     markets({ get: (u) => (u === `${STOCKS_PATH}/base` ? DOWN : undefined), rpc: () => DOWN });
     const v = mountStocks();

@@ -69,7 +69,30 @@ export type LaunchpadIndex = {
   readonly error: string | null;
   readonly coins: readonly IndexedCoin[];
   readonly creators: readonly IndexedCreator[];
+  /** newest launches and trades, newest first — empty from a server that does not send them */
+  readonly activity: readonly IndexedActivity[];
 };
+
+export type IndexedActivity = {
+  readonly kind: "launch" | "buy" | "sell";
+  readonly at: number;
+  readonly tx: string;
+  readonly token: string;
+  readonly symbol: string | null;
+  readonly quoteSymbol: string | null;
+  readonly quote: number | null;
+  readonly who: string | null;
+};
+
+function activityOf(v: unknown): IndexedActivity | null {
+  if (!isObj(v)) return null;
+  const kind = v.kind === "launch" || v.kind === "buy" || v.kind === "sell" ? v.kind : null;
+  const token = addr(v.token);
+  const at = numOf(v.at);
+  const tx = strOf(v.tx);
+  if (!kind || !token || at === null || !tx) return null;
+  return { kind, at, tx, token, symbol: strOf(v.symbol), quoteSymbol: strOf(v.quoteSymbol), quote: numOf(v.quote), who: addr(v.who) };
+}
 
 const addr = (v: unknown): string | null => {
   const s = strOf(v);
@@ -139,6 +162,7 @@ export function parseIndex(body: unknown): LaunchpadIndex {
     error: strOf(b.error),
     coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
     creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? []),
+    activity: listOf(b.activity).flatMap((a) => activityOf(a) ?? []),
   };
 }
 
@@ -325,4 +349,9 @@ export function parseCoinPage(body: unknown): IndexedCoinPage {
 
 export async function launchpadCoin(token: string): Promise<IndexedCoinPage> {
   return parseCoinPage(await ask(`/coin?token=${token}`));
+}
+
+/** The live feed: the index's newest launches and trades, without the coin list (`/creators` omits it). */
+export async function launchpadActivity(): Promise<readonly IndexedActivity[]> {
+  return parseIndex(await ask("/creators")).activity;
 }

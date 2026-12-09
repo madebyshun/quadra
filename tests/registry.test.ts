@@ -64,6 +64,7 @@ const SHIPPED_IDS = [
   // a directory of projects on Base, 2026-10-22
   "explore",
   "basket",
+  "traders",
   "weekend",
   "x402",
   "mcp",
@@ -192,7 +193,7 @@ describe("the desktop's folders (2026-10-21)", () => {
   const ids = () => desktopItems().map((e) => e.id);
 
   it("keeps Markets, Stocks, Send, Swap, Check, Weekend, Coins, Launch, Profile, Wallet, Agents and My Computer on the desktop", () => {
-    expect(ids()).toEqual(["markets", "stocks", "send", "swap", "safety", "weekend", "coins", "launch", "chat", "profile", "wrapped", "wallet", "folder-agents", "computer", "media"]);
+    expect(ids()).toEqual(["markets", "traders", "swap", "send", "stocks", "safety", "weekend", "chat", "profile", "wrapped", "wallet", "coins", "launch", "folder-agents", "computer", "media"]);
     expect(DESKTOP).toEqual(ids());
   });
 

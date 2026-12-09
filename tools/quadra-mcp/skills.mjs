@@ -5883,6 +5883,15 @@ async function quoteUsd(quote2) {
 var INDEXER_PATH = "/api/launchpad";
 
 // src/adapters/http/indexer.ts
+function activityOf(v) {
+  if (!isObj(v)) return null;
+  const kind = v.kind === "launch" || v.kind === "buy" || v.kind === "sell" ? v.kind : null;
+  const token = addr(v.token);
+  const at = numOf(v.at);
+  const tx = strOf(v.tx);
+  if (!kind || !token || at === null || !tx) return null;
+  return { kind, at, tx, token, symbol: strOf(v.symbol), quoteSymbol: strOf(v.quoteSymbol), quote: numOf(v.quote), who: addr(v.who) };
+}
 var addr = (v) => {
   const s = strOf(v);
   return s !== null && hasAddressShape(s) ? toChecksumAddress(s) : null;
@@ -5946,7 +5955,8 @@ function parseIndex(body) {
     behind: numOf(b.behind),
     error: strOf(b.error),
     coins: listOf(b.coins).flatMap((c) => coinOf(c) ?? []),
-    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? [])
+    creators: listOf(b.creators).flatMap((c) => creatorOf(c) ?? []),
+    activity: listOf(b.activity).flatMap((a) => activityOf(a) ?? [])
   };
 }
 

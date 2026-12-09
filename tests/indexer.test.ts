@@ -7,6 +7,8 @@ import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters
 import { LAUNCHED_TOPIC, REFERRED_TOPIC } from "@/skills/launchpad";
 import {
   applyLaunches,
+  activityOf,
+  ACTIVITY_SHOWN,
   applySwaps,
   archiveRpc,
   CATCH_UP_MS,
@@ -261,6 +263,34 @@ describe("snapshot", () => {
     expect(snap.coins[1]).toMatchObject({ quote: null, price: null, tick: null, mcapInQuote: null, buys: null, volume: null, volumeRaw: null, buys24h: null, sells24h: null, volume24h: null, trades: 0, firstTradeAt: null });
     expect(snap.creators).toEqual([{ creator: COINS.owner, launches: 3, tokens: [COINS.stock, COINS.second, COINS.eth], lastLaunchAt: snap.coins[0]!.launchedAt }]);
     expect(JSON.parse(JSON.stringify(snap))).toEqual(snap);
+    // the feed: the eth trade, then the three launches, newest first, each from its own log
+    expect(snap.activity.map((a) => a.kind)).toEqual(["buy", "launch", "launch", "buy", "launch"]);
+    const buy = snap.activity.find((a) => a.kind === "buy" && a.token === COINS.eth)!;
+    expect(buy).toMatchObject({ token: COINS.eth, quoteSymbol: "ETH", quote: 0.000001999486, who: "0xE71A69F434A719Cd5AFa411568B69716aaB3B84a", tx: ethSwap.transactionHash });
+    expect(snap.activity.filter((a) => a.kind === "launch").every((a) => a.quote === null && a.who === COINS.owner)).toBe(true);
+    const parsed = parseIndex(JSON.parse(JSON.stringify(snap)));
+    expect(parsed.activity).toHaveLength(snap.activity.length);
+    expect(parsed.activity).toEqual(snap.activity);
+  });
+
+  it("keeps only the newest ACTIVITY_SHOWN lines, and a trade whose sender is unread has no who", () => {
+    const state = emptyState();
+    applyLaunches(state, [ethLaunch], clock);
+    const [a0, a1, ...rest] = decodeAbiParameters(SWAP_DATA, ethSwap.data as `0x${string}`);
+    const many = Array.from({ length: ACTIVITY_SHOWN + 5 }, (_, i) => ({ ...ethSwap, logIndex: `0x${(i + 40).toString(16)}`, data: encodeAbiParameters(SWAP_DATA, (i % 2 ? [-a0, -a1, ...rest] : [a0, a1, ...rest]) as never) }));
+    applySwaps(state, many, clock);
+    state.coins.get(ethLaunch.topics[3]!)!.detail = ETH_DETAIL;
+    const rows = activityOf(state, ethAt);
+    expect(rows).toHaveLength(ACTIVITY_SHOWN);
+    expect(rows.some((a) => a.kind === "sell")).toBe(true);
+    expect(rows.every((a) => a.who === null)).toBe(true);
+  });
+
+  it("a feed line the client cannot identify is dropped, an absent figure is null", () => {
+    const at = 1;
+    const tx = "0x01";
+    const parsed = parseIndex({ activity: [null, { kind: "mint", token: COINS.eth, at, tx }, { kind: "buy", token: "nope", at, tx }, { kind: "buy", token: COINS.eth, tx }, { kind: "sell", token: COINS.eth, at }, { kind: "sell", token: COINS.eth, at, tx }] });
+    expect(parsed.activity).toEqual([{ kind: "sell", token: COINS.eth, at, tx, symbol: null, quoteSymbol: null, quote: null, who: null }]);
   });
 
   it("a 24h trade whose sender is not looked up yet is PENDING, not a zero", () => {
@@ -537,7 +567,7 @@ describe("the browser client", () => {
       expect.objectContaining({ token: COINS.eth, poolId: "", launchTx: "", name: null, quote: null, price: null, trades: 0, trades24h: 0, traders24h: 0, tradersPending24h: 0 }),
     ]);
     expect(index.creators).toEqual([{ creator: COINS.owner, launches: 2, tokens: [COINS.eth] }]);
-    expect(parseIndex("nonsense")).toEqual({ syncedTo: 0, behind: null, error: null, coins: [], creators: [] });
+    expect(parseIndex("nonsense")).toEqual({ syncedTo: 0, behind: null, error: null, coins: [], creators: [], activity: [] });
   });
 });
 

@@ -272,7 +272,39 @@ export type Snapshot = {
   readonly coins: readonly CoinRow[];
   /** most launches first */
   readonly creators: readonly CreatorRow[];
+  /** the launchpad's newest launches and trades, newest first, at most `ACTIVITY_SHOWN` */
+  readonly activity: readonly ActivityRow[];
 };
+
+/** One line of the live feed: a launch, or a trade on a coin's own pool. Amounts are whole quote units. */
+export type ActivityRow = {
+  readonly kind: "launch" | "buy" | "sell";
+  readonly at: number;
+  readonly tx: string;
+  readonly token: string;
+  readonly symbol: string | null;
+  readonly quoteSymbol: string | null;
+  /** the quote amount the trade moved; `null` on a launch */
+  readonly quote: number | null;
+  /** the launcher, or the trade's sender when it was looked up */
+  readonly who: string | null;
+};
+
+export const ACTIVITY_SHOWN = 20;
+
+/** The newest launches and trades across every coin, newest first. Read only from the index's own logs. */
+export function activityOf(state: IndexState, now: number): ActivityRow[] {
+  const rows: ActivityRow[] = [];
+  for (const coin of state.coins.values()) {
+    const detail = coinDetail(state, coin.token, now)!;
+    const { symbol, quoteSymbol } = detail.coin;
+    rows.push({ kind: "launch", at: coin.at, tx: coin.tx, token: coin.token, symbol, quoteSymbol, quote: null, who: coin.creator });
+    for (const t of detail.trades.slice(0, ACTIVITY_SHOWN)) {
+      rows.push({ kind: t.side, at: t.at, tx: t.tx, token: coin.token, symbol, quoteSymbol, quote: t.quote, who: t.trader });
+    }
+  }
+  return rows.sort((a, b) => b.at - a.at || a.tx.localeCompare(b.tx)).slice(0, ACTIVITY_SHOWN);
+}
 
 function rowOf(state: IndexState, coin: Coin, now: number): CoinRow {
   const swaps = [...(state.swaps.get(coin.poolId) ?? [])].sort((a, b) => a.block - b.block || a.key.localeCompare(b.key));
@@ -445,6 +477,7 @@ export function snapshot(state: IndexState, now: number, head: number | null = n
     },
     coins,
     creators,
+    activity: activityOf(state, now),
   };
 }
 

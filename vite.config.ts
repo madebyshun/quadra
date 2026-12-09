@@ -234,6 +234,32 @@ function devBot(): Plugin {
   };
 }
 
+/**
+ * Flow (`src/server/flow.ts`): in `npm run dev`, its own collection kept in memory, stepped from
+ * GeckoTerminal like production; calls are checked against mainnet.base.org.
+ */
+function devFlow(): Plugin {
+  return {
+    name: "dev-flow",
+    configureServer(server) {
+      let held: { mod: unknown; handle: (request: Request) => Promise<Response> } | null = null;
+      let store: unknown = null;
+      server.middlewares.use("/api/flow", (req, res, next) => {
+        Promise.all([server.ssrLoadModule("/src/server/flow.ts"), server.ssrLoadModule("/src/adapters/http/markets.ts"), server.ssrLoadModule("viem"), server.ssrLoadModule("viem/chains")]).then(([flow, markets, viem, chains]) => {
+          const f = flow as typeof import("./src/server/flow");
+          if (held?.mod !== f.flowHandler) {
+            store ??= f.memoryStore();
+            const v = viem as typeof import("viem");
+            const client = v.createPublicClient({ chain: (chains as typeof import("viem/chains")).base, transport: v.http("https://mainnet.base.org") });
+            held = { mod: f.flowHandler, handle: f.flowHandler({ store: store as ReturnType<typeof f.memoryStore>, stocks: (markets as typeof import("./src/adapters/http/markets")).baseStocks, verify: f.callVerifier(client) }) };
+          }
+          asMiddleware("/api/flow", held.handle)(req, res, next);
+        }, next);
+      });
+    },
+  };
+}
+
 function devForwarder(): Plugin {
   return {
     name: "dev-forwarder",
@@ -252,7 +278,7 @@ const UPSTREAM = "https://blueagent.dev";
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   return {
-  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot(), devKeyCard(), devWrapped(env)],
+  plugins: [react(), devForwarder(), devRoutes(), devApi(cdpCredentials(env)), devIndexer(env), devExplain(env), devBot(), devFlow(), devKeyCard(), devWrapped(env)],
   /**
    * Tests read NO .env file. MEASURED 2026-09-30: once the owner put a WalletConnect id in
    * `.env.local`, Vitest loaded it and the suite's behaviour (and coverage) depended on whose

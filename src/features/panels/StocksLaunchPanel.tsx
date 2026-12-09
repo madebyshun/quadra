@@ -1,3 +1,4 @@
+import { FLAGS } from "@/config/chain";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { baseStocks, spots, type BaseStock, type Spot } from "@/adapters/http/markets";
@@ -269,7 +270,17 @@ export function StocksLaunchPanel({ desktop = false }: { readonly desktop?: bool
         <section className="stack" aria-label="All stocks">
           <div className="stocks__section-head">
             <h3>{desktop ? "Stocks on Base" : "All stocks"}</h3>
-            <span className="dim mono">{Array.isArray(stocks) ? `${filtered.length} shown` : null}</span>
+            <span className="dim mono">
+              {Array.isArray(stocks) ? `${filtered.length} shown` : null}
+              {desktop && openWindow && FLAGS.traders ? (
+                <>
+                  {" "}
+                  <button type="button" className="chip" onClick={() => openWindow("traders")}>
+                    who is trading
+                  </button>
+                </>
+              ) : null}
+            </span>
           </div>
 
           <div className="mk__toolbar stocks__toolbar">

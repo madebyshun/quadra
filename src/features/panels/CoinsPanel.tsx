@@ -43,6 +43,7 @@ import { feePercent } from "@/config/launchpad";
 import { tokenInfo } from "@/skills/blockscout";
 import { feesText, valueText } from "@/features/panels/BaseLaunch";
 import { ContractAddress, CopyCa } from "@/features/panels/ContractAddress";
+import { LiveFeed } from "@/features/panels/LiveFeed";
 
 /**
  * Coins — this app's launchpad as one window, laid out like a launchpad site (owner, 2026-10-02:
@@ -838,7 +839,7 @@ export function CoinsPanel() {
         ))}
       </dl>
 
-
+      <LiveFeed onOpen={open} />
 
       {ready && !ready.complete ? <p role="status" className="index-notice">index / partial history. Counts and recent activity may be incomplete; missing trades are not zero activity.</p> : null}
 

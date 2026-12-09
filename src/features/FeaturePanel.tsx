@@ -28,6 +28,7 @@ import { ReadmePanel } from "@/features/panels/ReadmePanel";
 import { RugsweeperPanel } from "@/features/panels/RugsweeperPanel";
 import { AchievementsPanel } from "@/features/panels/AchievementsPanel";
 import { LeaderboardPanel } from "@/features/panels/LeaderboardPanel";
+import { TradersPanel } from "@/features/panels/TradersPanel";
 import { CardPanel } from "@/features/panels/BaseCard";
 import { radarSkill } from "@/skills/radar";
 import { WeekendPanel } from "@/features/panels/WeekendPanel";
@@ -114,6 +115,7 @@ const BUILT: Partial<Record<Feature["id"], () => ReactNode>> = {
   card: () => <CardPanel />,
   explore: () => <ExplorePanel />,
   weekend: () => <WeekendPanel />,
+  traders: () => <TradersPanel />,
   basket: () => <BasketPanel />,
   profile: () => <ProfilePanel />,
   wrapped: () => <WrappedPanel />,

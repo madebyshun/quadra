@@ -176,6 +176,7 @@ const ALIAS: Readonly<Record<string, string>> = {
   stocks: "stocks",
   token: "markets",
   weekend: "weekend",
+  traders: "markets",
   wrapped: "wrapped",
   wallet: "wallet",
   profile: "profile",

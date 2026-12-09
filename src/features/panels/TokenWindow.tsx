@@ -1,3 +1,4 @@
+import { FLAGS } from "@/config/chain";
 import { useEffect, useMemo, useState } from "react";
 import {
   baseStocks,
@@ -28,6 +29,7 @@ import { CandleChart, formatChange, type ChartStyle } from "@/features/markets/C
 import { CoinPage } from "@/features/panels/CoinsPanel";
 import { ContractAddress } from "@/features/panels/ContractAddress";
 import { StockHealth } from "@/features/panels/StockHealth";
+import { FlowFold } from "@/features/panels/TradersPanel";
 import { SwapPanel, type Picked } from "@/features/panels/SwapPanel";
 import { choiceFor } from "@/features/panels/TokenPicker";
 import { ago } from "@/features/panels/TokenPage";
@@ -452,6 +454,7 @@ function MarketTokenDetail({
               <StockHealth key={address} stock={stock} />
             </details>
           ) : null}
+          {stock && FLAGS.traders ? <FlowFold key={`flow:${address}`} stock={address.toLowerCase()} /> : null}
         </div>
 
         <div className="coin__main stack">

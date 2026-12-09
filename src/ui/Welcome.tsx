@@ -118,11 +118,14 @@ export function Welcome({ onClose }: { onClose: () => void }) {
             {problem ? <p className="tx__warn">{problem}</p> : null}
           </form>
           <div className="welcome__doors">
+            <Gel quiet onClick={go("stocks")}>
+              Trade stocks
+            </Gel>
+            <Gel quiet onClick={go("traders")}>
+              See who is trading
+            </Gel>
             <Gel quiet onClick={go("launch")}>
               Launch a coin
-            </Gel>
-            <Gel quiet onClick={go("coins")}>
-              Browse coins
             </Gel>
             <Gel quiet onClick={connectFromWelcome}>
               Connect wallet

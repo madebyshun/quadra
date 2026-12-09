@@ -258,6 +258,20 @@ const GLYPHS: Record<IconId, JSX.Element> = {
       </g>
     </>
   ),
+  traders: (
+    <>
+      {/* two people and a line that rises past them */}
+      <g {...BODY}>
+        <path d="M5 20v-2.5a3 3 0 0 1 6 0V20ZM13 20v-2.5a3 3 0 0 1 6 0V20Z" />
+      </g>
+      <g {...INK}>
+        <path d="M8 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM16 12.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z" />
+      </g>
+      <g {...LINE} strokeWidth={1.3}>
+        <path d="M3.5 7 8 4.5l4 2 7.5-3" />
+      </g>
+    </>
+  ),
   weekend: (
     <>
       {/* a calendar page with a line that keeps moving past the weekend */}

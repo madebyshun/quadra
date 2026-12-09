@@ -265,6 +265,16 @@ describe("SwapPanel", () => {
     expect(screen.queryByLabelText("You pay address")).toBeNull();
   });
 
+  it("opens a copy from Traders: buy the token a link names, paying the size given in USDC", async () => {
+    wallet();
+    world({ quote: () => json(ROUTES_FX.relayUsdcWeth) });
+    render(<MemoryRouter initialEntries={[`/?do=swap&buy=${OTHER_TOKEN}&usd=40`]}><WalletProvider><SwapPanel /></WalletProvider></MemoryRouter>);
+    await settle();
+    expect(screen.getByLabelText("You pay")).toHaveValue("USDC");
+    expect(screen.getByLabelText("You get address")).toHaveValue(OTHER_TOKEN);
+    expect(screen.getByLabelText("Amount")).toHaveValue("40");
+  });
+
   it("swaps ETH in one step, and flags a result below the quoted minimum", async () => {
     const sent = wallet();
     // the real receipt delivered its USDC to its own sender, not to this user — so nothing arrived here

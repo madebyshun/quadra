@@ -1,0 +1,44 @@
+[
+ {
+  "chainId": "base",
+  "dexId": "uniswap",
+  "pairAddress": "0x342af3dc58e331704cd79b187098e43cc7bf76b7938e3bf63aa1b2f3b2d9e965",
+  "baseToken": {
+   "address": "0xb2000000000000000000001e800a7f5189430cD0",
+   "name": "Tesla Inc.",
+   "symbol": "TSLAc"
+  },
+  "quoteToken": {
+   "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "volume": {
+   "h24": 11524.01
+  },
+  "liquidity": {
+   "usd": 41086.67
+  }
+ },
+ {
+  "chainId": "base",
+  "dexId": "aero",
+  "pairAddress": "0xF668e21993f0ACd7ab00BB1cFbAeD0df28A3C8EC",
+  "baseToken": {
+   "address": "0xb20000000000000000000078ee7ce2fE4908108C",
+   "name": "NVIDIA Corporation",
+   "symbol": "NVDAc"
+  },
+  "quoteToken": {
+   "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+   "name": "USD Coin",
+   "symbol": "USDC"
+  },
+  "volume": {
+   "h24": 28300780.36
+  },
+  "liquidity": {
+   "usd": 4255077.55
+  }
+ }
+]

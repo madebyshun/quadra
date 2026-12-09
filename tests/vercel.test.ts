@@ -28,6 +28,9 @@ describe("the production routes", () => {
     expect(await launch.text()).toMatch(/LAUNCHER_PRIVATE_KEY/);
     const keyedLaunch = routes({ LAUNCHER_PRIVATE_KEY: "ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80", BASE_RPC_URL: "https://rpc.test", BLOB_STORE_ID: "s" }, never, { head: async () => Promise.reject(new Error("x")), get: async () => null, put: async () => {} });
     expect((await keyedLaunch.launch(new Request("https://x/api/launch", { method: "POST", body: JSON.stringify({ command: "launch x", feeWallet: "nope" }) }))).status).toBe(400);
+    // flow keeps its trades in the Blob store: without one it says so; with one that cannot be read, that
+    expect((await r.flow(new Request("https://x/api/flow/trades"))).status).toBe(503);
+    expect((await keyedLaunch.flow(new Request("https://x/api/flow/trades"))).status).toBe(502);
     const paid = await r.skills(new Request("https://x/api/skills/verdict?arg=0x1"));
     expect(paid.status).toBe(503);
     expect(await paid.text()).toMatch(/CDP_API_KEY_ID/);

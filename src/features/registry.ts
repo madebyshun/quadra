@@ -30,6 +30,7 @@ export type FeatureId =
   | "card"
   | "explore"
   | "weekend"
+  | "traders"
   | "wrapped"
   | "basket"
   | "x402"
@@ -267,6 +268,7 @@ export const FEATURES: readonly Feature[] = [
   // a directory of projects on Base, from base.org's own list (2026-10-22) — no flag: it reads nothing live
   { id: "explore", title: "Explore Base", blurb: "projects on Base, folder by folder", window: "Explore Base" },
   { id: "basket", title: "Treasury Basket", blurb: "a basket of stocks, held in your wallet", window: "Treasury Basket", flag: "basket" },
+  { id: "traders", title: "Traders", blurb: "who trades stocks on base, live, bots left out", window: "Traders", flag: "traders" },
   { id: "weekend", title: "Weekend", blurb: "does Base's weekend price call Monday?", window: "Weekend — by Blue Agent", flag: "weekend" },
   {
     id: "x402",
@@ -467,7 +469,7 @@ export function folderOf(id: WindowId): FolderId | null {
  * The desktop's icons since 2026-10-29: Check, Coins, Launch and Wallet — one door for each thing the app
  * does — then Agents and My Computer, which holds the rest. The Trash keeps its corner (`CORNER`).
  */
-export const DESKTOP: readonly WindowId[] = ["markets", "stocks", "send", "swap", "safety", "weekend", "coins", "launch", "chat", "profile", "wrapped", "wallet", "folder-agents", "computer", "media"];
+export const DESKTOP: readonly WindowId[] = ["markets", "traders", "swap", "send", "stocks", "safety", "weekend", "chat", "profile", "wrapped", "wallet", "coins", "launch", "folder-agents", "computer", "media"];
 
 export function desktopItems(): readonly Entry[] {
   return DESKTOP.filter(shown).map(entryOf);

@@ -39,7 +39,7 @@ describe("the desktop", () => {
     renderAt("/");
     const cards = within(screen.getByLabelText("What you can do")).getAllByRole("button");
     expect(cards.map((c) => c.querySelector(".icon__title")!.textContent)).toEqual(desktopItems().map((e) => e.title));
-    expect(cards.map((c) => c.querySelector(".icon__title")!.textContent)).toEqual(["Markets", "Stocks", "Send", "Swap", "Check", "Weekend", "Coins", "Launch", "Chat", "Profile", "Wrapped 2026", "Wallet", "Agents", "My Computer", "Media Player"]);
+    expect(cards.map((c) => c.querySelector(".icon__title")!.textContent)).toEqual(["Markets", "Traders", "Swap", "Send", "Stocks", "Check", "Weekend", "Chat", "Profile", "Wrapped 2026", "Wallet", "Coins", "Launch", "Agents", "My Computer", "Media Player"]);
     expect(FEATURES.length - visibleFeatures().length).toBe(1);
     expect(screen.queryByRole("button", { name: /^Bridge/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Read about it")).not.toBeInTheDocument();

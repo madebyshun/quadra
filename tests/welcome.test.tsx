@@ -49,11 +49,11 @@ const TOKEN = "0xb200000000000000000000694E3F5A4AB150b283";
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 
 describe("the Welcome screen", () => {
-  it("is the front door: the brand, one field to check a token, and three doors", () => {
+  it("is the front door: the brand, one field to check a token, and four doors", () => {
     mount();
     expect(screen.getByRole("heading", { name: `Welcome to ${BRAND.name}` }).querySelector("b")).toHaveTextContent(BRAND.name);
     expect(screen.getByRole("button", { name: "Check" })).toBeDisabled();
-    for (const name of ["Launch a coin", "Browse coins", "Connect wallet"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    for (const name of ["Trade stocks", "See who is trading", "Launch a coin", "Connect wallet"]) expect(screen.getByRole("button", { name })).toBeInTheDocument();
     // the playful doors moved to My Computer
     expect(screen.queryByRole("button", { name: "Next Tip" })).toBeNull();
     expect(screen.queryByRole("button", { name: "What's New" })).toBeNull();
@@ -82,15 +82,16 @@ describe("the Welcome screen", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("opens Launch, Coins and the wallet — each closing the Welcome screen", () => {
+  it("opens Stocks, Traders, Launch and the wallet — each closing the Welcome screen", () => {
     const { open, onClose } = mount();
+    click("Trade stocks");
+    click("See who is trading");
     click("Launch a coin");
-    click("Browse coins");
     click("Connect wallet");
-    expect(open.mock.calls.map((c) => c[0])).toEqual(["launch", "coins", "wallet"]);
-    expect(onClose).toHaveBeenCalledTimes(3);
-    fireEvent.click(document.querySelector(".welcome__win .light--close")!);
+    expect(open.mock.calls.map((c) => c[0])).toEqual(["stocks", "traders", "launch", "wallet"]);
     expect(onClose).toHaveBeenCalledTimes(4);
+    fireEvent.click(document.querySelector(".welcome__win .light--close")!);
+    expect(onClose).toHaveBeenCalledTimes(5);
   });
 
   it("the card window is `card` once registered, else the profile", () => {

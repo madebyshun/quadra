@@ -1,0 +1,18 @@
+name: Step the stock flow
+
+# Traders reads Aero's stock pools from GeckoTerminal (30 requests a minute, free). Each request to the
+# public flow route steps it at most once a minute and 4 pools at a time, so a run every 5 minutes keeps
+# Live fresh between visitors. It holds no secret and changes nothing but the flow's own Blob.
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  step:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Step and report
+        run: |
+          curl -sS -m 60 -H "x-quadra: 1" "https://quadracomputer.xyz/api/flow/trades?limit=1&t=$(date +%s)" \
+            | python3 -c "import json,sys; d=json.load(sys.stdin); print('pools', d.get('pools'), 'since', d.get('since'), 'error', d.get('error'))"

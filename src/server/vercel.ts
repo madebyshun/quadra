@@ -17,6 +17,10 @@ import { rpcOn } from "@/skills/http";
 import { INDEXER_PATH } from "@/server/indexerPath";
 import { blobStore, type BlobCalls } from "@/server/indexStore";
 import { LEDGER_PATH, sponsor, sponsorHandler, sponsorRpc } from "@/server/sponsor";
+import { callVerifier, flowHandler, FLOW_STATE } from "@/server/flow";
+import { baseStocks } from "@/adapters/http/markets";
+import { createPublicClient, http } from "viem";
+import { base } from "viem/chains";
 
 /**
  * The production server (T3, 2026-11-04): the same Fetch-API handlers the dev server mounts in
@@ -108,6 +112,13 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     ledger: connected && blob ? blobStore(blob, token, env.BLOB_ACCESS === "public" ? "public" : "private", LEDGER_PATH) : null,
   });
   const launchForYou = sponsorHandler(launcher);
+  // flow: the stocks' trades, the traders' board and signed calls, kept in the Blob store
+  const flow = flowHandler({
+    store: connected && blob ? blobStore(blob, token, env.BLOB_ACCESS === "public" ? "public" : "private", FLOW_STATE) : null,
+    fetchImpl,
+    stocks: baseStocks,
+    verify: callVerifier(createPublicClient({ chain: base, transport: http(env.BASE_RPC_URL ?? BASE.rpc) })),
+  });
   // the WalletConnect project id is a PUBLIC id (every browser that pairs sends it); the signing card needs it
   const mcp = mcpHandler({ projectId: env.WALLETCONNECT_PROJECT_ID ?? env.VITE_WALLETCONNECT_PROJECT_ID, sponsor: launcher });
   return {
@@ -123,6 +134,7 @@ export function routes(env: Env, fetchImpl: typeof fetch = fetch, blob: BlobCall
     wrapped: (request: Request) => wrapped(request),
     mcp: (request: Request) => mcp(request),
     launch: (request: Request) => launchForYou(request),
+    flow: (request: Request) => flow(asSent(request)),
     launchpad: (request: Request) => launchpad(asSent(request)),
     /** Vercel Cron's daily call: the index stepped forward with nobody asking. Vercel sends `CRON_SECRET` as a bearer. */
     cron: async (request: Request): Promise<Response> => {

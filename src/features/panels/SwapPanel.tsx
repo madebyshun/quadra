@@ -226,6 +226,18 @@ export function SwapPanel({ fixed }: { readonly fixed?: { readonly sell: Picked;
     fixed === undefined,
   );
 
+  // `usd=25` (a copy from Traders): pay that many USDC; the token to buy arrives in `buy` beside it
+  useInbox(
+    "usd",
+    (value) => {
+      edit(setSellChoice)("USDC");
+      setSellAddress("");
+      setSellLabel(null);
+      setAmount(value);
+    },
+    fixed === undefined,
+  );
+
   // `sell=0x…` (e.g. from Treasury Basket holdings): that token is what you pay, receiving USDC
   useInbox(
     "sell",
