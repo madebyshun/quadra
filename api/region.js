@@ -20935,7 +20935,12 @@ function parseChatLaunchCommand(input, pairs) {
   const feeM = pull(/(?:^|\s)(?:fee\s+)?(1|3)%(?=\s|$)/i);
   const fee = feeM?.[1] === "3" ? LAUNCH_FEES[1] : LAUNCH_FEES[0];
   let symbol = pull(/\$([A-Za-z0-9_.-]{1,11})\b/)?.[1]?.toUpperCase() ?? "";
-  let quoteQuery = pull(/\b(?:paired\s+with|pair(?:ed)?|with|on)\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i)?.[1] ?? "";
+  let quoteQuery = pull(/\b(?:paired\s+with|pair(?:ed)?|with)\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i)?.[1] ?? "";
+  const onM = quoteQuery ? null : work.match(/\bon\s+([A-Za-z0-9]{2,12}|0x[a-fA-F0-9]{40})\b/i);
+  if (onM && matchPair(onM[1], pairs) !== null) {
+    quoteQuery = onM[1];
+    work = work.replace(onM[0], " ");
+  }
   const buyM = pull(/\b(?:buy|first\s*buy|dev\s*buy|in)\s+(\d+(?:\.\d+)?)\b/i);
   let firstBuyText = buyM?.[1] ?? "";
   if (!firstBuyText) {

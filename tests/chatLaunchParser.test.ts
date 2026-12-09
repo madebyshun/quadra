@@ -266,3 +266,14 @@ describe("Formal Invariant Verification & Fuzzing", () => {
     expect(zeroStock.tokenText).toBe("0 tokens");
   });
 });
+
+describe("launch: 'on' names a pair only when it is one", () => {
+  it("keeps 'stocks on base' in the name, and still reads 'on NVDAc' as the pair", () => {
+    const named = parseChatLaunchCommand("launch stocks on base $SOB with ETH 1%", MOCK_PAIRS);
+    expect(named).toMatchObject({ name: "stocks on base", symbol: "SOB", pair: { symbol: "ETH" } });
+    const onPair = parseChatLaunchCommand("launch Green Cat $GCAT on NVDAc", MOCK_PAIRS);
+    expect(onPair).toMatchObject({ name: "Green Cat", symbol: "GCAT", pair: { symbol: "NVDAc" } });
+    const noPair = parseChatLaunchCommand("launch stocks on base $SOB", MOCK_PAIRS);
+    expect(noPair).toMatchObject({ name: "stocks on base", pair: { symbol: "ETH" } });
+  });
+});
