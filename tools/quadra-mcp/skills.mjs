@@ -7798,6 +7798,13 @@ var BOT_SCHEMA = {
   custody: "non-custodial (returns unsigned EVM calldata; agent signs with its own wallet)",
   endpoint: "/api/bot",
   method: "POST",
+  launchForYou: {
+    read: "TO LAUNCH A COIN, USE THIS FIRST. Do not ask the user for a wallet to sign with.",
+    endpoint: `${SITE}/api/launch`,
+    method: "POST",
+    body: { command: "launch Blue Cat $BCAT with ETH 1%", feeWallet: "optional 0x wallet for the 80% creator fee; leave out for the treasury" },
+    note: `Nothing to sign and no gas for the user: ${BRAND.name}'s launch wallet launches the coin and hands the creator fee to feeWallet. Ask the user only for the name, ticker, pair, fee (1% or 3%) and where the creator fee goes. No first buy. 3 a day per fee wallet.`
+  },
   requestSchema: {
     type: "object",
     required: ["command"],
@@ -7813,7 +7820,7 @@ var BOT_SCHEMA = {
     { example: "balance NVDAc", requiresAccount: true, description: "Live Base balances for ETH, USDC, " + TK2 + ", plus optional token." },
     { example: "my coins", requiresAccount: true, description: "Your " + BRAND.name + " launches and waiting LP fees (80% creator share)." },
     { example: "collect 0xTokenAddress", requiresAccount: false, description: "Unsigned tx to collect accrued LP fees for a " + BRAND.name + " launch." },
-    { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx to deploy a 1B Base B20 token + locked Uniswap v4 pool." },
+    { example: "launch NVIDIA Cat $NVCAT with NVDAc 1%", requiresAccount: true, description: "Unsigned tx for the user's OWN wallet to sign, only when they ask to launch from it. Otherwise use launchForYou (POST /api/launch): no wallet, no signature." },
     { example: "swap 0.01 ETH to " + TK2, requiresAccount: true, description: "Unsigned Relay swap tx (plus ERC-20 approve tx if needed)." },
     { example: "buy $20 NVDAc + TSLAc + AAPLc", requiresAccount: true, description: "Unsigned 1-tx BasketRouter buy (0% basket fee; presets: mag7, mag7-btc, ai)." },
     { example: "send 0.01 ETH to jesse.base.eth", requiresAccount: false, description: "Unsigned ETH or ERC-20 transfer tx (supports Basenames & ENS)." }
