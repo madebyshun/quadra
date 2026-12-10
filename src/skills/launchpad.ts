@@ -1,6 +1,6 @@
 import { decodeFunctionResult, encodeAbiParameters, encodeFunctionData, erc20Abi, keccak256 as hash, parseAbi, parseAbiParameters } from "viem";
 import { CONTRACTS, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
-import { DYNAMIC_FEE_FLAG, LAUNCH_HOOK_ABI, LAUNCHPAD_ABI, LAUNCHPAD_EXPECTS, LAUNCHPAD_V3_ABI } from "@/config/launchpad";
+import { DYNAMIC_FEE_FLAG, LAUNCH_HOOK_ABI, LAUNCHPAD_ABI, LAUNCHPAD_EXPECTS, LAUNCHPAD_V3_ABI, LAUNCHPAD_V4_ABI, LAUNCH_HOOK_V4_ABI } from "@/config/launchpad";
 import { toChecksumAddress } from "@/lib/address";
 import { keccak256, toHex, utf8 } from "@/lib/keccak";
 import { BLOCKSCOUT } from "@/skills/blockscout";
@@ -37,12 +37,22 @@ const topicAddress = (t: string | undefined) => (t ? toChecksumAddress(`0x${t.sl
 
 /** Every factory there is, newest first — v3, v2, v1, each only once set; none, and then nothing is asked. */
 export function factories(): string[] {
-  return [CONTRACTS.launchFactoryV3, CONTRACTS.launchFactory, CONTRACTS.launchFactoryV1].filter((f): f is string => f !== null);
+  return [CONTRACTS.launchFactoryV4, CONTRACTS.launchFactoryV3, CONTRACTS.launchFactory, CONTRACTS.launchFactoryV1].filter((f): f is string => f !== null);
 }
 
 /** Whether `factory` is launchpad v3 (a chosen fee and the anti-sniper opening) — never true while it is not deployed. */
 export function isV3(factory: string): boolean {
   return factory.toLowerCase() === CONTRACTS.launchFactoryV3?.toLowerCase();
+}
+
+/** Whether `factory` opens pools through a hook of its own (v3 or v4): a fee per coin, an opening, referrers. */
+export function isHooked(factory: string): boolean {
+  return isV3(factory) || isV4(factory);
+}
+
+/** Whether `factory` is launchpad v4 (the fee builder) — never true while it is not deployed. */
+export function isV4(factory: string): boolean {
+  return factory.toLowerCase() === CONTRACTS.launchFactoryV4?.toLowerCase();
 }
 
 export type LaunchRecord = { readonly factory: string; readonly creator: string; readonly creatorRecipient: string };
@@ -210,6 +220,14 @@ export function slot0Of(key: Key): `0x${string}` {
 export type CoinFee = {
   readonly fee: number;
   readonly opening: { readonly startFee: number; readonly window: number; readonly openedAt: number } | null;
+  /** v4 only: the rest of the fee builder, fixed at launch */
+  readonly builder?: {
+    readonly tieredSells: boolean;
+    readonly limitBps: number;
+    readonly limitSecs: number;
+    readonly openedAt: number;
+    readonly routes: { readonly burnBps: number; readonly rewardsBps: number; readonly walletBps: number };
+  };
 };
 
 export async function coinFeeOf(factory: string, token: string): Promise<CoinFee> {
@@ -217,6 +235,28 @@ export async function coinFeeOf(factory: string, token: string): Promise<CoinFee
   const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(factory, data) });
   if (key.fee !== DYNAMIC_FEE_FLAG) return { fee: key.fee, opening: null };
   const id = poolIdOf(key);
+  if (isV4(factory)) {
+    const pool = decodeFunctionResult({ abi: LAUNCH_HOOK_V4_ABI, functionName: "pools", data: await ethCall(key.hooks, encodeFunctionData({ abi: LAUNCH_HOOK_V4_ABI, functionName: "pools", args: [id] })) });
+    if (pool.openedAt === 0) throw new Error(`the hook ${key.hooks} has no terms for ${token}'s pool`);
+    const t = pool.terms;
+    const r = decodeFunctionResult({
+      abi: LAUNCHPAD_V4_ABI,
+      functionName: "routesOf",
+      data: await ethCall(factory, encodeFunctionData({ abi: LAUNCHPAD_V4_ABI, functionName: "routesOf", args: [token as `0x${string}`] })),
+    });
+    const openedAt = Number(pool.openedAt);
+    return {
+      fee: t.fee,
+      opening: t.window === 0 ? null : { startFee: t.openingFee, window: t.window, openedAt },
+      builder: {
+        tieredSells: t.tieredSells,
+        limitBps: t.limitBps,
+        limitSecs: t.limitSecs,
+        openedAt,
+        routes: { burnBps: r.burnBps, rewardsBps: r.rewardsBps, walletBps: r.walletBps },
+      },
+    };
+  }
   const at = (functionName: "startFee" | "window") => ethCall(key.hooks, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName }));
   const [schedule, start, span] = await Promise.all([
     ethCall(key.hooks, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "schedules", args: [id] })),
@@ -232,6 +272,12 @@ export async function coinFeeOf(factory: string, token: string): Promise<CoinFee
 
 /** v3's `Referred` event's topic — a coin's referrer, recorded at launch (hashed here, not copied). */
 export const REFERRED_TOPIC = toHex(keccak256(utf8("Referred(address,address)")));
+/** v4: the fee builder's terms and routes, emitted once by `launch` */
+export const LAUNCH_TERMS_TOPIC = toHex(
+  keccak256(utf8("LaunchTerms(address,(uint24,uint24,uint16,bool,uint16,uint32),(uint16,uint16,uint16,address,address))")),
+);
+/** v4: a buyback of the burn route's quote side, coins to the dead address */
+export const BURNT_TOPIC = toHex(keccak256(utf8("Burnt(address,uint256,uint256)")));
 
 /** The referrer a v3 factory recorded for a coin, or `null` for none. Throws when it cannot be read. */
 export async function referrerOf(factory: string, token: string): Promise<string | null> {
@@ -246,7 +292,7 @@ export async function referrerOf(factory: string, token: string): Promise<string
  * checked", never "none" (hard rule 12).
  */
 export async function v3ReferrerOf(record: { readonly factory: string } | null | undefined, token: string): Promise<string | null | undefined> {
-  if (!record || !isV3(record.factory)) return null;
+  if (!record || !isHooked(record.factory)) return null;
   return referrerOf(record.factory, token).catch(() => undefined);
 }
 
@@ -262,7 +308,7 @@ export async function isApprovedReferrer(factory: string, referrer: string): Pro
  * "not checked", never as a fee (hard rule 12).
  */
 export async function v3FeeOf(record: { readonly factory: string } | null | undefined, token: string): Promise<CoinFee | null | undefined> {
-  if (!record || !isV3(record.factory)) return null;
+  if (!record || !isHooked(record.factory)) return null;
   return coinFeeOf(record.factory, token).catch(() => undefined);
 }
 

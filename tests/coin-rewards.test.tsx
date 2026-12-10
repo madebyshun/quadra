@@ -34,6 +34,16 @@ vi.mock("@/lib/v4swap", async (orig) => ({
   poolKeyOf: (t: string) => poolKeyOf(t),
   quoteV4: (...a: unknown[]) => quoteV4(...a),
 }));
+const splitterOf = vi.fn();
+vi.mock("@/lib/feeSplitter", async (orig) => ({ ...(await orig<typeof import("@/lib/feeSplitter")>()), splitterOf: (a: string) => splitterOf(a) }));
+vi.mock("@/features/panels/CoinSplit", () => ({
+  SplitForm: () => <p>split form</p>,
+  SplitView: ({ splitter, keys, onDone }: { splitter: { address: string }; keys: readonly string[]; onDone: () => void }) => (
+    <button type="button" onClick={onDone}>
+      split view {splitter.address} {keys.join(",")}
+    </button>
+  ),
+}));
 const furnaceOf = vi.fn();
 vi.mock("@/lib/furnace", async (orig) => ({ ...(await orig<typeof import("@/lib/furnace")>()), furnaceOf: (...a: unknown[]) => furnaceOf(...a) }));
 const chainToken = vi.fn();
@@ -71,9 +81,33 @@ beforeEach(() => {
   deployer.mockReturnValue(null);
   hasCode.mockResolvedValue(false);
   furnaceOf.mockResolvedValue(null);
+  splitterOf.mockResolvedValue(null);
 });
 
 describe("where the 80% goes", () => {
+  it("shows a coin whose 80% goes to a fee splitter, and reads again after a distribute; the recipient is offered the split form", async () => {
+    splitterOf.mockResolvedValue({ address: SHARE, payees: [] });
+    render(<CoinRewards token={COIN} symbol="TEST" record={recordTo(AGENT)} />);
+    await settle();
+    expect(splitterOf).toHaveBeenCalledWith(AGENT);
+    fireEvent.click(screen.getByRole("button", { name: `split view ${SHARE} ${ETH},${COIN}` }));
+    await settle();
+    expect(splitterOf).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers the split form to the current recipient, and reads the pool's own currencies when there is no pool", async () => {
+    poolKeyOf.mockResolvedValue(null);
+    chainToken.mockResolvedValue({ symbol: "X", decimals: 18 });
+    splitterOf.mockResolvedValueOnce(null).mockResolvedValue({ address: SHARE, payees: [] });
+    const a = render(<CoinRewards token={COIN} symbol="TEST" record={recordTo(ME)} />);
+    await settle();
+    expect(screen.getByText("split form")).toBeInTheDocument();
+    a.unmount();
+    render(<CoinRewards token={COIN} symbol="TEST" record={recordTo(ME)} />);
+    await settle();
+    expect(screen.getByRole("button", { name: `split view ${SHARE} ${ETH},${COIN}` })).toBeInTheDocument();
+  });
+
   it("says who receives it, and that it is your wallet when it is", async () => {
     session = { wallet: null, signingProvider: () => provider };
     const a = render(<CoinRewards token={COIN} symbol="TEST" record={recordTo(AGENT)} />);

@@ -21,6 +21,9 @@ const S = vi.hoisted(() => ({
   page: "reading" as unknown,
   fee: { fee: 10_000, opening: null } as unknown,
   v3: "0x3333333333333333333333333333333333333333",
+  v4: "0x4444444444444444444444444444444444444444",
+  routes: vi.fn(),
+  tabs: vi.fn((_: { feesTab: unknown }) => null),
   stub: () => null,
 }));
 
@@ -28,6 +31,8 @@ vi.mock("@/adapters/http/indexer", async (orig) => ({ ...(await orig<typeof impo
 vi.mock("@/skills/launchpad", async (orig) => ({
   ...(await orig<typeof import("@/skills/launchpad")>()),
   isV3: (f: string) => f.toLowerCase() === S.v3,
+  isHooked: (f: string) => f.toLowerCase() === S.v3,
+  isV4: (f: string) => f.toLowerCase() === S.v4,
   launchesBy: S.logs,
   launchOf: S.launchOf,
   pendingFees: S.pendingFees,
@@ -48,7 +53,7 @@ vi.mock("@/features/panels/TokenPage", async (orig) => ({
   useCoinReferrer: () => ({ referrer: null }),
   NewLaunches: S.stub,
   TokenChart: S.stub,
-  TokenTabs: S.stub,
+  TokenTabs: (p: { feesTab: unknown }) => S.tabs(p),
   TokenStats: S.stub,
   TokenInfo: S.stub,
   TokenPosition: S.stub,
@@ -61,6 +66,7 @@ vi.mock("@/features/panels/TokenPage", async (orig) => ({
 }));
 vi.mock("@/features/panels/PoolTrade", () => ({ PoolTrade: S.stub }));
 vi.mock("@/features/panels/CoinRewards", () => ({ CoinRewards: S.stub }));
+vi.mock("@/features/panels/CoinRoutes", () => ({ CoinRoutes: S.routes }));
 vi.mock("@/features/panels/CoinShare", () => ({ CoinShare: S.stub }));
 vi.mock("@/features/panels/VerdictBadge", () => ({ VerdictBadge: S.stub }));
 vi.mock("@/features/panels/PairExposure", () => ({ PairExposure: S.stub }));
@@ -76,7 +82,7 @@ function coin(n: number, over: Partial<IndexedCoin> = {}): IndexedCoin {
   return {
     token: tok(n), factory: FACTORY, creator: ME, poolId: `0x${"11".repeat(32)}`, launchBlock: 100 + n, launchedAt: 1_750_000_000 + n,
     launchTx: `0x${n.toString(16).padStart(64, "0")}`, name: `coin${n}`, symbol: `C${n}`, quote: null, quoteSymbol: null, quoteDecimals: null,
-    feeBps: null, opening: null, referrer: null, price: null, mcapInQuote: null, trades: 0, buys: 0, sells: 0, volume: 0, trades24h: 0,
+    feeBps: null, opening: null, referrer: null, routes: null, price: null, mcapInQuote: null, trades: 0, buys: 0, sells: 0, volume: 0, trades24h: 0,
     buys24h: 0, sells24h: 0, volume24h: 0, traders24h: 0, tradersPending24h: 0, firstTradeAt: null, lastTradeAt: null, ...over,
   } as IndexedCoin;
 }
@@ -194,6 +200,22 @@ describe("a coin's page", () => {
     mount(`/?do=coins&t=${tok(1)}`);
     await waitFor(() => expect(screen.queryByText(/^Reading /)).toBeNull());
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("hands a v4 coin's page its fee builder, and gives an older coin none", async () => {
+    const routesIn = () => {
+      const tab = S.tabs.mock.calls.at(-1)?.[0].feesTab as { props: { children: readonly { type?: unknown } [] } } | undefined;
+      return tab?.props.children.some((c) => c?.type === S.routes) ?? false;
+    };
+    S.launchOf.mockResolvedValue({ factory: S.v4, creator: ME, creatorRecipient: ME });
+    const a = mount(`/?do=coins&t=${tok(1)}`);
+    await waitFor(() => expect(routesIn()).toBe(true));
+    a.unmount();
+    S.launchOf.mockResolvedValue({ factory: FACTORY, creator: ME, creatorRecipient: ME });
+    mount(`/?do=coins&t=${tok(1)}`);
+    await waitFor(() => expect(S.tabs).toHaveBeenCalled());
+    await act(async () => {});
+    expect(routesIn()).toBe(false);
   });
 
   it("fills its record, name and value from the index page when it lands first", async () => {

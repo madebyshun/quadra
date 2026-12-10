@@ -8,7 +8,7 @@ import { explorer, price, quoteWords, short, usd } from "@/skills/format";
 import { scan, type Flag, type Scan } from "@/skills/goplus";
 import { originOf, type Origin } from "@/skills/origin";
 import { launchpadOf, type Launchpad, type PadId, type Proven } from "@/skills/launchpads";
-import { isV3, launchOf, launchpadOrigin, poolValue, v3FeeOf, v3ReferrerOf, type CoinFee, type LaunchRecord, type PoolValue } from "@/skills/launchpad";
+import { isHooked, isV4, launchOf, launchpadOrigin, poolValue, v3FeeOf, v3ReferrerOf, type CoinFee, type LaunchRecord, type PoolValue } from "@/skills/launchpad";
 import { chainToken } from "@/skills/chaintoken";
 import { BRAND } from "@/brand";
 import { feePercent, LAUNCHPAD_EXPECTS } from "@/config/launchpad";
@@ -315,12 +315,52 @@ export function referrerRows(referrer: string | null | undefined): Row[] {
   ];
 }
 
-export function launchpadRows(record: LaunchRecord | null | undefined, fee?: CoinFee | null | undefined, referrer?: string | null): Row[] {
+/**
+ * v4's fee builder as a buyer needs it: what a large sell pays, whether a buy limit is running, and where
+ * the fees go. Every line is read from the coin's own contracts and none of it can change.
+ */
+export function builderRows(fee: number, b: NonNullable<CoinFee["builder"]>, now: number): Row[] {
+  const whole = (bps: number) => `${Math.round((bps * 80) / 1000) / 10}%`;
+  const creatorBps = 10_000 - b.routes.burnBps - b.routes.rewardsBps - b.routes.walletBps;
+  const until = b.openedAt + b.limitSecs;
+  const routes = [
+    "20% protocol",
+    b.routes.burnBps > 0 ? `${whole(b.routes.burnBps)} burn (coin side at once; the rest bought back by ${BRAND.name}'s treasury)` : null,
+    b.routes.rewardsBps > 0 ? `${whole(b.routes.rewardsBps)} rewards` : null,
+    b.routes.walletBps > 0 ? `${whole(b.routes.walletBps)} a wallet` : null,
+    `${whole(creatorBps)} creator`,
+  ].filter((x): x is string => x !== null);
+  return [
+    ...(b.tieredSells
+      ? [row("Large sells", `a sell over 0.5% of supply pays ${feePercent(fee * 2)}, over 1% pays ${feePercent(fee * 3)} (one transaction, exact input)`, { tone: "warn" })]
+      : []),
+    ...(b.limitBps > 0
+      ? [
+          row(
+            "Buy limit",
+            now < until
+              ? `on: at most ${b.limitBps / 100}% of supply per transaction for ${Math.ceil((until - now) / 60)} more minutes — per transaction, not per wallet`
+              : `was ${b.limitBps / 100}% of supply per transaction for the first ${Math.round(b.limitSecs / 60)} minutes; over`,
+            now < until ? { tone: "warn" } : {},
+          ),
+        ]
+      : []),
+    row("Where its fees go", `${routes.join(", ")} — fixed at launch, nobody can change them`, { tone: "ok" }),
+  ];
+}
+
+export function launchpadRows(
+  record: LaunchRecord | null | undefined,
+  fee?: CoinFee | null | undefined,
+  referrer?: string | null,
+  now: number = Math.floor(Date.now() / 1000),
+): Row[] {
   if (record === null) return [];
   if (record === undefined) return [row(`${BRAND.name} launchpad`, "not checked — the launchpad could not be read", { tone: "warn" })];
   const base = "fixed supply with no admin; the liquidity is locked by the launchpad contract forever";
   // v3: the version, the fee its creator chose and the opening — read from its hook; `undefined` = unread
-  const v3 = isV3(record.factory);
+  const v3 = isHooked(record.factory);
+  const v4 = isV4(record.factory);
   const v3Rows =
     !v3
       ? []
@@ -328,13 +368,14 @@ export function launchpadRows(record: LaunchRecord | null | undefined, fee?: Coi
         ? [
             row(
               "Its fee",
-              `${feePercent(fee.fee)} of every trade (its creator chose 1% or 3%)${fee.opening ? `; anti-sniper opening: for the first ${fee.opening.window} seconds the fee fell from ${feePercent(fee.opening.startFee)} to ${feePercent(fee.fee)}` : ""}`,
+              `${feePercent(fee.fee)} of every trade (${v4 ? "chosen at launch and frozen, 0.5% to 5%" : "its creator chose 1% or 3%"})${fee.opening ? `; anti-sniper opening: for the first ${fee.opening.window} seconds the fee fell from ${feePercent(fee.opening.startFee)} to ${feePercent(fee.fee)}` : ""}`,
               { tone: "ok" },
             ),
+            ...(fee.builder ? builderRows(fee.fee, fee.builder, now) : []),
           ]
         : [row("Its fee", "not checked — the launchpad's hook could not be read", { tone: "warn" })];
   return [
-    row(`Launched on ${BRAND.name}'s launchpad`, v3 ? `version 3 — ${base}` : base, {
+    row(`Launched on ${BRAND.name}'s launchpad`, v4 ? `version 4 — ${base}` : v3 ? `version 3 — ${base}` : base, {
       tone: "ok",
       href: explorer.address(record.factory),
     }),

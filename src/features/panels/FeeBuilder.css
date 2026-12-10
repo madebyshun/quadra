@@ -1,0 +1,118 @@
+/* launchpad v4's fee builder, inside the Launch window */
+.feebuilder {
+  margin: 8px 0;
+  padding: 6px 8px 8px;
+  border: 1px solid var(--pt-line);
+  background: var(--pt-face-lit);
+  min-width: 0;
+}
+.feebuilder legend {
+  padding: 0 4px;
+  font-weight: 700;
+  text-transform: lowercase;
+}
+.feebuilder__blurb,
+.feebuilder__head {
+  margin: 2px 0 6px;
+}
+.feebuilder__head {
+  margin-top: 8px;
+  text-transform: lowercase;
+}
+.feebuilder__bar {
+  display: flex;
+  margin: 8px 0 4px;
+  border: 1px solid var(--pt-shade-dark);
+  font-size: 11px;
+  overflow: hidden;
+}
+.feebuilder__seg {
+  flex-basis: 0;
+  min-width: 0;
+  padding: 2px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.feebuilder__seg + .feebuilder__seg {
+  border-left: 1px solid var(--pt-shade-dark);
+}
+.feebuilder__seg--protocol {
+  background: var(--pt-face-dim);
+}
+.feebuilder__seg--burn {
+  background: #f2d4c4;
+}
+.feebuilder__seg--rewards {
+  background: #d6e8cc;
+}
+.feebuilder__seg--wallet {
+  background: #efe3b8;
+}
+.feebuilder__seg--you {
+  background: var(--pt-select-soft);
+}
+.feebuilder .group__row .field--short {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 8.5em;
+  max-width: 12em;
+}
+.feebuilder .group__row input.field:not(.field--short) {
+  flex: 1 1 12em;
+  min-width: 0;
+}
+
+.feebuilder > summary {
+  cursor: pointer;
+  padding: 2px 0 6px;
+  overflow-wrap: anywhere;
+}
+.feebuilder__title {
+  font-weight: 700;
+}
+.feebuilder__body {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.feebuilder__slide {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.feebuilder__slide input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--pt-select, #3355cc);
+}
+.feebuilder__slide output {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  min-width: 2.6em;
+  text-align: right;
+}
+/* a route row: label, slider, then its note or address; on a narrow window the note drops under the slider */
+.feebuilder .group__row:has(.feebuilder__slide) {
+  grid-template-columns: 74px 10em minmax(0, 1fr);
+}
+.feebuilder .group__row:has(.feebuilder__slide) > input.field {
+  min-width: 0;
+}
+@media (max-width: 520px) {
+  .feebuilder .group__row:has(.feebuilder__slide) {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+  .feebuilder .group__row:has(.feebuilder__slide) > :nth-child(3) {
+    grid-column: 2 / -1;
+  }
+}
+/* a fieldset is min-content wide by default; the builder's rows must wrap inside the window instead */
+fieldset.group:has(.feebuilder),
+.feebuilder__body {
+  min-width: 0;
+}

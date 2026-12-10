@@ -282,6 +282,26 @@ own wallet app works the same — the call is `setReferrer(<address>, true)`.) R
 
 ⚠️ v3 is not audited either, and it adds the first hook this launchpad has used.
 
+## v4 - the fee builder (BUILT 2026-12-10, NOT deployed, NOT audited)
+
+`LaunchFactoryV4.sol` + `LaunchHookV4.sol`: v3 plus terms and routes chosen once in `launch` and never
+editable (docs/LAUNCH_HOOK_V4.md). 39 tests at 100%; `scripts/simulate-launchpad-v4.ts` runs it on
+mainnet state with the app's own transactions; review in `REVIEW-2026-12-10-v4.md` (V2 is the owner's
+decision before deploy).
+
+Deploy (the owner, with the owner's key; one transaction, the hook mined against the deployer's next
+address):
+
+```
+base-forge script script/DeployLaunchFactoryV4.s.sol --rpc-url https://mainnet.base.org \
+  --account <your keystore> --broadcast --verify --verifier sourcify
+```
+
+Then: read back `TOTAL_SUPPLY`, `CREATOR_SHARE_BPS`, `REFERRER_SHARE_BPS`, `TICK_SPACING`,
+`protocolRecipient`, `hook().factory()`, `hook().supply()`; enable stocks with `setQuote` (the deployer is
+the quote admin; `scripts/quote-ticks.ts` prints the lines); approve referrers from the treasury with
+`setReferrer`; and only then set `CONTRACTS.launchFactoryV4` in `src/config/chain.ts`.
+
 ## Deploying v2 — the owner's step, with the owner's key
 
 This repo holds no key and deploys nothing. Read `script/DeployLaunchFactory.s.sol` first (it

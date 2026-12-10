@@ -1,4 +1,4 @@
-import { emptyState, type Coin, type IndexState, type Swap } from "@/server/indexer";
+import { emptyState, type Build, type Burns, type Coin, type IndexState, type Swap } from "@/server/indexer";
 
 /**
  * The launchpad index, kept between function runs (T3, 2026-11-04). A Vercel Function forgets its
@@ -23,6 +23,8 @@ type Encoded = {
   readonly traders: readonly (readonly [string, string])[];
   readonly quotes: readonly (readonly [string, { readonly symbol: string; readonly decimals: number }])[];
   readonly referrers: readonly (readonly [string, string])[];
+  readonly builds?: readonly (readonly [string, Build])[];
+  readonly burns?: readonly (readonly [string, Burns])[];
 };
 
 const BIG = "$big:";
@@ -39,6 +41,8 @@ export function encodeState(state: IndexState): string {
     traders: [...state.traders],
     quotes: [...state.quotes],
     referrers: [...state.referrers],
+    builds: [...state.builds],
+    burns: [...state.burns],
   };
   return JSON.stringify(body, replacer);
 }
@@ -60,6 +64,8 @@ export function decodeState(text: string | null): IndexState | null {
   for (const [k, t] of body.traders ?? []) state.traders.set(k, t);
   for (const [k, q] of body.quotes ?? []) state.quotes.set(k, q);
   for (const [k, r] of body.referrers ?? []) state.referrers.set(k, r);
+  for (const [k, b] of body.builds ?? []) state.builds.set(k, b);
+  for (const [k, b] of body.burns ?? []) state.burns.set(k, b);
   return state;
 }
 

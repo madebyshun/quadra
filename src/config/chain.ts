@@ -131,6 +131,12 @@ export const CONTRACTS = {
    */
   launchFactoryV3: "0x006Da367654a487bb277fe25ff54f0fE0f741377" as string | null,
   /**
+   * The launchpad, version 4 — the fee builder (`contracts/src/LaunchFactoryV4.sol` + `LaunchHookV4.sol`).
+   * NOT deployed: `null` until the owner runs script/DeployLaunchFactoryV4.s.sol and it is verified and
+   * read back. While `null` the Launch window offers v3 only. NOT audited.
+   */
+  launchFactoryV4: null as string | null,
+  /**
    * Stage C (docs/BACKSTOP.md), DEPLOYED by the owner 2026-11-26 from quadra-deployer (block 62,181,865), both
    * Sourcify exact matches, NOT audited. The FeeRouter is v3's protocol recipient since the treasury proposed it
    * and it accepted (tx 0x7e807735…2c31; read back: protocolRecipient() = feeRouter): half of the protocol's ETH
@@ -148,6 +154,14 @@ export const CONTRACTS = {
    * internal review only (contracts/REVIEW-2026-10-29.md). Set back to `null` to stop offering it.
    */
   revenueShareDeployer: "0x774CD3CD89337cF7e57aF6a04256733F1dd74139" as string | null,
+  /**
+   * `FeeSplitterFactory` (contracts/src/FeeSplitter.sol, 2026-12-10): splits a v3 coin's creator share
+   * between up to 8 wallets, with no new hook. DEPLOYED by the owner 2026-12-10 (tx 0xc0cf42b5…ebce,
+   * block 68,489,012, from the deployer 0x00FD…746F). CHECKED before it was written here: Sourcify EXACT
+   * match (creation and runtime), runtime identical to this repo's build, `made` false for itself.
+   * NOT audited. Set back to `null` to stop offering the split.
+   */
+  feeSplitterFactory: "0xddA6Bc37fC9E89Fdd95Dd2581F5e91dA399A73f1" as string | null,
   /**
    * `BasketRouter` (contracts/src/BasketRouter.sol): Treasury Basket in ONE transaction for any wallet —
    * the buyer's USDC pulled once (an allowance, or one EIP-2612 signature), each leg a Relay swap

@@ -13,7 +13,9 @@ import { deepest, marketsOf, type Market } from "@/skills/dexscreener";
 import { useOpenWindow } from "@/features/openWindow";
 import { tokenWindowId } from "@/features/registry";
 import {
+  isHooked,
   isV3,
+  isV4,
   launchesBy,
   launchOf,
   pendingFees,
@@ -34,6 +36,7 @@ import { useWalletSession } from "@/ui/WalletProvider";
 import { ReportView } from "@/features/panels/ReportView";
 import { PoolTrade } from "@/features/panels/PoolTrade";
 import { CoinRewards } from "@/features/panels/CoinRewards";
+import { CoinRoutes } from "@/features/panels/CoinRoutes";
 import { VerdictBadge } from "@/features/panels/VerdictBadge";
 import { CoinShare } from "@/features/panels/CoinShare";
 import { TxStepList, useTxSteps } from "@/features/panels/TxSteps";
@@ -65,7 +68,7 @@ const AT_ONCE = SHOWN_COINS;
 
 /** Map an indexed launchpad coin into a Listed row with pre-populated name, symbol, pair/mcap, and fee when known. */
 export function fromIndexedCoin(c: IndexedCoin): Listed {
-  const v3 = isV3(c.factory);
+  const v3 = isHooked(c.factory);
   const hasValue = c.quote !== null && c.quoteSymbol !== null && c.quoteDecimals !== null && c.mcapInQuote !== null;
   return {
     factory: c.factory,
@@ -96,6 +99,7 @@ export function fromIndexedCoin(c: IndexedCoin): Listed {
           }
         : {}
       : { fee: null }),
+    ...(c.routes ? { routes: c.routes } : {}),
   };
 }
 
@@ -127,11 +131,23 @@ export type Listed = Launch & {
   readonly market?: Market | null | undefined;
   /** a v3 coin's chosen fee, read from its hook; `undefined` once read means unreadable; v1/v2 coins carry `null` */
   readonly fee?: CoinFee | null | undefined;
+  /** a v4 coin's routes for the creator's 80%, from the index — absent on v1..v3 and while unread */
+  readonly routes?: { readonly burnBps: number; readonly rewardsBps: number; readonly walletBps: number } | undefined;
 };
+
+/** A v4 coin's routes as short pills ("burn 24%"), each a share of the WHOLE fee. */
+export function routePills(c: Listed): string[] {
+  const r = c.routes;
+  if (!r) return [];
+  const whole = (bps: number) => `${Math.round((bps * 80) / 1000) / 10}%`;
+  return [r.burnBps > 0 ? `burn ${whole(r.burnBps)}` : null, r.rewardsBps > 0 ? `rewards ${whole(r.rewardsBps)}` : null].filter(
+    (x): x is string => x !== null,
+  );
+}
 
 /** A v3 coin's fee in its list row — v1/v2 coins say nothing, the hero already says 1%; nothing while unread. */
 export function listFee(c: Listed): string {
-  if (!isV3(c.factory) || !("fee" in c)) return "";
+  if (!isHooked(c.factory) || !("fee" in c)) return "";
   return c.fee ? ` · ${feePercent(c.fee.fee)} fee, anti-sniper opening` : " · fee not checked";
 }
 
@@ -228,7 +244,7 @@ export function statsOf(coins: readonly Listed[], total: number, complete: boole
 
 /** Which launchpad a factory address is, in words. */
 export function versionOf(factory: string): string {
-  return isV3(factory) ? "version 3" : factory.toLowerCase() === CONTRACTS.launchFactoryV1?.toLowerCase() ? "version 1" : "version 2";
+  return isV4(factory) ? "version 4" : isV3(factory) ? "version 3" : factory.toLowerCase() === CONTRACTS.launchFactoryV1?.toLowerCase() ? "version 1" : "version 2";
 }
 
 /** How long ago, in one word-pair. */
@@ -540,6 +556,7 @@ export function CoinPage({
               live={liveSwaps}
               feesTab={
                 <div className="stack">
+                  {isV4(record.factory) ? <CoinRoutes token={token} symbol={symbol} record={record} /> : null}
                   <CoinRewards token={token} symbol={symbol} record={record} />
                   <FeeLedger page={page} fee={fee} referrer={referrer} />
                   <TokenInfo page={page} creator={record.creator} launchedAt={launchedAt} quoteUsd={value?.quoteUsd ?? null} fee={fee} referrer={referrer} />
@@ -973,7 +990,7 @@ export function CoinsPanel() {
                   ? `${compact(c.value.supplyInQuote)} ${c.value.quoteSymbol}`
                   : quoteAmountText(c.value.supplyInQuote, c.value.quoteSymbol)
                 : null;
-              const v3FeeBadge = isV3(c.factory) && c.fee ? feePercent(c.fee.fee) : null;
+              const v3FeeBadge = isHooked(c.factory) && c.fee ? feePercent(c.fee.fee) : null;
               return (
                 <li key={`${c.token}:${c.tx}`} className={`coins__item${isOfficial ? " coins__item--official" : ""}`}>
                   <div className="coins__cell-main">
@@ -985,6 +1002,11 @@ export function CoinsPanel() {
                         {c.value === undefined ? "…" : c.value === null ? "?" : c.value.quoteSymbol}
                       </span>
                       {v3FeeBadge ? <span className="coins__fee-pill" title="Trading fee with anti-sniper opening">{v3FeeBadge}</span> : null}
+                      {routePills(c).map((p) => (
+                        <span key={p} className="coins__fee-pill" title="Share of every fee, fixed at launch">
+                          {p}
+                        </span>
+                      ))}
                     </div>
                     <div className="coins__sub-actions">
                       <CopyCa address={c.token} />

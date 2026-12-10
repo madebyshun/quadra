@@ -28,6 +28,8 @@ import type { LaunchRecord } from "@/skills/launchpad";
 import { Gel } from "@/ui/Gel";
 import { useWalletSession } from "@/ui/WalletProvider";
 import { TxStepList, useTxSteps } from "@/features/panels/TxSteps";
+import { SplitForm, SplitView } from "@/features/panels/CoinSplit";
+import { splitterOf, type Splitter } from "@/lib/feeSplitter";
 
 /**
  * Where a coin's 80% goes (2026-10-29), on its page:
@@ -39,7 +41,7 @@ import { TxStepList, useTxSteps } from "@/features/panels/TxSteps";
  */
 
 type Currency = { readonly symbol: string; readonly decimals: number };
-type View = { readonly share: Share | null; readonly furnace: Furnace | null; readonly pool: LaunchPool | null; readonly currencies: readonly [Currency, Currency] };
+type View = { readonly share: Share | null; readonly furnace: Furnace | null; readonly splitter: Splitter | null; readonly pool: LaunchPool | null; readonly currencies: readonly [Currency, Currency] };
 
 async function currencyOf(address: string, coin: string, coinSymbol: string): Promise<Currency> {
   if (address.toLowerCase() === NATIVE) return { symbol: "ETH", decimals: 18 };
@@ -61,9 +63,10 @@ export function CoinRewards({ token, symbol, record }: { token: string; symbol: 
       const [share, pool] = await Promise.all([shareOf(record, token), poolKeyOf(token)]);
       // a furnace is asked only when the recipient is not a share: the two shapes are told apart by `burnBps`
       const furnace = share ? null : await furnaceOf(record, token);
+      const splitter = share || furnace ? null : await splitterOf(record.creatorRecipient);
       const keys = pool ? [pool.key.currency0, pool.key.currency1] : [NATIVE, token];
       const currencies = (await Promise.all(keys.map((k) => currencyOf(k, token, symbol)))) as unknown as readonly [Currency, Currency];
-      return { share, furnace, pool, currencies };
+      return { share, furnace, splitter, pool, currencies };
     })().then(
       (v) => live && setView(v),
       (e: unknown) => live && setView({ problem: messageOf(e) }),
@@ -78,6 +81,8 @@ export function CoinRewards({ token, symbol, record }: { token: string; symbol: 
   // harvesting is automated on chain (the harvest workflow); the page shows what was burnt, and the treasury's buyback lives in its Wallet window
   if (view.furnace) return <CoinBurns token={token} symbol={symbol} furnace={view.furnace} />;
   const mine = me !== null && me.toLowerCase() === record.creatorRecipient.toLowerCase();
+  if (view.splitter)
+    return <SplitView symbol={symbol} splitter={view.splitter} currencies={view.currencies} keys={view.pool ? [view.pool.key.currency0, view.pool.key.currency1] : [NATIVE, token]} onDone={() => setFresh((n) => n + 1)} />;
   return (
     <fieldset className="group">
       <legend>{view.share ? `Stake ${symbol}, earn its fees` : "Where the 80% goes"}</legend>
@@ -268,6 +273,8 @@ function Redirect({ token, record, me, provider, onDone }: { token: string; reco
       ) : null}
       {problem ? <p className="tx__warn">{problem}</p> : null}
       <TxStepList states={steps.states} label="Fee recipient progress" />
+      <hr />
+      <SplitForm token={token} record={record} me={me} provider={provider} onDone={onDone} />
     </div>
   );
 }

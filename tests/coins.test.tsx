@@ -607,6 +607,7 @@ describe("the Coins window", () => {
       feeBps: 100,
       opening: null,
       referrer: null,
+      routes: null,
       price: null,
       mcapInQuote: null,
       trades: 0,
@@ -675,6 +676,7 @@ describe("the Coins window", () => {
           feeBps: 100,
           opening: null,
           referrer: null,
+          build: { burnBps: 3000, rewardsBps: 0, walletBps: 0 },
           trades: 1,
           trades24h: 1,
           volume: 1,
@@ -710,6 +712,8 @@ describe("the Coins window", () => {
       });
       const m2 = mount("/?do=coins");
       await waitFor(() => expect(screen.getByLabelText("Coins", { selector: "ul" })).toHaveTextContent("test (test)"));
+      // a v4 coin's burn route, from the index, as a pill beside its fee
+      expect(screen.getByLabelText("Coins", { selector: "ul" })).toHaveTextContent("burn 24%");
       m2.unmount();
 
       net({

@@ -18,7 +18,7 @@ import { listFee, versionOf, type Listed } from "@/features/panels/CoinsPanel";
 import { BaseLaunch, openingText } from "@/features/panels/BaseLaunch";
 import { applyLaunches, applyReferrals, applySwaps, coinDetail, emptyState, snapshot, SWAP_TOPIC, syncOnce, type Rpc } from "@/server/indexer";
 import { parseCoinPage, parseIndex } from "@/adapters/http/indexer";
-import { isApprovedReferrer, LAUNCHED_TOPIC, REFERRED_TOPIC, referrerOf, v3ReferrerOf } from "@/skills/launchpad";
+import { isApprovedReferrer, BURNT_TOPIC, LAUNCH_TERMS_TOPIC, LAUNCHED_TOPIC, REFERRED_TOPIC, referrerOf, v3ReferrerOf } from "@/skills/launchpad";
 import { toChecksumAddress } from "@/lib/address";
 import { BLOCKSCOUT } from "@/skills/blockscout";
 import { STOCKS_PATH } from "@/server/stocks";
@@ -709,7 +709,7 @@ describe("a referred v3 coin", () => {
     state.syncedTo = 0x0f;
     const r = await syncOnce(state, rpc, { number: 0x10, timestamp: OPENED }, 1);
     expect(r.launches).toBe(1);
-    expect(asked).toEqual([[LAUNCHED_TOPIC, REFERRED_TOPIC]]);
+    expect(asked).toEqual([[LAUNCHED_TOPIC, REFERRED_TOPIC, LAUNCH_TERMS_TOPIC, BURNT_TOPIC]]);
     expect(applyReferrals(state, [referred])).toBe(0);
     expect(snapshot(state, OPENED).coins[0]!.referrer).toBe(REFERRER);
     expect(parseIndex(JSON.parse(JSON.stringify(snapshot(state, OPENED)))).coins[0]!.referrer).toBe(REFERRER);

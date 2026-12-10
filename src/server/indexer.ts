@@ -1,11 +1,11 @@
-import { decodeAbiParameters, decodeFunctionResult, encodeFunctionData, erc20Abi } from "viem";
+import { decodeAbiParameters, decodeFunctionResult, encodeFunctionData, erc20Abi, parseAbiParameters } from "viem";
 import { BASE, UNISWAP_V4_POOL_MANAGER } from "@/config/chain";
 import { DYNAMIC_FEE_FLAG, LAUNCH_HOOK_ABI, LAUNCHPAD_ABI, LAUNCHPAD_EXPECTS } from "@/config/launchpad";
 import { toChecksumAddress } from "@/lib/address";
 import { messageOf } from "@/lib/errors";
 import { keccak256, toHex, utf8 } from "@/lib/keccak";
 import { factories,
- isV3, LAUNCHED_TOPIC, poolIdOf, quotePerToken, REFERRED_TOPIC } from "@/skills/launchpad";
+ BURNT_TOPIC, isHooked, LAUNCH_TERMS_TOPIC, LAUNCHED_TOPIC, poolIdOf, quotePerToken, REFERRED_TOPIC } from "@/skills/launchpad";
 import { timeOf } from "@/skills/blocktime";
 import { rpcOn } from "@/skills/http";
 import { isObj, listOf, strOf } from "@/skills/json";
@@ -126,10 +126,14 @@ export type IndexState = {
   readonly quotes: Map<string, { readonly symbol: string; readonly decimals: number }>;
   /** token (lowercase) → its referrer, from v3's `Referred` logs (read with the launches) */
   readonly referrers: Map<string, string>;
+  /** token (lowercase) → v4's fee builder, from its `LaunchTerms` log */
+  readonly builds: Map<string, Build>;
+  /** token (lowercase) → what its burn route has bought back and burnt, summed from `Burnt` logs */
+  readonly burns: Map<string, Burns>;
 };
 
 export function emptyState(): IndexState {
-  return { syncedTo: FIRST_BLOCK - 1, coins: new Map(), swaps: new Map(), traders: new Map(), quotes: new Map(), referrers: new Map() };
+  return { syncedTo: FIRST_BLOCK - 1, coins: new Map(), swaps: new Map(), traders: new Map(), quotes: new Map(), referrers: new Map(), builds: new Map(), burns: new Map() };
 }
 
 const address = (topic: string) => toChecksumAddress(`0x${topic.slice(-40)}`);
@@ -161,6 +165,69 @@ export function applyLaunches(state: IndexState, logs: unknown, clock: Clock): n
       detail: null,
     });
     added++;
+  }
+  return added;
+}
+
+/** v4's fee builder for one coin, as `launch` fixed it (bps of the creator's 80% for the routes). */
+export type Build = {
+  readonly tieredSells: boolean;
+  readonly limitBps: number;
+  readonly limitSecs: number;
+  readonly burnBps: number;
+  readonly rewardsBps: number;
+  readonly walletBps: number;
+  readonly rewards: string | null;
+  readonly wallet: string | null;
+};
+
+/** Buybacks burnt by a v4 coin's burn route: exact base units as strings, and how many. */
+export type Burns = { readonly quoteIn: string; readonly tokens: string; readonly count: number; readonly seen: readonly string[] };
+
+const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
+
+/**
+ * v4's `LaunchTerms` and `Burnt` logs. Only the factories' own logs are asked for. A `Burnt` log is
+ * counted once by its transaction and log index, so a chunk read twice never doubles the total.
+ */
+export function applyBuilds(state: IndexState, logs: unknown): number {
+  let added = 0;
+  for (const log of listOf(logs)) {
+    if (!isObj(log)) continue;
+    const topics = topicsOf(log);
+    const data = typeof log.data === "string" ? (log.data as `0x${string}`) : null;
+    if (topics.length !== 2 || data === null) continue;
+    const token = address(topics[1]!).toLowerCase();
+    if (topics[0] === LAUNCH_TERMS_TOPIC) {
+      if (state.builds.has(token)) continue;
+      const [t, r] = decodeAbiParameters(
+        parseAbiParameters("(uint24,uint24,uint16,bool,uint16,uint32), (uint16,uint16,uint16,address,address)"),
+        data,
+      );
+      state.builds.set(token, {
+        tieredSells: t[3],
+        limitBps: t[4],
+        limitSecs: t[5],
+        burnBps: r[0],
+        rewardsBps: r[1],
+        walletBps: r[2],
+        rewards: r[3] === ZERO_ADDR ? null : toChecksumAddress(r[3]),
+        wallet: r[4] === ZERO_ADDR ? null : toChecksumAddress(r[4]),
+      });
+      added++;
+    } else if (topics[0] === BURNT_TOPIC) {
+      const id = `${String(log.transactionHash)}:${String(log.logIndex)}`;
+      const was = state.burns.get(token) ?? { quoteIn: "0", tokens: "0", count: 0, seen: [] };
+      if (was.seen.includes(id)) continue;
+      const [quoteIn, tokens] = decodeAbiParameters(parseAbiParameters("uint256, uint256"), data);
+      state.burns.set(token, {
+        quoteIn: (BigInt(was.quoteIn) + quoteIn).toString(),
+        tokens: (BigInt(was.tokens) + tokens).toString(),
+        count: was.count + 1,
+        seen: [...was.seen, id],
+      });
+      added++;
+    }
   }
   return added;
 }
@@ -234,6 +301,10 @@ export type CoinRow = {
   readonly opening: { readonly fromBps: number; readonly seconds: number } | null;
   /** v3: the approved referrer recorded at launch (fees split 80 / 5 / ~15) — `null` for none, and on v1/v2 */
   readonly referrer: string | null;
+  /** v4: the fee builder fixed at launch — `null` on v1..v3 and while its log is unread */
+  readonly build: Build | null;
+  /** v4: what its burn route has bought back and burnt — `null` when nothing has been burnt that way */
+  readonly burnt: { readonly quoteIn: string; readonly tokens: string; readonly count: number } | null;
   /** whole quote units per whole token, at the LAST trade — null before the first one or the details */
   readonly price: number | null;
   readonly tick: number | null;
@@ -306,6 +377,8 @@ export function activityOf(state: IndexState, now: number): ActivityRow[] {
   return rows.sort((a, b) => b.at - a.at || a.tx.localeCompare(b.tx)).slice(0, ACTIVITY_SHOWN);
 }
 
+const burntOf = (b: Burns | undefined) => (b ? { quoteIn: b.quoteIn, tokens: b.tokens, count: b.count } : null);
+
 function rowOf(state: IndexState, coin: Coin, now: number): CoinRow {
   const swaps = [...(state.swaps.get(coin.poolId) ?? [])].sort((a, b) => a.block - b.block || a.key.localeCompare(b.key));
   const recent = swaps.filter((s) => s.at > now - DAY && s.at <= now);
@@ -331,9 +404,11 @@ function rowOf(state: IndexState, coin: Coin, now: number): CoinRow {
     quote: d?.quote ?? null,
     quoteSymbol: d?.quoteSymbol ?? null,
     quoteDecimals: d?.quoteDecimals ?? null,
-    feeBps: d ? d.fee / 100 : isV3(coin.factory) ? null : LAUNCHPAD_EXPECTS.lpFee / 100,
+    feeBps: d ? d.fee / 100 : isHooked(coin.factory) ? null : LAUNCHPAD_EXPECTS.lpFee / 100,
     opening: d?.opening ? { fromBps: d.opening.startFee / 100, seconds: d.opening.window } : null,
     referrer: state.referrers.get(coin.token.toLowerCase()) ?? null,
+    build: state.builds.get(coin.token.toLowerCase()) ?? null,
+    burnt: burntOf(state.burns.get(coin.token.toLowerCase())),
     price,
     tick: last?.tick ?? null,
     mcapInQuote: price === null ? null : price * Number(LAUNCHPAD_EXPECTS.supply / 10n ** 18n),
@@ -584,7 +659,7 @@ export async function syncOnce(state: IndexState, rpc: Rpc, head: Head, maxChunk
       }
       // launches and v3's referrals in one request per chunk (topic0 an OR-list); apply contiguously in block order
       const launchSettled = await Promise.allSettled(
-        ranges.map((r) => rpc("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC]], fromBlock: hex(r.from), toBlock: hex(r.to) }])),
+        ranges.map((r) => rpc("eth_getLogs", [{ address: factories(), topics: [[LAUNCHED_TOPIC, REFERRED_TOPIC, LAUNCH_TERMS_TOPIC, BURNT_TOPIC]], fromBlock: hex(r.from), toBlock: hex(r.to) }])),
       );
       const okRanges: { readonly from: number; readonly to: number }[] = [];
       let waveErr: unknown = null;
@@ -596,6 +671,7 @@ export async function syncOnce(state: IndexState, rpc: Rpc, head: Head, maxChunk
         }
         launches += applyLaunches(state, res.value, clock);
         applyReferrals(state, res.value);
+        applyBuilds(state, res.value);
         okRanges.push(ranges[i]!);
       }
       const ids = [...state.coins.keys()];

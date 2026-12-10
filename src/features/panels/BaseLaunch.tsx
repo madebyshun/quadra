@@ -10,6 +10,7 @@ import {
   launchFactory,
   launchPairs,
   launchTx,
+  launchTxV4,
   LAUNCH_FEES,
   metadataProblem,
   newSalt,
@@ -41,6 +42,8 @@ import { ReportView } from "@/features/panels/ReportView";
 import { TxStepList, useTxSteps, type Step } from "@/features/panels/TxSteps";
 import { useOpenWindow } from "@/features/openWindow";
 import { RESTRICTED_TEXT, useStocksClosed } from "@/lib/region";
+import { choiceOf, describe, draftOf, type Draft, type Routes, type Terms } from "@/lib/feeBuilder";
+import { FeeBuilder } from "@/features/panels/FeeBuilder";
 
 /**
  * Launch a coin on this app's own launchpad on Base (`contracts/src/LaunchFactory.sol`), paired with
@@ -103,6 +106,8 @@ type Review = {
   readonly firstBuy: bigint;
   /** v3 only: the coin's chosen fee, and the opening READ from the factory's hook at Review */
   readonly v3?: { readonly fee: LaunchFee; readonly opening: Opening };
+  /** v4 only: the fee builder's terms and routes, frozen by the launch */
+  readonly v4?: { readonly terms: Terms; readonly routes: Routes };
 };
 
 /** v3's opening protection in words, in the hook's own numbers — never the deploy script's defaults assumed. */
@@ -162,7 +167,7 @@ export function reviewReport(m: Metadata, review: Review, creator: string): Repo
   const stock = kind === "stock";
   const nonEth = kind !== "eth";
   const opening = openingValue(pair.startTick, pair.decimals);
-  const fee = review.v3 ? feePercent(review.v3.fee) : "1%";
+  const fee = review.v4 ? feePercent(review.v4.terms.fee) : review.v3 ? feePercent(review.v3.fee) : "1%";
   const pairedLabel =
     kind === "eth"
       ? "ETH"
@@ -175,11 +180,12 @@ export function reviewReport(m: Metadata, review: Review, creator: string): Repo
       row("Token address", `${review.token} (predicted — it exists once the launch confirms)`),
       row("Supply", `${SUPPLY_WORDS} ${m.symbol.trim()}, fixed — no admin, nobody can mint, pause or seize`, { tone: "ok" }),
       row("Paired with", pairedLabel, nonEth ? { href: explorer.token(pair.address) } : {}),
-      row("Pool", `Uniswap v4, ${m.symbol.trim()}/${pair.symbol}, ${fee} fee on every trade${review.v3 ? " — your choice" : ""}`),
+      row("Pool", `Uniswap v4, ${m.symbol.trim()}/${pair.symbol}, ${fee} fee on every trade${review.v3 || review.v4 ? " — your choice" : ""}`),
+      ...(review.v4 ? [row("Fee builder", describe(review.v4.terms, review.v4.routes).join("; "), { tone: "ok" as const })] : []),
       ...(review.v3 ? [row("Opening protection", openingText(review.v3.fee, review.v3.opening), { tone: "ok" as const })] : []),
       row("Opening value", `the whole supply ≈ ${opening.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${pair.symbol} at the first price — read from the launchpad`),
       row("Liquidity", "the whole supply, locked in the launchpad forever — it has no function that removes it", { tone: "ok" }),
-      row("Fees", `80% of every trade's fee to you, 20% to this app, paid in ${pair.symbol} and the coin — collect them any time`),
+      row("Fees", review.v4 ? `frozen at launch as above — collect them any time, paid in ${pair.symbol} and the coin` : `80% of every trade's fee to you, 20% to this app, paid in ${pair.symbol} and the coin — collect them any time`),
       row(
         "First buy",
         review.firstBuy === 0n
@@ -192,7 +198,9 @@ export function reviewReport(m: Metadata, review: Review, creator: string): Repo
     ],
     notes: [
       "Public: the token, your address as its creator and every trade are visible on Base to anyone.",
-      review.v3
+      review.v4
+        ? "Checked on the chain just now: the launchpad's supply, split, fee address, its hook and this pair's opening price. Your terms were checked the contract's way, and the hook checks them again at launch."
+        : review.v3
         ? "Checked on the chain just now: the launchpad's supply, its two fees, split, fee address, its hook's opening and this pair's opening price."
         : "Checked on the chain just now: the launchpad's supply, fee, split, fee address and this pair's opening price.",
       ...(stock
@@ -225,6 +233,7 @@ export function BaseLaunch() {
   }, [requestedPair]);
   const [firstBuy, setFirstBuy] = useState("");
   const [fee, setFee] = useState<LaunchFee>(LAUNCH_FEES[0]);
+  const [draft, setDraft] = useState<Draft>(() => draftOf("creator"));
   const [pqBackup, setPqBackup] = useState<PqBackup | null>(null);
   const [pqSaved, setPqSaved] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
@@ -247,6 +256,7 @@ export function BaseLaunch() {
   const pair = (closed ? undefined : pairs.pairs.find((p) => p.address === pairAt)) ?? ETH_PAIR_FALLBACK;
   const buy = readFirstBuy(firstBuy, pair.decimals);
   const anyFactory = factories().length > 0;
+  const choice = version === 4 ? choiceOf(draft, (text, what) => toChecksumAddress(assertChecksummedAddress(text, what))) : null;
 
   /** The pairs the factory has enabled, read when the window opens. */
   useEffect(() => {
@@ -335,7 +345,7 @@ export function BaseLaunch() {
         ? "Connect a wallet first"
         : pqBackup && !pqSaved
           ? "Download the PQ backup file first"
-          : (metadataProblem(meta) ?? ("problem" in buy ? buy.problem : null));
+          : (metadataProblem(meta) ?? ("problem" in buy ? buy.problem : choice && "problem" in choice ? `Fee builder: ${choice.problem}` : null));
 
   const onReview = async () => {
     setBusy(true);
@@ -362,7 +372,7 @@ export function BaseLaunch() {
         if (raw > held) throw new Error(`Not enough ${asked.symbol}: the first buy needs ${tokenAmount(raw, asked.decimals, 8)} and this wallet holds ${tokenAmount(held, asked.decimals, 8)}.`);
       }
       const salt = newSalt();
-      const v3 = check.opening ? { v3: { fee: chosen, opening: check.opening } } : {};
+      const v3 = choice && !("problem" in choice) ? { v4: choice } : check.opening ? { v3: { fee: chosen, opening: check.opening } } : {};
       setReview({ factory, salt, token: await predictToken(factory, ready!.account, salt), pair: fresh, firstBuy: raw, ...v3 });
     } catch (e) {
       setError(messageOf(e));
@@ -378,7 +388,7 @@ export function BaseLaunch() {
         : [];
     const receipts = await steps.run(signingProvider(), ready!.account, [
       ...approve,
-      { label: `Launch ${meta.symbol.trim()} on ${BASE.name}, paired with ${r.pair.symbol}`, build: () => launchTx(r.factory, meta, r.salt, r.pair, r.firstBuy, r.v3?.fee) },
+      { label: `Launch ${meta.symbol.trim()} on ${BASE.name}, paired with ${r.pair.symbol}`, build: () => (r.v4 ? launchTxV4(r.factory, meta, r.salt, r.pair, r.firstBuy, r.v4.terms, r.v4.routes) : launchTx(r.factory, meta, r.salt, r.pair, r.firstBuy, r.v3?.fee)) },
     ]);
     if (receipts !== null) {
       const launched = launchedIn(receipts.at(-1)!, r.factory);
@@ -511,7 +521,15 @@ export function BaseLaunch() {
               />
               <span className="unit">{pair.symbol}</span>
             </label>
-            {version === 3 ? (
+            {version === 4 ? (
+              <FeeBuilder
+                draft={draft}
+                onChange={(d) => {
+                  setDraft(d);
+                  changed();
+                }}
+              />
+            ) : version === 3 ? (
               <div className="group__row" role="group" aria-label="Fee">
                 <span>Fee</span>
                 <span className="row">
@@ -571,9 +589,8 @@ export function BaseLaunch() {
               <p className="dim">Base crypto &amp; ecosystem pairs (USDC, cbBTC, AERO, {BRAND.ticker.replace("$", "")}) and more stocks appear here once enabled on the factory via setQuote.</p>
             ) : null}
             <p className="dim">
-              {SUPPLY_WORDS} tokens, all of it in a Uniswap v4 pool against {pair.symbol} that nobody can pull. You earn 80% of the {version === 3 ? feePercent(fee) : "1%"} fee
-              on every trade. The first buy happens in the launch itself, before any bot can see the pool.
-              {version === 3 ? " In the first seconds the fee starts far higher, so a sniper pays most of it." : null}
+              {SUPPLY_WORDS} tokens, all of it in a Uniswap v4 pool against {pair.symbol} that nobody can pull. {version === 4 ? "The fee builder above sets the fee and where it goes." : <>You earn 80% of the {version === 3 ? feePercent(fee) : "1%"} fee on every trade.</>} The first buy happens in the launch itself, before any bot can see the pool.
+              {version === 3 || (version === 4 && draft.terms.window > 0) ? " In the first seconds the fee starts far higher, so a sniper pays most of it." : null}
               {pairKind(pair.address) === "stock" ? ` ${STOCK_PAIR_PRICE_NOTE}` : null}
             </p>
           </fieldset>
@@ -605,7 +622,7 @@ export function BaseLaunch() {
             <dt>Supply</dt>
             <dd>{SUPPLY_WORDS}</dd>
             <dt>Fee</dt>
-            <dd>{version === 3 ? `${feePercent(fee)} (80% to you)` : "1% (80% to you)"}</dd>
+            <dd>{version === 4 ? `${feePercent(draft.terms.fee)}, frozen` : version === 3 ? `${feePercent(fee)} (80% to you)` : "1% (80% to you)"}</dd>
             <dt>First buy</dt>
             <dd>{firstBuy.trim() ? `${firstBuy.trim()} ${pair.symbol}` : "none"}</dd>
             <dt>Liquidity</dt>

@@ -102,6 +102,63 @@ export const LAUNCHPAD_V3_EXPECTS = {
   window: 15,
 } as const;
 
+/**
+ * Version 4, the fee builder (`contracts/src/LaunchFactoryV4.sol` + `LaunchHookV4.sol`), held to the
+ * Solidity like v3. A launcher chooses, once and for good: the fee (0.5%..5% in 0.25% steps), an opening
+ * fee that falls to it, tiered sells (2x above 0.5% of the supply, 3x above 1%), a per-buy launch limit,
+ * and where the creator side of every fee goes (burn / rewards / a wallet / the creator). Nothing can
+ * change them later. Protocol 20% and referrers exactly as v3.
+ */
+const TERMS = "(uint24 fee, uint24 openingFee, uint16 window, bool tieredSells, uint16 limitBps, uint32 limitSecs)";
+const ROUTES = "(uint16 burnBps, uint16 rewardsBps, uint16 walletBps, address rewards, address wallet)";
+export const LAUNCHPAD_V4_ABI = parseAbi([
+  `function launch((string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn, address referrer, ${TERMS} terms, ${ROUTES} routes) p) payable returns (address token)`,
+  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
+  "function burn(address token, uint256 quoteIn, uint256 minOut) returns (uint256 tokens)",
+  "function burnable(address token) view returns (uint256)",
+  `function routesOf(address token) view returns (${ROUTES})`,
+  `function checkRoutes(${ROUTES} r) pure`,
+  "function predictToken(address caller, bytes32 salt) view returns (address)",
+  "function TOTAL_SUPPLY() view returns (uint256)",
+  "function TICK_SPACING() view returns (int24)",
+  "function CREATOR_SHARE_BPS() view returns (uint16)",
+  "function REFERRER_SHARE_BPS() view returns (uint16)",
+  "function approvedReferrers(address referrer) view returns (bool)",
+  "function referrerOf(address token) view returns (address)",
+  "function hook() view returns (address)",
+  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
+  "function protocolRecipient() view returns (address)",
+  "function launches(address token) view returns ((address creator, address creatorRecipient, (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key))",
+  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)",
+  `event LaunchTerms(address indexed token, ${TERMS} terms, ${ROUTES} routes)`,
+  "event Burnt(address indexed token, uint256 quoteIn, uint256 tokens)",
+  "event Referred(address indexed token, address indexed referrer)",
+]);
+
+/** The v4 hook (`contracts/src/LaunchHookV4.sol`): each coin's terms, and nothing that moves money. */
+export const LAUNCH_HOOK_V4_ABI = parseAbi([
+  "function factory() view returns (address)",
+  "function supply() view returns (uint256)",
+  `function check(${TERMS} t) pure`,
+  `function pools(bytes32 id) view returns ((${TERMS} terms, uint40 openedAt, bool tokenIs1))`,
+  "function currentFee(bytes32 id) view returns (uint24)",
+  "function feeFor(bytes32 id, bool zeroForOne, int256 amountSpecified) view returns (uint24)",
+]);
+
+/** v4's bounds, as `LaunchHookV4` and `LaunchFactoryV4` enforce them. */
+export const LAUNCHPAD_V4_LIMITS = {
+  feeMin: 5_000,
+  feeMax: 50_000,
+  feeStep: 2_500,
+  openingMax: 500_000,
+  windowMax: 120,
+  limitMinBps: 10,
+  limitMaxBps: 500,
+  limitMaxSecs: 3_600,
+  tier1Bps: 50,
+  tier2Bps: 100,
+} as const;
+
 /** v4-core's `LPFeeLibrary.DYNAMIC_FEE_FLAG`: a pool key's fee when its hook sets every swap's fee — every v3 pool. */
 export const DYNAMIC_FEE_FLAG = 0x800000;
 

@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { decodeAbiParameters, encodeAbiParameters, keccak256, parseAbiParameters, toBytes } from "viem";
-import { LAUNCHED_TOPIC, REFERRED_TOPIC } from "@/skills/launchpad";
+import { BURNT_TOPIC, LAUNCH_TERMS_TOPIC, LAUNCHED_TOPIC, REFERRED_TOPIC } from "@/skills/launchpad";
 import {
   applyLaunches,
   activityOf,
@@ -91,7 +91,7 @@ function fakeNode(over: { fail?: (method: string, params: readonly unknown[]) =>
       const inRange = (l: Log) => Number(l.blockNumber) >= Number(f.fromBlock) && Number(l.blockNumber) <= Number(f.toBlock);
       if (Array.isArray(f.address)) {
         expect(f.address.map((a) => a.toLowerCase()).sort()).toEqual([COINS.v1, COINS.v2].map((a) => a.toLowerCase()).sort());
-        expect(f.topics).toEqual([[LAUNCHED_TOPIC, REFERRED_TOPIC]]);
+        expect(f.topics).toEqual([[LAUNCHED_TOPIC, REFERRED_TOPIC, LAUNCH_TERMS_TOPIC, BURNT_TOPIC]]);
         return LAUNCH_LOGS.filter(inRange);
       }
       expect(f.address.toLowerCase()).toBe(PM);

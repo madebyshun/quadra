@@ -5,19 +5,19 @@ var __esm = (fn, res) => function __init() {
   return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
 };
 
-// node_modules/viem/node_modules/abitype/dist/esm/version.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/version.js
 var version;
 var init_version = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/version.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/version.js"() {
     "use strict";
     version = "1.2.3";
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/errors.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/errors.js
 var BaseError;
 var init_errors = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/errors.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/errors.js"() {
     "use strict";
     init_version();
     BaseError = class _BaseError extends Error {
@@ -74,14 +74,14 @@ var init_errors = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/regex.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/regex.js
 function execTyped(regex, string) {
   const match = regex.exec(string);
   return match?.groups;
 }
 var bytesRegex, integerRegex, isTupleRegex;
 var init_regex = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/regex.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/regex.js"() {
     "use strict";
     bytesRegex = /^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/;
     integerRegex = /^u?int(8|16|24|32|40|48|56|64|72|80|88|96|104|112|120|128|136|144|152|160|168|176|184|192|200|208|216|224|232|240|248|256)?$/;
@@ -89,7 +89,7 @@ var init_regex = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameter.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameter.js
 function formatAbiParameter(abiParameter) {
   let type = abiParameter.type;
   if (tupleRegex.test(abiParameter.type) && "components" in abiParameter) {
@@ -116,14 +116,14 @@ function formatAbiParameter(abiParameter) {
 }
 var tupleRegex;
 var init_formatAbiParameter = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameter.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameter.js"() {
     "use strict";
     init_regex();
     tupleRegex = /^tuple(?<array>(\[(\d*)\])*)$/;
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameters.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameters.js
 function formatAbiParameters(abiParameters) {
   let params = "";
   const length = abiParameters.length;
@@ -136,13 +136,13 @@ function formatAbiParameters(abiParameters) {
   return params;
 }
 var init_formatAbiParameters = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameters.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiParameters.js"() {
     "use strict";
     init_formatAbiParameter();
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiItem.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiItem.js
 function formatAbiItem(abiItem) {
   if (abiItem.type === "function")
     return `function ${abiItem.name}(${formatAbiParameters(abiItem.inputs)})${abiItem.stateMutability && abiItem.stateMutability !== "nonpayable" ? ` ${abiItem.stateMutability}` : ""}${abiItem.outputs?.length ? ` returns (${formatAbiParameters(abiItem.outputs)})` : ""}`;
@@ -157,13 +157,13 @@ function formatAbiItem(abiItem) {
   return "receive() external payable";
 }
 var init_formatAbiItem = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiItem.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/formatAbiItem.js"() {
     "use strict";
     init_formatAbiParameters();
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/signatures.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/signatures.js
 function isErrorSignature(signature) {
   return errorSignatureRegex.test(signature);
 }
@@ -205,7 +205,7 @@ function isReceiveSignature(signature) {
 }
 var errorSignatureRegex, eventSignatureRegex, functionSignatureRegex, structSignatureRegex, constructorSignatureRegex, fallbackSignatureRegex, receiveSignatureRegex, modifiers, eventModifiers, functionModifiers;
 var init_signatures = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/signatures.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/signatures.js"() {
     "use strict";
     init_regex();
     errorSignatureRegex = /^error (?<name>[a-zA-Z$_][a-zA-Z0-9$_]*)\((?<parameters>.*?)\)$/;
@@ -230,10 +230,10 @@ var init_signatures = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiItem.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiItem.js
 var UnknownTypeError, UnknownSolidityTypeError;
 var init_abiItem = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiItem.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiItem.js"() {
     "use strict";
     init_errors();
     UnknownTypeError = class extends BaseError {
@@ -267,10 +267,10 @@ var init_abiItem = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiParameter.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiParameter.js
 var InvalidAbiParametersError, InvalidParameterError, SolidityProtectedKeywordError, InvalidModifierError, InvalidFunctionModifierError, InvalidAbiTypeParameterError;
 var init_abiParameter = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiParameter.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/abiParameter.js"() {
     "use strict";
     init_errors();
     InvalidAbiParametersError = class extends BaseError {
@@ -366,10 +366,10 @@ var init_abiParameter = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/signature.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/signature.js
 var InvalidSignatureError, UnknownSignatureError, InvalidStructSignatureError;
 var init_signature = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/signature.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/signature.js"() {
     "use strict";
     init_errors();
     InvalidSignatureError = class extends BaseError {
@@ -415,10 +415,10 @@ var init_signature = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/struct.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/struct.js
 var CircularReferenceError;
 var init_struct = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/struct.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/struct.js"() {
     "use strict";
     init_errors();
     CircularReferenceError = class extends BaseError {
@@ -437,10 +437,10 @@ var init_struct = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/splitParameters.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/splitParameters.js
 var InvalidParenthesisError;
 var init_splitParameters = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/splitParameters.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/errors/splitParameters.js"() {
     "use strict";
     init_errors();
     InvalidParenthesisError = class extends BaseError {
@@ -462,7 +462,7 @@ var init_splitParameters = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/cache.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/cache.js
 function getParameterCacheKey(param, type, structs) {
   let structKey = "";
   if (structs)
@@ -481,7 +481,7 @@ function getParameterCacheKey(param, type, structs) {
 }
 var parameterCache;
 var init_cache = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/cache.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/cache.js"() {
     "use strict";
     parameterCache = /* @__PURE__ */ new Map([
       // Unnamed
@@ -540,7 +540,7 @@ var init_cache = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/utils.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/utils.js
 function parseSignature(signature, structs = {}) {
   if (isFunctionSignature(signature))
     return parseFunctionSignature(signature, structs);
@@ -736,7 +736,7 @@ function isValidDataLocation(type, isArray) {
 }
 var abiParameterWithoutTupleRegex, abiParameterWithTupleRegex, dynamicIntegerRegex, protectedKeywordsRegex;
 var init_utils = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/utils.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/utils.js"() {
     "use strict";
     init_regex();
     init_abiItem();
@@ -752,7 +752,7 @@ var init_utils = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/structs.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/structs.js
 function parseStructs(signatures) {
   const shallowStructs = {};
   const signaturesLength = signatures.length;
@@ -822,7 +822,7 @@ function resolveStructs(abiParameters = [], structs = {}, ancestors = /* @__PURE
 }
 var typeWithoutTupleRegex;
 var init_structs = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/structs.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/runtime/structs.js"() {
     "use strict";
     init_regex();
     init_abiItem();
@@ -835,7 +835,7 @@ var init_structs = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbi.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbi.js
 function parseAbi(signatures) {
   const structs = parseStructs(signatures);
   const abi = [];
@@ -849,7 +849,7 @@ function parseAbi(signatures) {
   return abi;
 }
 var init_parseAbi = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbi.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbi.js"() {
     "use strict";
     init_signatures();
     init_structs();
@@ -857,7 +857,7 @@ var init_parseAbi = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbiParameters.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbiParameters.js
 function parseAbiParameters(params) {
   const abiParameters = [];
   if (typeof params === "string") {
@@ -885,7 +885,7 @@ function parseAbiParameters(params) {
   return abiParameters;
 }
 var init_parseAbiParameters = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbiParameters.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/human-readable/parseAbiParameters.js"() {
     "use strict";
     init_abiParameter();
     init_signatures();
@@ -895,9 +895,9 @@ var init_parseAbiParameters = __esm({
   }
 });
 
-// node_modules/viem/node_modules/abitype/dist/esm/exports/index.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/exports/index.js
 var init_exports = __esm({
-  "node_modules/viem/node_modules/abitype/dist/esm/exports/index.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/abitype/dist/esm/exports/index.js"() {
     "use strict";
     init_formatAbiItem();
     init_parseAbi();
@@ -905,7 +905,7 @@ var init_exports = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/formatAbiItem.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/formatAbiItem.js
 function formatAbiItem2(abiItem, { includeName = false } = {}) {
   if (abiItem.type !== "function" && abiItem.type !== "event" && abiItem.type !== "error")
     throw new InvalidDefinitionTypeError(abiItem.type);
@@ -923,13 +923,13 @@ function formatAbiParam(param, { includeName }) {
   return param.type + (includeName && param.name ? ` ${param.name}` : "");
 }
 var init_formatAbiItem2 = __esm({
-  "node_modules/viem/_esm/utils/abi/formatAbiItem.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/formatAbiItem.js"() {
     "use strict";
     init_abi();
   }
 });
 
-// node_modules/viem/_esm/utils/data/isHex.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/isHex.js
 function isHex(value2, { strict = true } = {}) {
   if (!value2)
     return false;
@@ -938,34 +938,34 @@ function isHex(value2, { strict = true } = {}) {
   return strict ? /^0x[0-9a-fA-F]*$/.test(value2) : value2.startsWith("0x");
 }
 var init_isHex = __esm({
-  "node_modules/viem/_esm/utils/data/isHex.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/isHex.js"() {
     "use strict";
   }
 });
 
-// node_modules/viem/_esm/utils/data/size.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/size.js
 function size(value2) {
   if (isHex(value2, { strict: false }))
     return Math.ceil((value2.length - 2) / 2);
   return value2.length;
 }
 var init_size = __esm({
-  "node_modules/viem/_esm/utils/data/size.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/size.js"() {
     "use strict";
     init_isHex();
   }
 });
 
-// node_modules/viem/_esm/errors/version.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/version.js
 var version2;
 var init_version2 = __esm({
-  "node_modules/viem/_esm/errors/version.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/version.js"() {
     "use strict";
     version2 = "2.56.9";
   }
 });
 
-// node_modules/viem/_esm/errors/base.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/base.js
 function walk(err, fn) {
   if (fn?.(err))
     return err;
@@ -975,7 +975,7 @@ function walk(err, fn) {
 }
 var errorConfig, BaseError2;
 var init_base = __esm({
-  "node_modules/viem/_esm/errors/base.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/base.js"() {
     "use strict";
     init_version2();
     errorConfig = {
@@ -1056,10 +1056,10 @@ var init_base = __esm({
   }
 });
 
-// node_modules/viem/_esm/errors/abi.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/abi.js
 var AbiDecodingDataSizeTooSmallError, AbiDecodingZeroDataError, AbiEncodingArrayLengthMismatchError, AbiEncodingBytesSizeMismatchError, AbiEncodingLengthMismatchError, AbiFunctionNotFoundError, AbiFunctionOutputsNotFoundError, AbiFunctionSignatureNotFoundError, AbiItemAmbiguityError, BytesSizeMismatchError, InvalidAbiEncodingTypeError, InvalidAbiDecodingTypeError, InvalidArrayError, InvalidDefinitionTypeError, UnsupportedPackedAbiType;
 var init_abi = __esm({
-  "node_modules/viem/_esm/errors/abi.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/abi.js"() {
     "use strict";
     init_formatAbiItem2();
     init_size();
@@ -1224,10 +1224,10 @@ var init_abi = __esm({
   }
 });
 
-// node_modules/viem/_esm/errors/data.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/data.js
 var SliceOffsetOutOfBoundsError, SizeExceedsPaddingSizeError;
 var init_data = __esm({
-  "node_modules/viem/_esm/errors/data.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/data.js"() {
     "use strict";
     init_base();
     SliceOffsetOutOfBoundsError = class extends BaseError2 {
@@ -1243,7 +1243,7 @@ var init_data = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/data/pad.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/pad.js
 function pad(hexOrBytes, { dir, size: size2 = 32 } = {}) {
   if (typeof hexOrBytes === "string")
     return padHex(hexOrBytes, { dir, size: size2 });
@@ -1278,16 +1278,16 @@ function padBytes(bytes, { dir, size: size2 = 32 } = {}) {
   return paddedBytes;
 }
 var init_pad = __esm({
-  "node_modules/viem/_esm/utils/data/pad.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/pad.js"() {
     "use strict";
     init_data();
   }
 });
 
-// node_modules/viem/_esm/errors/encoding.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/encoding.js
 var IntegerOutOfRangeError, InvalidBytesBooleanError, SizeOverflowError;
 var init_encoding = __esm({
-  "node_modules/viem/_esm/errors/encoding.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/encoding.js"() {
     "use strict";
     init_base();
     IntegerOutOfRangeError = class extends BaseError2 {
@@ -1310,7 +1310,7 @@ var init_encoding = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/data/trim.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/trim.js
 function trim(hexOrBytes, { dir = "left" } = {}) {
   let data = typeof hexOrBytes === "string" ? hexOrBytes.replace("0x", "") : hexOrBytes;
   let sliceLength = 0;
@@ -1329,12 +1329,12 @@ function trim(hexOrBytes, { dir = "left" } = {}) {
   return data;
 }
 var init_trim = __esm({
-  "node_modules/viem/_esm/utils/data/trim.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/trim.js"() {
     "use strict";
   }
 });
 
-// node_modules/viem/_esm/utils/encoding/fromHex.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/fromHex.js
 function assertSize(hexOrBytes, { size: size2 }) {
   if (size(hexOrBytes) > size2)
     throw new SizeOverflowError({
@@ -1369,14 +1369,14 @@ function hexToNumber(hex2, opts = {}) {
   return number;
 }
 var init_fromHex = __esm({
-  "node_modules/viem/_esm/utils/encoding/fromHex.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/fromHex.js"() {
     "use strict";
     init_encoding();
     init_size();
   }
 });
 
-// node_modules/viem/_esm/utils/encoding/toHex.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/toHex.js
 function toHex(value2, opts = {}) {
   if (typeof value2 === "number" || typeof value2 === "bigint")
     return numberToHex(value2, opts);
@@ -1441,7 +1441,7 @@ function stringToHex(value_, opts = {}) {
 }
 var hexes, encoder;
 var init_toHex = __esm({
-  "node_modules/viem/_esm/utils/encoding/toHex.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/toHex.js"() {
     "use strict";
     init_encoding();
     init_pad();
@@ -1451,7 +1451,7 @@ var init_toHex = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/encoding/toBytes.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/toBytes.js
 function toBytes(value2, opts = {}) {
   if (typeof value2 === "number" || typeof value2 === "bigint")
     return numberToBytes(value2, opts);
@@ -1514,7 +1514,7 @@ function stringToBytes(value2, opts = {}) {
 }
 var encoder2, charCodeMap;
 var init_toBytes = __esm({
-  "node_modules/viem/_esm/utils/encoding/toBytes.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/toBytes.js"() {
     "use strict";
     init_base();
     init_isHex();
@@ -1533,7 +1533,7 @@ var init_toBytes = __esm({
   }
 });
 
-// node_modules/@noble/hashes/esm/_u64.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/@noble/hashes/esm/_u64.js
 function fromBig(n, le = false) {
   if (le)
     return { h: Number(n & U32_MASK64), l: Number(n >> _32n & U32_MASK64) };
@@ -1551,7 +1551,7 @@ function split(lst, le = false) {
 }
 var U32_MASK64, _32n, rotlSH, rotlSL, rotlBH, rotlBL;
 var init_u64 = __esm({
-  "node_modules/@noble/hashes/esm/_u64.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/@noble/hashes/esm/_u64.js"() {
     "use strict";
     U32_MASK64 = /* @__PURE__ */ BigInt(2 ** 32 - 1);
     _32n = /* @__PURE__ */ BigInt(32);
@@ -1562,7 +1562,7 @@ var init_u64 = __esm({
   }
 });
 
-// node_modules/@noble/hashes/esm/utils.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/@noble/hashes/esm/utils.js
 function isBytes(a) {
   return a instanceof Uint8Array || ArrayBuffer.isView(a) && a.constructor.name === "Uint8Array";
 }
@@ -1627,7 +1627,7 @@ function createHasher(hashCons) {
 }
 var isLE, swap32IfBE, Hash;
 var init_utils2 = __esm({
-  "node_modules/@noble/hashes/esm/utils.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/@noble/hashes/esm/utils.js"() {
     "use strict";
     isLE = /* @__PURE__ */ (() => new Uint8Array(new Uint32Array([287454020]).buffer)[0] === 68)();
     swap32IfBE = isLE ? (u) => u : byteSwap32;
@@ -1636,7 +1636,7 @@ var init_utils2 = __esm({
   }
 });
 
-// node_modules/@noble/hashes/esm/sha3.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/@noble/hashes/esm/sha3.js
 function keccakP(s, rounds = 24) {
   const B = new Uint32Array(5 * 2);
   for (let round = 24 - rounds; round < 24; round++) {
@@ -1679,7 +1679,7 @@ function keccakP(s, rounds = 24) {
 }
 var _0n, _1n, _2n, _7n, _256n, _0x71n, SHA3_PI, SHA3_ROTL, _SHA3_IOTA, IOTAS, SHA3_IOTA_H, SHA3_IOTA_L, rotlH, rotlL, Keccak, gen, keccak_256;
 var init_sha3 = __esm({
-  "node_modules/@noble/hashes/esm/sha3.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/@noble/hashes/esm/sha3.js"() {
     "use strict";
     init_u64();
     init_utils2();
@@ -1825,7 +1825,7 @@ var init_sha3 = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/hash/keccak256.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/keccak256.js
 function keccak256(value2, to_) {
   const to = to_ || "hex";
   const bytes = keccak_256(isHex(value2, { strict: false }) ? toBytes(value2) : value2);
@@ -1834,7 +1834,7 @@ function keccak256(value2, to_) {
   return toHex(bytes);
 }
 var init_keccak256 = __esm({
-  "node_modules/viem/_esm/utils/hash/keccak256.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/keccak256.js"() {
     "use strict";
     init_sha3();
     init_isHex();
@@ -1843,13 +1843,13 @@ var init_keccak256 = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/hash/hashSignature.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/hashSignature.js
 function hashSignature(sig) {
   return hash(sig);
 }
 var hash;
 var init_hashSignature = __esm({
-  "node_modules/viem/_esm/utils/hash/hashSignature.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/hashSignature.js"() {
     "use strict";
     init_toBytes();
     init_keccak256();
@@ -1857,7 +1857,7 @@ var init_hashSignature = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/hash/normalizeSignature.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/normalizeSignature.js
 function normalizeSignature(signature) {
   let active = true;
   let current = "";
@@ -1901,16 +1901,16 @@ function normalizeSignature(signature) {
   return result;
 }
 var init_normalizeSignature = __esm({
-  "node_modules/viem/_esm/utils/hash/normalizeSignature.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/normalizeSignature.js"() {
     "use strict";
     init_base();
   }
 });
 
-// node_modules/viem/_esm/utils/hash/toSignature.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toSignature.js
 var toSignature;
 var init_toSignature = __esm({
-  "node_modules/viem/_esm/utils/hash/toSignature.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toSignature.js"() {
     "use strict";
     init_exports();
     init_normalizeSignature();
@@ -1925,32 +1925,32 @@ var init_toSignature = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/hash/toSignatureHash.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toSignatureHash.js
 function toSignatureHash(fn) {
   return hashSignature(toSignature(fn));
 }
 var init_toSignatureHash = __esm({
-  "node_modules/viem/_esm/utils/hash/toSignatureHash.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toSignatureHash.js"() {
     "use strict";
     init_hashSignature();
     init_toSignature();
   }
 });
 
-// node_modules/viem/_esm/utils/hash/toEventSelector.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toEventSelector.js
 var toEventSelector;
 var init_toEventSelector = __esm({
-  "node_modules/viem/_esm/utils/hash/toEventSelector.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toEventSelector.js"() {
     "use strict";
     init_toSignatureHash();
     toEventSelector = toSignatureHash;
   }
 });
 
-// node_modules/viem/_esm/errors/address.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/address.js
 var InvalidAddressError;
 var init_address = __esm({
-  "node_modules/viem/_esm/errors/address.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/address.js"() {
     "use strict";
     init_base();
     InvalidAddressError = class extends BaseError2 {
@@ -1967,10 +1967,10 @@ var init_address = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/lru.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/lru.js
 var LruMap;
 var init_lru = __esm({
-  "node_modules/viem/_esm/utils/lru.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/lru.js"() {
     "use strict";
     LruMap = class extends Map {
       constructor(size2) {
@@ -2006,7 +2006,7 @@ var init_lru = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/address/getAddress.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/address/getAddress.js
 function checksumAddress(address_, chainId) {
   if (checksumAddressCache.has(`${address_}.${chainId}`))
     return checksumAddressCache.get(`${address_}.${chainId}`);
@@ -2027,7 +2027,7 @@ function checksumAddress(address_, chainId) {
 }
 var checksumAddressCache;
 var init_getAddress = __esm({
-  "node_modules/viem/_esm/utils/address/getAddress.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/address/getAddress.js"() {
     "use strict";
     init_toBytes();
     init_keccak256();
@@ -2036,7 +2036,7 @@ var init_getAddress = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/address/isAddress.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/address/isAddress.js
 function isAddress(address, options) {
   const { strict = true } = options ?? {};
   const cacheKey = `${address}.${strict}`;
@@ -2056,7 +2056,7 @@ function isAddress(address, options) {
 }
 var addressRegex, isAddressCache;
 var init_isAddress = __esm({
-  "node_modules/viem/_esm/utils/address/isAddress.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/address/isAddress.js"() {
     "use strict";
     init_lru();
     init_getAddress();
@@ -2065,7 +2065,7 @@ var init_isAddress = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/data/concat.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/concat.js
 function concat(values) {
   if (typeof values[0] === "string")
     return concatHex(values);
@@ -2088,12 +2088,12 @@ function concatHex(values) {
   return `0x${values.reduce((acc, x) => acc + x.replace("0x", ""), "")}`;
 }
 var init_concat = __esm({
-  "node_modules/viem/_esm/utils/data/concat.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/concat.js"() {
     "use strict";
   }
 });
 
-// node_modules/viem/_esm/utils/data/slice.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/slice.js
 function slice(value2, start, end, { strict } = {}) {
   if (isHex(value2, { strict: false }))
     return sliceHex(value2, start, end, {
@@ -2135,7 +2135,7 @@ function sliceHex(value_, start, end, { strict } = {}) {
   return value2;
 }
 var init_slice = __esm({
-  "node_modules/viem/_esm/utils/data/slice.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/data/slice.js"() {
     "use strict";
     init_data();
     init_isHex();
@@ -2143,10 +2143,10 @@ var init_slice = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/regex.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/regex.js
 var arrayRegex, bytesRegex2, integerRegex2;
 var init_regex2 = __esm({
-  "node_modules/viem/_esm/utils/regex.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/regex.js"() {
     "use strict";
     arrayRegex = /^(.*)\[([0-9]*)\]$/;
     bytesRegex2 = /^bytes([1-9]|1[0-9]|2[0-9]|3[0-2])?$/;
@@ -2154,7 +2154,7 @@ var init_regex2 = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/encodeAbiParameters.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/encodeAbiParameters.js
 function encodeAbiParameters(params, values) {
   if (params.length !== values.length)
     throw new AbiEncodingLengthMismatchError({
@@ -2383,7 +2383,7 @@ function isDynamicType(param) {
   return false;
 }
 var init_encodeAbiParameters = __esm({
-  "node_modules/viem/_esm/utils/abi/encodeAbiParameters.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/encodeAbiParameters.js"() {
     "use strict";
     init_abi();
     init_address();
@@ -2399,10 +2399,10 @@ var init_encodeAbiParameters = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/hash/toFunctionSelector.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toFunctionSelector.js
 var toFunctionSelector;
 var init_toFunctionSelector = __esm({
-  "node_modules/viem/_esm/utils/hash/toFunctionSelector.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/hash/toFunctionSelector.js"() {
     "use strict";
     init_slice();
     init_toSignatureHash();
@@ -2410,7 +2410,7 @@ var init_toFunctionSelector = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/getAbiItem.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/getAbiItem.js
 function getAbiItem(parameters) {
   const { abi, args = [], name } = parameters;
   const isSelector = isHex(name, { strict: false });
@@ -2522,7 +2522,7 @@ function getAmbiguousTypes(sourceParameters, targetParameters, args) {
   return;
 }
 var init_getAbiItem = __esm({
-  "node_modules/viem/_esm/utils/abi/getAbiItem.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/getAbiItem.js"() {
     "use strict";
     init_abi();
     init_isHex();
@@ -2532,7 +2532,7 @@ var init_getAbiItem = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/prepareEncodeFunctionData.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/prepareEncodeFunctionData.js
 function prepareEncodeFunctionData(parameters) {
   const { abi, args, functionName } = parameters;
   let abiItem = abi[0];
@@ -2555,7 +2555,7 @@ function prepareEncodeFunctionData(parameters) {
 }
 var docsPath;
 var init_prepareEncodeFunctionData = __esm({
-  "node_modules/viem/_esm/utils/abi/prepareEncodeFunctionData.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/prepareEncodeFunctionData.js"() {
     "use strict";
     init_abi();
     init_toFunctionSelector();
@@ -2565,7 +2565,7 @@ var init_prepareEncodeFunctionData = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/encodeFunctionData.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/encodeFunctionData.js
 function encodeFunctionData(parameters) {
   const { args } = parameters;
   const { abi, functionName } = (() => {
@@ -2579,7 +2579,7 @@ function encodeFunctionData(parameters) {
   return concatHex([signature, data ?? "0x"]);
 }
 var init_encodeFunctionData = __esm({
-  "node_modules/viem/_esm/utils/abi/encodeFunctionData.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/encodeFunctionData.js"() {
     "use strict";
     init_concat();
     init_encodeAbiParameters();
@@ -2587,10 +2587,10 @@ var init_encodeFunctionData = __esm({
   }
 });
 
-// node_modules/viem/_esm/errors/cursor.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/cursor.js
 var NegativeOffsetError, PositionOutOfBoundsError, RecursiveReadLimitExceededError;
 var init_cursor = __esm({
-  "node_modules/viem/_esm/errors/cursor.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/errors/cursor.js"() {
     "use strict";
     init_base();
     NegativeOffsetError = class extends BaseError2 {
@@ -2613,7 +2613,7 @@ var init_cursor = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/cursor.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/cursor.js
 function createCursor(bytes, { recursiveReadLimit = 8192 } = {}) {
   const cursor = Object.create(staticCursor);
   cursor.bytes = bytes;
@@ -2624,7 +2624,7 @@ function createCursor(bytes, { recursiveReadLimit = 8192 } = {}) {
 }
 var staticCursor;
 var init_cursor2 = __esm({
-  "node_modules/viem/_esm/utils/cursor.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/cursor.js"() {
     "use strict";
     init_cursor();
     staticCursor = {
@@ -2789,7 +2789,7 @@ var init_cursor2 = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/encoding/fromBytes.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/fromBytes.js
 function bytesToBigInt(bytes, opts = {}) {
   if (typeof opts.size !== "undefined")
     assertSize(bytes, { size: opts.size });
@@ -2821,7 +2821,7 @@ function bytesToString(bytes_, opts = {}) {
   return new TextDecoder().decode(bytes);
 }
 var init_fromBytes = __esm({
-  "node_modules/viem/_esm/utils/encoding/fromBytes.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/encoding/fromBytes.js"() {
     "use strict";
     init_encoding();
     init_trim();
@@ -2830,7 +2830,7 @@ var init_fromBytes = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/decodeAbiParameters.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/decodeAbiParameters.js
 function decodeAbiParameters(params, data) {
   const bytes = typeof data === "string" ? hexToBytes(data) : data;
   const cursor = createCursor(bytes);
@@ -3025,7 +3025,7 @@ function hasDynamicChild(param) {
 }
 var sizeOfLength, sizeOfOffset;
 var init_decodeAbiParameters = __esm({
-  "node_modules/viem/_esm/utils/abi/decodeAbiParameters.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/decodeAbiParameters.js"() {
     "use strict";
     init_abi();
     init_getAddress();
@@ -3041,7 +3041,7 @@ var init_decodeAbiParameters = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/decodeFunctionResult.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/decodeFunctionResult.js
 function decodeFunctionResult(parameters) {
   const { abi, args, functionName, data } = parameters;
   let abiItem = abi[0];
@@ -3064,7 +3064,7 @@ function decodeFunctionResult(parameters) {
 }
 var docsPath2;
 var init_decodeFunctionResult = __esm({
-  "node_modules/viem/_esm/utils/abi/decodeFunctionResult.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/decodeFunctionResult.js"() {
     "use strict";
     init_abi();
     init_decodeAbiParameters();
@@ -3073,10 +3073,10 @@ var init_decodeFunctionResult = __esm({
   }
 });
 
-// node_modules/viem/_esm/constants/abis.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/constants/abis.js
 var universalResolverErrors, universalResolverResolveAbi, universalResolverReverseAbi, erc20Abi;
 var init_abis = __esm({
-  "node_modules/viem/_esm/constants/abis.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/constants/abis.js"() {
     "use strict";
     universalResolverErrors = [
       {
@@ -3409,7 +3409,7 @@ var init_abis = __esm({
   }
 });
 
-// node_modules/viem/_esm/utils/abi/decodeFunctionData.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/decodeFunctionData.js
 function decodeFunctionData(parameters) {
   const { abi, data } = parameters;
   const signature = slice(data, 0, 4);
@@ -3424,7 +3424,7 @@ function decodeFunctionData(parameters) {
   };
 }
 var init_decodeFunctionData = __esm({
-  "node_modules/viem/_esm/utils/abi/decodeFunctionData.js"() {
+  "../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/decodeFunctionData.js"() {
     "use strict";
     init_abi();
     init_slice();
@@ -3462,16 +3462,16 @@ var BRAND = {
   x: "@quadracomputer"
 };
 
-// node_modules/viem/_esm/index.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/index.js
 init_exports();
 
-// node_modules/viem/_esm/utils/ens/namehash.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/ens/namehash.js
 init_concat();
 init_toBytes();
 init_toHex();
 init_keccak256();
 
-// node_modules/viem/_esm/utils/ens/encodedLabelToLabelhash.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/ens/encodedLabelToLabelhash.js
 init_isHex();
 function encodedLabelToLabelhash(label) {
   if (label.length !== 66)
@@ -3486,7 +3486,7 @@ function encodedLabelToLabelhash(label) {
   return hash2;
 }
 
-// node_modules/viem/_esm/utils/ens/namehash.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/ens/namehash.js
 function namehash(name) {
   let result = new Uint8Array(32).fill(0);
   if (!name)
@@ -3500,7 +3500,7 @@ function namehash(name) {
   return bytesToHex(result);
 }
 
-// node_modules/viem/_esm/utils/abi/encodePacked.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/abi/encodePacked.js
 init_abi();
 init_address();
 init_isAddress();
@@ -3570,7 +3570,7 @@ function encode(type, value2, isArray = false) {
   throw new UnsupportedPackedAbiType(type);
 }
 
-// node_modules/viem/_esm/index.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/index.js
 init_abis();
 init_decodeAbiParameters();
 init_decodeFunctionData();
@@ -3669,6 +3669,12 @@ var CONTRACTS = {
    */
   launchFactoryV3: "0x006Da367654a487bb277fe25ff54f0fE0f741377",
   /**
+   * The launchpad, version 4 — the fee builder (`contracts/src/LaunchFactoryV4.sol` + `LaunchHookV4.sol`).
+   * NOT deployed: `null` until the owner runs script/DeployLaunchFactoryV4.s.sol and it is verified and
+   * read back. While `null` the Launch window offers v3 only. NOT audited.
+   */
+  launchFactoryV4: null,
+  /**
    * Stage C (docs/BACKSTOP.md), DEPLOYED by the owner 2026-11-26 from quadra-deployer (block 62,181,865), both
    * Sourcify exact matches, NOT audited. The FeeRouter is v3's protocol recipient since the treasury proposed it
    * and it accepted (tx 0x7e807735…2c31; read back: protocolRecipient() = feeRouter): half of the protocol's ETH
@@ -3686,6 +3692,14 @@ var CONTRACTS = {
    * internal review only (contracts/REVIEW-2026-10-29.md). Set back to `null` to stop offering it.
    */
   revenueShareDeployer: "0x774CD3CD89337cF7e57aF6a04256733F1dd74139",
+  /**
+   * `FeeSplitterFactory` (contracts/src/FeeSplitter.sol, 2026-12-10): splits a v3 coin's creator share
+   * between up to 8 wallets, with no new hook. DEPLOYED by the owner 2026-12-10 (tx 0xc0cf42b5…ebce,
+   * block 68,489,012, from the deployer 0x00FD…746F). CHECKED before it was written here: Sourcify EXACT
+   * match (creation and runtime), runtime identical to this repo's build, `made` false for itself.
+   * NOT audited. Set back to `null` to stop offering the split.
+   */
+  feeSplitterFactory: "0xddA6Bc37fC9E89Fdd95Dd2581F5e91dA399A73f1",
   /**
    * `BasketRouter` (contracts/src/BasketRouter.sol): Treasury Basket in ONE transaction for any wallet —
    * the buyer's USDC pulled once (an allowance, or one EIP-2612 signature), each leg a Relay swap
@@ -3772,10 +3786,93 @@ var LAUNCHPAD_V3_EXPECTS = {
   /** seconds for it to fall to the coin's chosen fee */
   window: 15
 };
+var TERMS = "(uint24 fee, uint24 openingFee, uint16 window, bool tieredSells, uint16 limitBps, uint32 limitSecs)";
+var ROUTES = "(uint16 burnBps, uint16 rewardsBps, uint16 walletBps, address rewards, address wallet)";
+var LAUNCHPAD_V4_ABI = parseAbi([
+  `function launch((string name, string symbol, string contractURI, bytes32 salt, address quote, uint256 quoteIn, address referrer, ${TERMS} terms, ${ROUTES} routes) p) payable returns (address token)`,
+  "function collect(address token) returns (uint256 amount0, uint256 amount1)",
+  "function burn(address token, uint256 quoteIn, uint256 minOut) returns (uint256 tokens)",
+  "function burnable(address token) view returns (uint256)",
+  `function routesOf(address token) view returns (${ROUTES})`,
+  `function checkRoutes(${ROUTES} r) pure`,
+  "function predictToken(address caller, bytes32 salt) view returns (address)",
+  "function TOTAL_SUPPLY() view returns (uint256)",
+  "function TICK_SPACING() view returns (int24)",
+  "function CREATOR_SHARE_BPS() view returns (uint16)",
+  "function REFERRER_SHARE_BPS() view returns (uint16)",
+  "function approvedReferrers(address referrer) view returns (bool)",
+  "function referrerOf(address token) view returns (address)",
+  "function hook() view returns (address)",
+  "function quotes(address quote) view returns (bool enabled, int24 startTick)",
+  "function protocolRecipient() view returns (address)",
+  "function launches(address token) view returns ((address creator, address creatorRecipient, (address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) key))",
+  "event Launched(address indexed token, address indexed creator, bytes32 indexed poolId, uint256 devBuyIn, uint256 devBuyTokens)",
+  `event LaunchTerms(address indexed token, ${TERMS} terms, ${ROUTES} routes)`,
+  "event Burnt(address indexed token, uint256 quoteIn, uint256 tokens)",
+  "event Referred(address indexed token, address indexed referrer)"
+]);
+var LAUNCH_HOOK_V4_ABI = parseAbi([
+  "function factory() view returns (address)",
+  "function supply() view returns (uint256)",
+  `function check(${TERMS} t) pure`,
+  `function pools(bytes32 id) view returns ((${TERMS} terms, uint40 openedAt, bool tokenIs1))`,
+  "function currentFee(bytes32 id) view returns (uint24)",
+  "function feeFor(bytes32 id, bool zeroForOne, int256 amountSpecified) view returns (uint24)"
+]);
+var LAUNCHPAD_V4_LIMITS = {
+  feeMin: 5e3,
+  feeMax: 5e4,
+  feeStep: 2500,
+  openingMax: 5e5,
+  windowMax: 120,
+  limitMinBps: 10,
+  limitMaxBps: 500,
+  limitMaxSecs: 3600,
+  tier1Bps: 50,
+  tier2Bps: 100
+};
 var DYNAMIC_FEE_FLAG = 8388608;
 function feePercent(fee) {
   return `${(fee / 1e4).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 }
+
+// src/lib/feeBuilder.ts
+var NO_ROUTES = { burnBps: 0, rewardsBps: 0, walletBps: 0, rewards: null, wallet: null };
+var OPENING = { openingFee: 5e5, window: 15 };
+var PRESETS = [
+  {
+    id: "creator",
+    label: "creator",
+    blurb: "1% fee, all of the creator side to you. v3's terms.",
+    terms: { fee: 1e4, ...OPENING, tieredSells: false, limitBps: 0, limitSecs: 0 },
+    routes: NO_ROUTES
+  },
+  {
+    id: "burn",
+    label: "burn",
+    blurb: "2% fee, half of the creator side buys the coin back and burns it.",
+    terms: { fee: 2e4, ...OPENING, tieredSells: true, limitBps: 0, limitSecs: 0 },
+    routes: { ...NO_ROUTES, burnBps: 5e3 }
+  },
+  {
+    id: "rewards",
+    label: "rewards",
+    blurb: "2% fee, half of the creator side to a rewards address you name.",
+    terms: { fee: 2e4, ...OPENING, tieredSells: false, limitBps: 0, limitSecs: 0 },
+    routes: { ...NO_ROUTES, rewardsBps: 5e3 }
+  },
+  {
+    id: "mixed",
+    label: "mixed",
+    blurb: "3% fee, tiered sells, a 1% buy limit for 5 minutes; burn, rewards and you.",
+    terms: { fee: 3e4, openingFee: 5e5, window: 30, tieredSells: true, limitBps: 100, limitSecs: 300 },
+    routes: { ...NO_ROUTES, burnBps: 3e3, rewardsBps: 3e3 }
+  }
+];
+function presetOf(id) {
+  return PRESETS.find((p) => p.id === id);
+}
+var FEE_CHOICES = Array.from({ length: (LAUNCHPAD_V4_LIMITS.feeMax - LAUNCHPAD_V4_LIMITS.feeMin) / LAUNCHPAD_V4_LIMITS.feeStep + 1 }, (_, i) => LAUNCHPAD_V4_LIMITS.feeMin + i * LAUNCHPAD_V4_LIMITS.feeStep);
 
 // src/lib/keccak.ts
 var DIGEST_BYTES = 32;
@@ -4282,6 +4379,8 @@ function newSalt() {
   return toHex(crypto.getRandomValues(new Uint8Array(32)));
 }
 function launchFactory() {
+  const v4 = CONTRACTS.launchFactoryV4;
+  if (v4) return { address: toChecksumAddress(v4), version: 4 };
   const v3 = CONTRACTS.launchFactoryV3;
   if (v3) return { address: toChecksumAddress(v3), version: 3 };
   const address = CONTRACTS.launchFactory;
@@ -4292,11 +4391,39 @@ function launchFactory() {
 var LAUNCH_FEES = [LAUNCHPAD_V3_EXPECTS.feeLow, LAUNCHPAD_V3_EXPECTS.feeHigh];
 var ETH_QUOTE = "0x0000000000000000000000000000000000000000";
 function launchTx(factory, m, salt, pair, firstBuy, fee, referrer = ETH_QUOTE) {
+  if (factory.toLowerCase() === CONTRACTS.launchFactoryV4?.toLowerCase()) {
+    const creator = presetOf("creator");
+    return launchTxV4(factory, m, salt, pair, firstBuy, { ...creator.terms, fee: fee ?? creator.terms.fee }, creator.routes, referrer);
+  }
   const args = [m.name.trim(), m.symbol.trim(), contractUri(m), salt, pair.address, firstBuy];
   return {
     to: factory,
     value: pair.address === ETH_QUOTE ? firstBuy : 0n,
     data: fee === void 0 ? encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launch", args: [...args] }) : encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "launch", args: [...args, fee, referrer] })
+  };
+}
+function launchTxV4(factory, m, salt, pair, firstBuy, terms, routes, referrer = ETH_QUOTE) {
+  const addr2 = (a) => a ?? ETH_QUOTE;
+  return {
+    to: factory,
+    value: pair.address === ETH_QUOTE ? firstBuy : 0n,
+    data: encodeFunctionData({
+      abi: LAUNCHPAD_V4_ABI,
+      functionName: "launch",
+      args: [
+        {
+          name: m.name.trim(),
+          symbol: m.symbol.trim(),
+          contractURI: contractUri(m),
+          salt,
+          quote: pair.address,
+          quoteIn: firstBuy,
+          referrer,
+          terms,
+          routes: { burnBps: routes.burnBps, rewardsBps: routes.rewardsBps, walletBps: routes.walletBps, rewards: addr2(routes.rewards), wallet: addr2(routes.wallet) }
+        }
+      ]
+    })
   };
 }
 async function quoteOf(factory, quote2) {
@@ -4406,6 +4533,7 @@ async function read(factory, functionName) {
 }
 var refusal = (factory, why) => ({ kind: "refused", why: `This build will not sign for the launchpad at ${factory}: ${why}. Nothing was sent.` });
 async function checkFactory(factory, version3 = 2) {
+  if (version3 === 4) return checkFactoryV4(factory);
   if (version3 === 3) return checkFactoryV3(factory);
   const [supply, fee, share2, eth, protocol] = await Promise.all([
     read(factory, "TOTAL_SUPPLY"),
@@ -4459,6 +4587,35 @@ async function predictToken(factory, creator, salt) {
 }
 function openingValue(tick, decimals) {
   return Number(LAUNCHPAD_EXPECTS.supply) / 1.0001 ** tick / 10 ** decimals;
+}
+var V4_GETTERS = LAUNCHPAD_V4_ABI.filter(
+  (item) => item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0
+);
+var HOOK_V4_GETTERS = LAUNCH_HOOK_V4_ABI.filter(
+  (item) => item.type === "function" && item.inputs.length === 0
+);
+async function readV4(factory, functionName) {
+  const data = encodeFunctionData({ abi: V4_GETTERS, functionName });
+  return decodeFunctionResult({ abi: V4_GETTERS, functionName, data: await ethCall(factory, data) });
+}
+async function readHookV4(hook, functionName) {
+  const data = encodeFunctionData({ abi: HOOK_V4_GETTERS, functionName });
+  return decodeFunctionResult({ abi: HOOK_V4_GETTERS, functionName, data: await ethCall(hook, data) });
+}
+async function checkFactoryV4(factory) {
+  const [supply, share2, referrerShare, spacing, protocol, hookAt] = await Promise.all([
+    readV4(factory, "TOTAL_SUPPLY"),
+    readV4(factory, "CREATOR_SHARE_BPS"),
+    readV4(factory, "REFERRER_SHARE_BPS"),
+    readV4(factory, "TICK_SPACING"),
+    readV4(factory, "protocolRecipient"),
+    readV4(factory, "hook")
+  ]);
+  const hook = toChecksumAddress(String(hookAt));
+  const [owner, hookSupply] = await Promise.all([readHookV4(hook, "factory"), readHookV4(hook, "supply")]);
+  const E = LAUNCHPAD_V3_EXPECTS;
+  const why = supply !== E.supply ? `its supply is ${supply}, not ${E.supply}` : share2 !== E.creatorShareBps ? `its launcher share is ${share2} bps, not ${E.creatorShareBps}` : referrerShare !== E.referrerShareBps ? `its referrer share is ${referrerShare} bps, not ${E.referrerShareBps}` : spacing !== E.tickSpacing ? `its tick spacing is ${spacing}, not ${E.tickSpacing}` : !protocolOk(String(protocol)) ? `its protocol share goes to ${protocol}, not to this app's fee address` : String(owner).toLowerCase() !== factory.toLowerCase() ? `its hook ${hook} belongs to ${owner}, not to this launchpad` : hookSupply !== E.supply ? `its hook measures tiers against ${hookSupply}, not ${E.supply}` : null;
+  return why === null ? { kind: "ok" } : refusal(factory, why);
 }
 
 // src/config/routes.ts
@@ -4819,7 +4976,7 @@ function assertDecimals(decimals) {
 }
 
 // src/lib/basket.ts
-var PRESETS = [
+var PRESETS2 = [
   {
     id: "mag7",
     name: "MAG7, equal weight",
@@ -5222,9 +5379,11 @@ var tools_default = {
       token: "0xB200000000000000000000bdb78b7B145fB15d7F",
       launchFactory: "0xef1F427bB57e0ECd7BB8051cE8bC7AAb709a0c03",
       launchFactoryV3: "0x006Da367654a487bb277fe25ff54f0fE0f741377",
+      launchFactoryV4: null,
       feeRouter: "0xFad19ece5eB90cC4442589541fa3Be9d0853169c",
       backstop: "0xc5b6CA155E17a4Ff45ffC056Ff39468d48940409",
       revenueShareDeployer: "0x774CD3CD89337cF7e57aF6a04256733F1dd74139",
+      feeSplitterFactory: "0xddA6Bc37fC9E89Fdd95Dd2581F5e91dA399A73f1",
       basketRouter: "0x6986E0B8Ab5132Bbe676DC2C72fbff6Fe3D05430",
       launchFactoryV1: "0xcDb2eC1c487fbcB6B4AF25cCD86aFf8120FaB8a5"
     },
@@ -5861,10 +6020,16 @@ var LAUNCHED_TOPIC = toHex2(keccak2562(utf8("Launched(address,address,bytes32,ui
 var ZERO3 = "0x0000000000000000000000000000000000000000";
 var topicAddress = (t) => t ? toChecksumAddress(`0x${t.slice(-40)}`) : null;
 function factories() {
-  return [CONTRACTS.launchFactoryV3, CONTRACTS.launchFactory, CONTRACTS.launchFactoryV1].filter((f) => f !== null);
+  return [CONTRACTS.launchFactoryV4, CONTRACTS.launchFactoryV3, CONTRACTS.launchFactory, CONTRACTS.launchFactoryV1].filter((f) => f !== null);
 }
 function isV3(factory) {
   return factory.toLowerCase() === CONTRACTS.launchFactoryV3?.toLowerCase();
+}
+function isHooked(factory) {
+  return isV3(factory) || isV4(factory);
+}
+function isV4(factory) {
+  return factory.toLowerCase() === CONTRACTS.launchFactoryV4?.toLowerCase();
 }
 async function launchOf(token) {
   for (const factory of factories()) {
@@ -5970,6 +6135,28 @@ async function coinFeeOf(factory, token) {
   const { key } = decodeFunctionResult({ abi: LAUNCHPAD_ABI, functionName: "launches", data: await ethCall(factory, data) });
   if (key.fee !== DYNAMIC_FEE_FLAG) return { fee: key.fee, opening: null };
   const id = poolIdOf(key);
+  if (isV4(factory)) {
+    const pool = decodeFunctionResult({ abi: LAUNCH_HOOK_V4_ABI, functionName: "pools", data: await ethCall(key.hooks, encodeFunctionData({ abi: LAUNCH_HOOK_V4_ABI, functionName: "pools", args: [id] })) });
+    if (pool.openedAt === 0) throw new Error(`the hook ${key.hooks} has no terms for ${token}'s pool`);
+    const t = pool.terms;
+    const r = decodeFunctionResult({
+      abi: LAUNCHPAD_V4_ABI,
+      functionName: "routesOf",
+      data: await ethCall(factory, encodeFunctionData({ abi: LAUNCHPAD_V4_ABI, functionName: "routesOf", args: [token] }))
+    });
+    const openedAt2 = Number(pool.openedAt);
+    return {
+      fee: t.fee,
+      opening: t.window === 0 ? null : { startFee: t.openingFee, window: t.window, openedAt: openedAt2 },
+      builder: {
+        tieredSells: t.tieredSells,
+        limitBps: t.limitBps,
+        limitSecs: t.limitSecs,
+        openedAt: openedAt2,
+        routes: { burnBps: r.burnBps, rewardsBps: r.rewardsBps, walletBps: r.walletBps }
+      }
+    };
+  }
   const at = (functionName) => ethCall(key.hooks, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName }));
   const [schedule, start, span] = await Promise.all([
     ethCall(key.hooks, encodeFunctionData({ abi: LAUNCH_HOOK_ABI, functionName: "schedules", args: [id] })),
@@ -5983,13 +6170,17 @@ async function coinFeeOf(factory, token) {
   return { fee, opening: { startFee, window, openedAt } };
 }
 var REFERRED_TOPIC = toHex2(keccak2562(utf8("Referred(address,address)")));
+var LAUNCH_TERMS_TOPIC = toHex2(
+  keccak2562(utf8("LaunchTerms(address,(uint24,uint24,uint16,bool,uint16,uint32),(uint16,uint16,uint16,address,address))"))
+);
+var BURNT_TOPIC = toHex2(keccak2562(utf8("Burnt(address,uint256,uint256)")));
 async function referrerOf(factory, token) {
   const data = encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "referrerOf", args: [token] });
   const at = decodeFunctionResult({ abi: LAUNCHPAD_V3_ABI, functionName: "referrerOf", data: await ethCall(factory, data) });
   return at.toLowerCase() === ZERO3 ? null : toChecksumAddress(at);
 }
 async function v3ReferrerOf(record, token) {
-  if (!record || !isV3(record.factory)) return null;
+  if (!record || !isHooked(record.factory)) return null;
   return referrerOf(record.factory, token).catch(() => void 0);
 }
 async function isApprovedReferrer(factory, referrer) {
@@ -5997,7 +6188,7 @@ async function isApprovedReferrer(factory, referrer) {
   return decodeFunctionResult({ abi: LAUNCHPAD_V3_ABI, functionName: "approvedReferrers", data: await ethCall(factory, data) });
 }
 async function v3FeeOf(record, token) {
-  if (!record || !isV3(record.factory)) return null;
+  if (!record || !isHooked(record.factory)) return null;
   return coinFeeOf(record.factory, token).catch(() => void 0);
 }
 function quotePerToken(sqrtPriceX96, tokenIs0, quoteDecimals, tokenDecimals = 18) {
@@ -6051,6 +6242,11 @@ function openingOf(v) {
   const seconds = isObj(v) ? numOf(v.seconds) : null;
   return fromBps === null || seconds === null ? null : { fromBps, seconds };
 }
+function routesOf(v) {
+  if (!isObj(v)) return null;
+  const [burnBps, rewardsBps, walletBps] = [numOf(v.burnBps), numOf(v.rewardsBps), numOf(v.walletBps)];
+  return burnBps === null || rewardsBps === null || walletBps === null ? null : { burnBps, rewardsBps, walletBps };
+}
 function coinOf(v) {
   if (!isObj(v)) return null;
   const token = addr(v.token);
@@ -6075,6 +6271,7 @@ function coinOf(v) {
     feeBps: numOf(v.feeBps),
     opening: openingOf(v.opening),
     referrer: addr(v.referrer),
+    routes: routesOf(v.build),
     price: numOf(v.price),
     mcapInQuote: numOf(v.mcapInQuote),
     trades: count(v.trades),
@@ -6290,7 +6487,7 @@ function parseBasket(raw, stripped) {
   const amountText = m[1].toLowerCase();
   const rest = m[2].trim();
   const norm = rest.toLowerCase().replace(/\s+/g, "-");
-  const preset = PRESETS.find((p) => p.id === norm || p.id === rest.toLowerCase());
+  const preset = PRESETS2.find((p) => p.id === norm || p.id === rest.toLowerCase());
   if (preset) return { kind: "basket", raw, amountText, presetId: preset.id, symbols: preset.picks.map(([s]) => s), slippageBps, problem: null };
   const symbols = rest.split(/[\s,+]+/).map(cleanTok).filter(Boolean);
   const uniqueLower = new Set(symbols.map((s) => s.toLowerCase()));
@@ -6369,7 +6566,7 @@ function parseChatCommand(input, pairs) {
   }
   const natBasket = first === "buy" ? stripped.match(new RegExp(`^buy\\s+\\$?${AMT}(?:\\s+usdc)?(?:\\s+(?:of|into|for))?\\s+(.+)$`, "i")) : null;
   const natRest = natBasket?.[2]?.trim() ?? "";
-  const isBasket = first === "basket" || /^buy\s+basket\b/i.test(stripped) || natBasket !== null && (PRESETS.some((p) => p.id === natRest.toLowerCase().replace(/\s+/g, "-")) || /[+,]/.test(natRest) && !/\bwith\b/i.test(natRest));
+  const isBasket = first === "basket" || /^buy\s+basket\b/i.test(stripped) || natBasket !== null && (PRESETS2.some((p) => p.id === natRest.toLowerCase().replace(/\s+/g, "-")) || /[+,]/.test(natRest) && !/\bwith\b/i.test(natRest));
   if (isBasket) return parseBasket(raw, stripped);
   if (first === "swap" || first === "trade" || first === "buy" || first === "sell") {
     return parseTrade(raw, stripped, first === "trade" ? "swap" : first);
@@ -6392,7 +6589,7 @@ function parseChatCommand(input, pairs) {
   };
 }
 
-// node_modules/@adraffy/ens-normalize/dist/index.mjs
+// ../../../../../../../Users/shun/projects/quadra/node_modules/@adraffy/ens-normalize/dist/index.mjs
 var COMPRESSED$1 = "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";
 var FENCED = /* @__PURE__ */ new Map([[8217, "apostrophe"], [8260, "fraction slash"], [12539, "middle dot"]]);
 var NSM_MAX = 4;
@@ -7177,12 +7374,12 @@ function consume_emoji_reversed(cps, eaten) {
   return emoji;
 }
 
-// node_modules/viem/node_modules/ox/_esm/core/Ens.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/node_modules/ox/_esm/core/Ens.js
 function normalize(name) {
   return ens_normalize(name);
 }
 
-// node_modules/viem/_esm/utils/ens/normalize.js
+// ../../../../../../../Users/shun/projects/quadra/node_modules/viem/_esm/utils/ens/normalize.js
 function normalize2(name) {
   return normalize(name);
 }
@@ -7822,20 +8019,45 @@ function referrerRows(referrer) {
     })
   ];
 }
-function launchpadRows(record, fee, referrer) {
+function builderRows(fee, b, now) {
+  const whole = (bps) => `${Math.round(bps * 80 / 1e3) / 10}%`;
+  const creatorBps = 1e4 - b.routes.burnBps - b.routes.rewardsBps - b.routes.walletBps;
+  const until = b.openedAt + b.limitSecs;
+  const routes = [
+    "20% protocol",
+    b.routes.burnBps > 0 ? `${whole(b.routes.burnBps)} burn (coin side at once; the rest bought back by ${BRAND.name}'s treasury)` : null,
+    b.routes.rewardsBps > 0 ? `${whole(b.routes.rewardsBps)} rewards` : null,
+    b.routes.walletBps > 0 ? `${whole(b.routes.walletBps)} a wallet` : null,
+    `${whole(creatorBps)} creator`
+  ].filter((x) => x !== null);
+  return [
+    ...b.tieredSells ? [row("Large sells", `a sell over 0.5% of supply pays ${feePercent(fee * 2)}, over 1% pays ${feePercent(fee * 3)} (one transaction, exact input)`, { tone: "warn" })] : [],
+    ...b.limitBps > 0 ? [
+      row(
+        "Buy limit",
+        now < until ? `on: at most ${b.limitBps / 100}% of supply per transaction for ${Math.ceil((until - now) / 60)} more minutes \u2014 per transaction, not per wallet` : `was ${b.limitBps / 100}% of supply per transaction for the first ${Math.round(b.limitSecs / 60)} minutes; over`,
+        now < until ? { tone: "warn" } : {}
+      )
+    ] : [],
+    row("Where its fees go", `${routes.join(", ")} \u2014 fixed at launch, nobody can change them`, { tone: "ok" })
+  ];
+}
+function launchpadRows(record, fee, referrer, now = Math.floor(Date.now() / 1e3)) {
   if (record === null) return [];
   if (record === void 0) return [row(`${BRAND.name} launchpad`, "not checked \u2014 the launchpad could not be read", { tone: "warn" })];
   const base = "fixed supply with no admin; the liquidity is locked by the launchpad contract forever";
-  const v3 = isV3(record.factory);
+  const v3 = isHooked(record.factory);
+  const v4 = isV4(record.factory);
   const v3Rows = !v3 ? [] : fee ? [
     row(
       "Its fee",
-      `${feePercent(fee.fee)} of every trade (its creator chose 1% or 3%)${fee.opening ? `; anti-sniper opening: for the first ${fee.opening.window} seconds the fee fell from ${feePercent(fee.opening.startFee)} to ${feePercent(fee.fee)}` : ""}`,
+      `${feePercent(fee.fee)} of every trade (${v4 ? "chosen at launch and frozen, 0.5% to 5%" : "its creator chose 1% or 3%"})${fee.opening ? `; anti-sniper opening: for the first ${fee.opening.window} seconds the fee fell from ${feePercent(fee.opening.startFee)} to ${feePercent(fee.fee)}` : ""}`,
       { tone: "ok" }
-    )
+    ),
+    ...fee.builder ? builderRows(fee.fee, fee.builder, now) : []
   ] : [row("Its fee", "not checked \u2014 the launchpad's hook could not be read", { tone: "warn" })];
   return [
-    row(`Launched on ${BRAND.name}'s launchpad`, v3 ? `version 3 \u2014 ${base}` : base, {
+    row(`Launched on ${BRAND.name}'s launchpad`, v4 ? `version 4 \u2014 ${base}` : v3 ? `version 3 \u2014 ${base}` : base, {
       tone: "ok",
       href: explorer.address(record.factory)
     }),
@@ -8300,7 +8522,7 @@ async function runBotCommand(req) {
       const needsBal = /^(all|max|half|\d+(?:\.\d+)?%)$/i.test(parsed.amountText);
       const totalUsdc = needsBal ? resolveAmountFromBalance(parsed.amountText, USDC_ASSET2, await balanceOf(USDC_ASSET2, account2)) : parseAmount(parsed.amountText, USDC_ASSET2.decimals);
       if (totalUsdc <= 0n) throw new Error("USDC amount must be greater than 0.");
-      const preset = parsed.presetId ? PRESETS.find((p) => p.id === parsed.presetId) : null;
+      const preset = parsed.presetId ? PRESETS2.find((p) => p.id === parsed.presetId) : null;
       const picks = preset ? preset.picks : parsed.symbols.map((s, i) => [s, Math.floor(100 / parsed.symbols.length) + (i === 0 ? 100 % parsed.symbols.length : 0)]);
       const resolved = await Promise.all(picks.map(async ([sym, weight]) => ({ asset: await resolveChatAsset(sym, pairs), weight })));
       const addrs = new Set(resolved.map((r) => r.asset.kind === "native" ? "eth" : r.asset.address.toLowerCase()));
@@ -8841,6 +9063,12 @@ async function pairOf(factory, asked) {
 }
 function feeOf(text, version3) {
   const t = text.trim().replace(/\s+/g, "");
+  if (version3 === 4) {
+    if (t === "") return LAUNCH_FEES[0];
+    const v4 = FEE_CHOICES.find((f) => t === feePercent(f) || t === String(f / 1e4));
+    if (v4 === void 0) throw new Error(`The fee must be 0.5% to 5% in 0.25% steps; "${text.trim()}" is not one.`);
+    return v4;
+  }
   if (version3 === 2) {
     if (t === "") return void 0;
     throw new Error(`This launchpad (version 2) has one fee, 1% \u2014 a fee of "${text.trim()}" cannot be chosen until version 3 is deployed. Leave the fee out.`);
@@ -8906,7 +9134,15 @@ async function prepareLaunch(args) {
   ];
   const launch = launchTx(factory, meta, salt, pair, firstBuy, fee, referrer ?? void 0);
   const pct6 = fee === void 0 ? "1%" : feePercent(fee);
-  const v3Rows = fee !== void 0 && check.opening ? [
+  const creatorTerms = presetOf("creator").terms;
+  const v3Rows = pinned.version === 4 ? [
+    row("Fee", `${pct6} of every trade, chosen for this coin and frozen (0.5% to 5%)`),
+    row(
+      "Opening protection",
+      `for the first ${creatorTerms.window} s the fee falls from ${feePercent(creatorTerms.openingFee)} to ${pct6} \u2014 a sniper pays most of it; the creator's own first buy inside the launch pays only ${pct6}`,
+      { tone: "ok" }
+    )
+  ] : fee !== void 0 && check.opening ? [
     row("Fee", `${pct6} of every trade, chosen for this coin (1% or 3%)`),
     row(
       "Opening protection",
@@ -8931,7 +9167,7 @@ async function prepareLaunch(args) {
       row("First buy", firstBuy === 0n ? "none" : `${formatAmount(firstBuy, pair.decimals)} ${pair.symbol}, inside the launch, before anyone else can buy`),
       row(
         "Launchpad",
-        fee === void 0 ? `${factory} \u2014 checked: supply, 1% fee, 80/20 split, fee address` : `${factory} (version 3) \u2014 checked: supply, 1%/3% fees, 80/20 split, fee address, its hook's opening`,
+        fee === void 0 ? `${factory} \u2014 checked: supply, 1% fee, 80/20 split, fee address` : pinned.version === 4 ? `${factory} (version 4) \u2014 checked: supply, 80/20 split, fee address, its hook` : `${factory} (version 3) \u2014 checked: supply, 1%/3% fees, 80/20 split, fee address, its hook's opening`,
         { href: explorer.address(factory), tone: "ok" }
       ),
       ...v3Rows,

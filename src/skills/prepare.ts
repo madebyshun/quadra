@@ -10,11 +10,12 @@ import {
   openingValue,
   predictToken,
   quoteOf,
-  type LaunchFee,
+  type Version,
   type Metadata,
   type Pair,
 } from "@/adapters/http/launchpad";
 import { feePercent } from "@/config/launchpad";
+import { FEE_CHOICES, presetOf } from "@/lib/feeBuilder";
 import { isApprovedReferrer } from "@/skills/launchpad";
 import { assertChecksummedAddress, hasAddressShape, toChecksumAddress } from "@/lib/address";
 import { formatAmount, parseAmount } from "@/lib/amount";
@@ -65,8 +66,14 @@ async function pairOf(factory: string, asked: string): Promise<Pair> {
 }
 
 /** The fee asked for: "1%" or "3%" (v3 only); blank is 1%. Anything else is refused by name. */
-export function feeOf(text: string, version: 2 | 3): LaunchFee | undefined {
+export function feeOf(text: string, version: Version): number | undefined {
   const t = text.trim().replace(/\s+/g, "");
+  if (version === 4) {
+    if (t === "") return LAUNCH_FEES[0];
+    const v4 = FEE_CHOICES.find((f) => t === feePercent(f) || t === String(f / 10_000));
+    if (v4 === undefined) throw new Error(`The fee must be 0.5% to 5% in 0.25% steps; "${text.trim()}" is not one.`);
+    return v4;
+  }
   if (version === 2) {
     if (t === "") return undefined;
     throw new Error(`This launchpad (version 2) has one fee, 1% — a fee of "${text.trim()}" cannot be chosen until version 3 is deployed. Leave the fee out.`);
@@ -82,7 +89,7 @@ export function feeOf(text: string, version: 2 | 3): LaunchFee | undefined {
  * builds launches for its users (Blue Agent, owner 2026-10-22) names itself here to earn 5% of the
  * coin's fees — counted by the factory only if its protocol recipient APPROVED it.
  */
-export function referrerArg(text: string, version: 2 | 3): string | null {
+export function referrerArg(text: string, version: Version): string | null {
   const t = text.trim();
   if (t === "") return null;
   if (version === 2) throw new Error(`This launchpad (version 2) has no referrals — a referrer can be named once version 3 is deployed. Leave the referrer out.`);
@@ -156,8 +163,18 @@ export async function prepareLaunch(args: readonly string[]): Promise<Report> {
   const launch = launchTx(factory, meta, salt, pair, firstBuy, fee, referrer ?? undefined);
   const pct = fee === undefined ? "1%" : feePercent(fee);
   // v3: the opening as its hook answered at the check — the numbers, not the deploy script's defaults
+  const creatorTerms = presetOf("creator").terms;
   const v3Rows =
-    fee !== undefined && check.opening
+    pinned.version === 4
+      ? [
+          row("Fee", `${pct} of every trade, chosen for this coin and frozen (0.5% to 5%)`),
+          row(
+            "Opening protection",
+            `for the first ${creatorTerms.window} s the fee falls from ${feePercent(creatorTerms.openingFee)} to ${pct} — a sniper pays most of it; the creator's own first buy inside the launch pays only ${pct}`,
+            { tone: "ok" },
+          ),
+        ]
+      : fee !== undefined && check.opening
       ? [
           row("Fee", `${pct} of every trade, chosen for this coin (1% or 3%)`),
           row(
@@ -190,7 +207,9 @@ export async function prepareLaunch(args: readonly string[]): Promise<Report> {
         "Launchpad",
         fee === undefined
           ? `${factory} — checked: supply, 1% fee, 80/20 split, fee address`
-          : `${factory} (version 3) — checked: supply, 1%/3% fees, 80/20 split, fee address, its hook's opening`,
+          : pinned.version === 4
+            ? `${factory} (version 4) — checked: supply, 80/20 split, fee address, its hook`
+            : `${factory} (version 3) — checked: supply, 1%/3% fees, 80/20 split, fee address, its hook's opening`,
         { href: explorer.address(factory), tone: "ok" },
       ),
       ...v3Rows,

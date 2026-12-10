@@ -1,0 +1,4 @@
+/* a split row is an address and its share: the address takes the width, the share a few digits */
+.group__row.split__row {
+  grid-template-columns: minmax(0, 1fr) 5.5em;
+}

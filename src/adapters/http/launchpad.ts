@@ -1,7 +1,8 @@
 import { BRAND } from "@/brand";
 import { decodeEventLog, decodeFunctionResult, encodeFunctionData, toHex } from "viem";
 import { CONTRACTS } from "@/config/chain";
-import { LAUNCH_HOOK_ABI, LAUNCHPAD_ABI, LAUNCHPAD_EXPECTS, LAUNCHPAD_SPACING, LAUNCHPAD_V3_ABI, LAUNCHPAD_V3_EXPECTS } from "@/config/launchpad";
+import { LAUNCH_HOOK_ABI, LAUNCHPAD_ABI, LAUNCHPAD_EXPECTS, LAUNCHPAD_SPACING, LAUNCHPAD_V3_ABI, LAUNCHPAD_V3_EXPECTS, LAUNCHPAD_V4_ABI, LAUNCH_HOOK_V4_ABI } from "@/config/launchpad";
+import { presetOf, type Routes, type Terms } from "@/lib/feeBuilder";
 import { toChecksumAddress } from "@/lib/address";
 import type { Receipt, TxRequest } from "@/lib/transact";
 import { ethCall } from "@/skills/http";
@@ -73,13 +74,15 @@ export function newSalt(): `0x${string}` {
 }
 
 /** Which launchpad version a factory is: v2 (one 1% fee) or v3 (1% or 3%, and the anti-sniper opening). */
-export type Version = 2 | 3;
+export type Version = 2 | 3 | 4;
 
 /**
  * The pinned factory new launches go to — v3 once the owner has deployed it and set
  * `CONTRACTS.launchFactoryV3`, v2 until then — or a sentence saying none is deployed.
  */
 export function launchFactory(): { readonly address: string; readonly version: Version } | { readonly waiting: string } {
+  const v4 = CONTRACTS.launchFactoryV4;
+  if (v4) return { address: toChecksumAddress(v4), version: 4 };
   const v3 = CONTRACTS.launchFactoryV3;
   if (v3) return { address: toChecksumAddress(v3), version: 3 };
   const address = CONTRACTS.launchFactory;
@@ -126,9 +129,15 @@ export function launchTx(
   salt: `0x${string}`,
   pair: Pair,
   firstBuy: bigint,
-  fee?: LaunchFee,
+  fee?: number,
   referrer: string = ETH_QUOTE,
 ): TxRequest {
+  // v4: the same call through the fee builder, with v3's terms (the creator preset) at the fee asked for —
+  // so every launcher that knows only v3 (the chat, the bot, launch for you, the skill) works unchanged
+  if (factory.toLowerCase() === CONTRACTS.launchFactoryV4?.toLowerCase()) {
+    const creator = presetOf("creator");
+    return launchTxV4(factory, m, salt, pair, firstBuy, { ...creator.terms, fee: fee ?? creator.terms.fee }, creator.routes, referrer);
+  }
   const args = [m.name.trim(), m.symbol.trim(), contractUri(m), salt, pair.address as `0x${string}`, firstBuy] as const;
   return {
     to: factory,
@@ -137,6 +146,45 @@ export function launchTx(
       fee === undefined
         ? encodeFunctionData({ abi: LAUNCHPAD_ABI, functionName: "launch", args: [...args] })
         : encodeFunctionData({ abi: LAUNCHPAD_V3_ABI, functionName: "launch", args: [...args, fee, referrer as `0x${string}`] }),
+  };
+}
+
+/**
+ * A v4 launch: the same coin, pair and first buy as `launchTx`, plus the fee builder's terms and routes,
+ * frozen for good by the factory. An unset route address is sent as zero (the factory requires zero
+ * exactly when its share is zero).
+ */
+export function launchTxV4(
+  factory: string,
+  m: Metadata,
+  salt: `0x${string}`,
+  pair: Pair,
+  firstBuy: bigint,
+  terms: Terms,
+  routes: Routes,
+  referrer: string = ETH_QUOTE,
+): TxRequest {
+  const addr = (a: string | null) => (a ?? ETH_QUOTE) as `0x${string}`;
+  return {
+    to: factory,
+    value: pair.address === ETH_QUOTE ? firstBuy : 0n,
+    data: encodeFunctionData({
+      abi: LAUNCHPAD_V4_ABI,
+      functionName: "launch",
+      args: [
+        {
+          name: m.name.trim(),
+          symbol: m.symbol.trim(),
+          contractURI: contractUri(m),
+          salt,
+          quote: pair.address as `0x${string}`,
+          quoteIn: firstBuy,
+          referrer: referrer as `0x${string}`,
+          terms,
+          routes: { burnBps: routes.burnBps, rewardsBps: routes.rewardsBps, walletBps: routes.walletBps, rewards: addr(routes.rewards), wallet: addr(routes.wallet) },
+        },
+      ],
+    }),
   };
 }
 
@@ -290,6 +338,7 @@ const refusal = (factory: string, why: string): FactoryCheck => ({ kind: "refuse
 
 /** What the factory on Base says about itself, checked: `ok`, or the first thing that differs. */
 export async function checkFactory(factory: string, version: Version = 2): Promise<FactoryCheck> {
+  if (version === 4) return checkFactoryV4(factory);
   if (version === 3) return checkFactoryV3(factory);
   const [supply, fee, share, eth, protocol] = await Promise.all([
     read(factory, "TOTAL_SUPPLY"),
@@ -424,4 +473,58 @@ export function startTickFor(targetUsd: number, quoteUsd: number, decimals: numb
   const rawQuote = (targetUsd / quoteUsd) * 10 ** decimals;
   const tick = Math.log(Number(LAUNCHPAD_EXPECTS.supply) / rawQuote) / Math.log(1.0001);
   return Math.round(tick / LAUNCHPAD_SPACING) * LAUNCHPAD_SPACING;
+}
+
+const V4_GETTERS = LAUNCHPAD_V4_ABI.filter(
+  (item): item is Extract<(typeof LAUNCHPAD_V4_ABI)[number], { type: "function"; stateMutability: "view"; inputs: readonly [] }> =>
+    item.type === "function" && item.stateMutability === "view" && item.inputs.length === 0,
+);
+const HOOK_V4_GETTERS = LAUNCH_HOOK_V4_ABI.filter(
+  (item): item is Extract<(typeof LAUNCH_HOOK_V4_ABI)[number], { type: "function"; inputs: readonly [] }> => item.type === "function" && item.inputs.length === 0,
+);
+
+async function readV4(factory: string, functionName: (typeof V4_GETTERS)[number]["name"]): Promise<unknown> {
+  const data = encodeFunctionData({ abi: V4_GETTERS, functionName });
+  return decodeFunctionResult({ abi: V4_GETTERS, functionName, data: await ethCall(factory, data) });
+}
+
+async function readHookV4(hook: string, functionName: (typeof HOOK_V4_GETTERS)[number]["name"]): Promise<unknown> {
+  const data = encodeFunctionData({ abi: HOOK_V4_GETTERS, functionName });
+  return decodeFunctionResult({ abi: HOOK_V4_GETTERS, functionName, data: await ethCall(hook, data) });
+}
+
+/**
+ * v4, checked its own way: the supply, the split, the referrer share, the spacing, the fee address,
+ * and its hook, which must name this factory and the same supply. The coin's terms are the
+ * launcher's own, checked by `termsProblem` before the review and by the hook at launch.
+ */
+async function checkFactoryV4(factory: string): Promise<FactoryCheck> {
+  const [supply, share, referrerShare, spacing, protocol, hookAt] = await Promise.all([
+    readV4(factory, "TOTAL_SUPPLY"),
+    readV4(factory, "CREATOR_SHARE_BPS"),
+    readV4(factory, "REFERRER_SHARE_BPS"),
+    readV4(factory, "TICK_SPACING"),
+    readV4(factory, "protocolRecipient"),
+    readV4(factory, "hook"),
+  ]);
+  const hook = toChecksumAddress(String(hookAt));
+  const [owner, hookSupply] = await Promise.all([readHookV4(hook, "factory"), readHookV4(hook, "supply")]);
+  const E = LAUNCHPAD_V3_EXPECTS;
+  const why =
+    supply !== E.supply
+      ? `its supply is ${supply}, not ${E.supply}`
+      : share !== E.creatorShareBps
+        ? `its launcher share is ${share} bps, not ${E.creatorShareBps}`
+        : referrerShare !== E.referrerShareBps
+          ? `its referrer share is ${referrerShare} bps, not ${E.referrerShareBps}`
+          : spacing !== E.tickSpacing
+            ? `its tick spacing is ${spacing}, not ${E.tickSpacing}`
+            : !protocolOk(String(protocol))
+              ? `its protocol share goes to ${protocol}, not to this app's fee address`
+              : String(owner).toLowerCase() !== factory.toLowerCase()
+                ? `its hook ${hook} belongs to ${owner}, not to this launchpad`
+                : hookSupply !== E.supply
+                  ? `its hook measures tiers against ${hookSupply}, not ${E.supply}`
+                  : null;
+  return why === null ? { kind: "ok" } : refusal(factory, why);
 }

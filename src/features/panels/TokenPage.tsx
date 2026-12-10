@@ -8,7 +8,7 @@ import { balanceOf } from "@/lib/erc20";
 import { messageOf } from "@/lib/errors";
 import { topHolders, type Holding } from "@/skills/blockscout";
 import { compact, explorer, quoteAmountText, quoteWithUsd, short, tinyPrice, usd } from "@/skills/format";
-import { coinFeeOf, isV3, launchesBy, referrerOf, type CoinFee, type PoolValue } from "@/skills/launchpad";
+import { coinFeeOf, isHooked, launchesBy, referrerOf, type CoinFee, type PoolValue } from "@/skills/launchpad";
 import type { LiveCoinSwaps } from "@/skills/liveSwaps";
 import { deepest, marketsOf, type Market } from "@/skills/dexscreener";
 import { feePercent, LAUNCHPAD_DECIMALS, LAUNCHPAD_EXPECTS } from "@/config/launchpad";
@@ -56,7 +56,7 @@ export const FLAT_FEE: CoinFee = { fee: LAUNCHPAD_EXPECTS.lpFee, opening: null }
 
 /** A coin's fee: v1/v2's flat 1% at once; a v3 coin's chosen fee and opening READ from its hook. */
 export function useCoinFee(factory: string, token: string): Read<CoinFee> {
-  const v3 = isV3(factory);
+  const v3 = isHooked(factory);
   const [fee, setFee] = useState<Read<CoinFee>>(v3 ? "reading" : FLAT_FEE);
   useEffect(() => {
     if (!v3) return setFee(FLAT_FEE);
@@ -79,7 +79,7 @@ export const NO_REFERRER: CoinReferrer = { referrer: null };
 
 /** A v3 coin's referrer, READ from the factory (`referrerOf`) — the chain, not the index, which may lag. */
 export function useCoinReferrer(factory: string, token: string): Read<CoinReferrer> {
-  const v3 = isV3(factory);
+  const v3 = isHooked(factory);
   const [ref, setRef] = useState<Read<CoinReferrer>>(v3 ? "reading" : NO_REFERRER);
   useEffect(() => {
     if (!v3) return setRef(NO_REFERRER);
@@ -160,7 +160,7 @@ export function TokenGuarantees({
   launchedAt: number | null;
   now: number;
 }) {
-  const v3 = isV3(factory);
+  const v3 = isHooked(factory);
   const version = v3 ? "v3" : factory.toLowerCase() === CONTRACTS.launchFactoryV1?.toLowerCase() ? "v1" : "v2";
   const feeTag = fee === "reading" ? "fee reading…" : "problem" in fee ? "fee not checked" : `${feePercent(fee.fee)} fee`;
   const remaining =
@@ -1191,7 +1191,7 @@ export function TokenTabs({
 export function Disclosures({ factory, fee = FLAT_FEE, referrer = NO_REFERRER }: { factory: string; fee?: Read<CoinFee>; referrer?: Read<CoinReferrer> }) {
   const ref = isDone(referrer) ? referrer.referrer : null;
   const v1 = factory.toLowerCase() === CONTRACTS.launchFactoryV1?.toLowerCase();
-  const v3 = isV3(factory);
+  const v3 = isHooked(factory);
   const known = isDone(fee) ? fee : null;
   const pct = known ? feePercent(known.fee) : "its";
   return (

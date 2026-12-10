@@ -41,6 +41,8 @@ export type IndexedCoin = {
   readonly opening: { readonly fromBps: number; readonly seconds: number } | null;
   /** a v3 coin's approved referrer (its fees split 80 / 5 / ~15) — `null` for none, and on v1/v2 */
   readonly referrer: string | null;
+  /** a v4 coin's routes for the creator's 80%, in bps of it — `null` on v1..v3 and while unread */
+  readonly routes: { readonly burnBps: number; readonly rewardsBps: number; readonly walletBps: number } | null;
   /** whole quote units per whole token at the last trade — `null` before the first one */
   readonly price: number | null;
   readonly mcapInQuote: number | null;
@@ -105,6 +107,12 @@ function openingOf(v: unknown): IndexedCoin["opening"] {
   return fromBps === null || seconds === null ? null : { fromBps, seconds };
 }
 
+function routesOf(v: unknown): IndexedCoin["routes"] {
+  if (!isObj(v)) return null;
+  const [burnBps, rewardsBps, walletBps] = [numOf(v.burnBps), numOf(v.rewardsBps), numOf(v.walletBps)];
+  return burnBps === null || rewardsBps === null || walletBps === null ? null : { burnBps, rewardsBps, walletBps };
+}
+
 function coinOf(v: unknown): IndexedCoin | null {
   if (!isObj(v)) return null;
   const token = addr(v.token);
@@ -129,6 +137,7 @@ function coinOf(v: unknown): IndexedCoin | null {
     feeBps: numOf(v.feeBps),
     opening: openingOf(v.opening),
     referrer: addr(v.referrer),
+    routes: routesOf(v.build),
     price: numOf(v.price),
     mcapInQuote: numOf(v.mcapInQuote),
     trades: count(v.trades),
@@ -232,6 +241,7 @@ async function mergeRecentLaunches(index: LaunchpadIndex): Promise<LaunchpadInde
           feeBps: null,
           opening: null,
           referrer: null,
+          routes: null,
           price: null,
           mcapInQuote: null,
           trades: 0,
