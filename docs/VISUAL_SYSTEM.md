@@ -27,13 +27,14 @@ vaporwave screen. Calm, technical, a little funny. The data is real; the picture
 | paper | `#fffdf6` | the default ground, warm white |
 | paper-2 | `#f4f0e6` | panels, cards, the grey of a window face |
 | line | `#d4cfc3` | graph-paper grid, hairlines |
-| ink | `#000000` / `#292a31` | small text, window outlines |
+| ink | `#24221e` / `#292a31` | warm black outlines, hard `4px 4px 0` shadows, small text |
 | sky | `#3d7bd9` | only inside a dithered sky photo, as the light end of cobalt |
 | signal red | `#d6342b` | ONLY for a real warning: red verdict, close box. Never decoration |
 | amber | `#e0a100` | ONLY "not checked" / caution. Never decoration |
 
-Ratio: about 70% paper, 25% cobalt, 5% ink. A night variant inverts it: deep ground, cobalt screen
-glowing, paper text. No gradients except the CRT's glow. No purple, no pink, no neon, no green.
+Ratio: about 70% paper, 25% cobalt, 5% ink. A night variant inverts it: deep ground (`#171b29`), cobalt
+screen or 1-bit dither (`#0a3dff`), paper text (`#fffdf6`). No gradients except the CRT's subtle glow.
+No purple, no pink, no cyan, no neon, no green.
 
 ## 3 / type
 
@@ -59,9 +60,10 @@ Use one per image, never three at once.
 
 ## 5 / objects
 
-Allowed, drawn in our own style, never copied from a real product: a beige CRT monitor (generic,
-no logo), a Platinum-style window (grey face, close box left), a dialog with one icon and one button,
-folders, files, a floppy disk, a menu bar, the q mark (`public/brand/icon.svg`).
+Allowed, drawn in our own style, never copied from a real product: the Quadra Q-001 compact CRT
+(`src/assets/quadra-q001.svg`, section 9), a Platinum-style window (grey face, close box left), a dialog
+with one icon and one button, folders, files, a floppy disk, a menu bar, the q mark
+(`public/brand/icon.svg`), and the 6 isometric one-ink editorial icons (section 10).
 Not allowed: real OS logos (Apple, Windows), real app screenshots, coin cartoons, rockets, moons,
 lambos, faces of real people, invented terminal commands.
 
@@ -235,5 +237,31 @@ cobalt blue (#0A3DFF) with coarse round cobalt halftone dot shading on side plan
 cobalt halftone floor shadow. Flat matte risograph print, zero gradients, zero neon, zero cyan,
 zero purple, zero green, zero emojis. Subject: [OBJECT]. Label in lowercase JetBrains Mono: "[ID / NAME]".
 ```
+
+## 11 / interaction & interface craft
+
+Synthesized from `.claude/skills/interaction-craft/SKILL.md` and `.claude/skills/quadra-interface-craft/SKILL.md` so visual polish and interactive feel follow one unified standard.
+
+### 11a / soul & desktop continuity
+
+Treat Quadra as a personal computer for Base. Favor familiarity, direct manipulation, legible monospace figures, and quiet character in how controls respond. Preserve cream panels (`#fffdf6` / `#f4f0e6`), cobalt selection (`#0a3dff`), square Platinum window chrome, and clean keyboard-first flows.
+
+- **primary task visible**: place search right next to the list it filters, group secondary controls, and reveal asset-specific commands only when the user selects an asset (progressive disclosure). Remove copy that merely restates a label.
+- **preserve orientation**: keep the selected row clearly highlighted, retain search and filters when opening detail panels, and always provide an obvious dismissal path back to the prior context.
+- **information scent**: make every label tell the user what comes next (e.g., pair every stock ticker with its issuer name and verified address).
+
+### 11b / speed, honest states & resilience
+
+- **perceived latency**: acknowledge user input immediately in local UI; measure time to meaningful feedback separately from on-chain confirmation.
+- **optimistic ui**: preview mutations before confirmation only when rollback/recovery is explicit, and label pending irreversible wallet actions clearly.
+- **graceful degradation**: when an RPC, indexer, or quote endpoint fails, keep the user's input intact, state what is unavailable, and offer a direct retry.
+- **four honest data states**: never blur `loading`, `failed read`, `completed search with no matches`, and `confirmed zero`. Show only enabled launch pairs as ready.
+- **motion with a job**: use motion solely to clarify selection, expansion, or return (including the `10b` split-wipe). Always honor `prefers-reduced-motion` and full keyboard navigation.
+
+### 11c / concurrency guarantees & verification checklist
+
+- **liveness & linearizability**: verify success, failure, cancellation, retry, fast repeated clicks, and stale/out-of-order responses so late quotes never overwrite newer user selections.
+- **no vacuous checks**: verify tests and UI assertions run against real data or labeled fixtures rather than passing trivially on empty lists.
+- **4-step pre-ship audit**: walk the real flow with keyboard and pointer at both normal and narrow viewports, trigger partial/stale failures, verify reduced motion, and check financial actions all the way to the review / wallet handoff without holding user keys.
 
 
