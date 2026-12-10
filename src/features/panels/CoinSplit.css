@@ -2,3 +2,14 @@
 .group__row.split__row {
   grid-template-columns: minmax(0, 1fr) 5.5em;
 }
+/* what waits: two short lines, label then amounts */
+.split__waits {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 4px 0 8px;
+}
+.split__waits dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

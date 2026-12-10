@@ -1,6 +1,6 @@
 # uniswap hook allowlist / quadra launchpad v3
 
-Drafts for the owner to submit. Nothing here has been sent.
+SUBMITTED by the owner 2026-12-10 through the form (pool: $QUADRA/ETH 0x171f3d70…0393, source: Sourcify). Uniswap emails when review begins. The hooklist issue below is not opened yet.
 
 - form: https://developers.uniswap.org/hook-allowlist
 - hooklist issue: https://github.com/Uniswap/hooklist
@@ -11,7 +11,7 @@ Drafts for the owner to submit. Nothing here has been sent.
 - hook: `0x0D9DdcC907658E3C61318d0F979F978e600AA880` (LaunchHook)
 - factory: `0x006Da367654a487bb277fe25ff54f0fE0f741377` (LaunchFactoryV3), deployed 2026-10-22, block 52,929,530
 - flags in the address: beforeInitialize, beforeAddLiquidity, beforeSwap; pools use the dynamic-fee flag
-- source: Sourcify exact match (creation and runtime). Basescan verification still to confirm by the owner
+- source: Sourcify exact match (creation and runtime); Basescan shows it verified (read by the owner 2026-12-10)
 - no proxy, no owner on the hook, no upgrade path
 - no return-delta flags: the hook never takes or moves swapper funds
 

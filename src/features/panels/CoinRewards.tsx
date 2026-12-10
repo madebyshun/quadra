@@ -82,7 +82,7 @@ export function CoinRewards({ token, symbol, record }: { token: string; symbol: 
   if (view.furnace) return <CoinBurns token={token} symbol={symbol} furnace={view.furnace} />;
   const mine = me !== null && me.toLowerCase() === record.creatorRecipient.toLowerCase();
   if (view.splitter)
-    return <SplitView symbol={symbol} splitter={view.splitter} currencies={view.currencies} keys={view.pool ? [view.pool.key.currency0, view.pool.key.currency1] : [NATIVE, token]} onDone={() => setFresh((n) => n + 1)} />;
+    return <SplitView token={token} factory={record.factory} symbol={symbol} splitter={view.splitter} currencies={view.currencies} keys={view.pool ? [view.pool.key.currency0, view.pool.key.currency1] : [NATIVE, token]} onDone={() => setFresh((n) => n + 1)} />;
   return (
     <fieldset className="group">
       <legend>{view.share ? `Stake ${symbol}, earn its fees` : "Where the 80% goes"}</legend>

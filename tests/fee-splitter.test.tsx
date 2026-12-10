@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { decodeFunctionData } from "viem";
 import { CONTRACTS } from "@/config/chain";
+import { LAUNCHPAD_ABI } from "@/config/launchpad";
+import { collectTx } from "@/adapters/http/launchpad";
 import {
   createSplitterData,
   distributeData,
@@ -199,41 +201,74 @@ describe("a coin whose 80% goes to a splitter", () => {
     { symbol: "ETH", decimals: 18 },
     { symbol: "TEST", decimals: 18 },
   ] as const;
-  const view = (onDone = vi.fn()) => render(<SplitView symbol="TEST" splitter={splitter} currencies={currencies} keys={[ETH, COIN]} onDone={onDone} />);
+  const KEY = { currency0: ETH, currency1: COIN, fee: 8_388_608, tickSpacing: 200, hooks: SPLIT };
+  /** The launchpad: its record of the coin and what a collect would pay (currency0 = ETH, currency1 = the coin). */
+  const launchpad = (eth: bigint, coin: bigint) =>
+    contractAt(LAUNCHPAD_ABI, { launches: { creator: A, creatorRecipient: SPLIT, key: KEY }, collect: [eth, coin] });
+  /** The splitter: what waits in it per currency. */
+  const held = (eth: bigint, coin: bigint) => (d: `0x${string}`) =>
+    contractAt(SPLITTER_ABI, { pending: decodeFunctionData({ abi: SPLITTER_ABI, data: d }).args[0] === ETH ? eth : coin })(d);
+  const chain = (pool: ((d: `0x${string}`) => `0x${string}`) | null, here: (d: `0x${string}`) => `0x${string}`) =>
+    net({ rpc: (m, p) => (pool === null && m === "eth_call" && (p[0] as { to: string }).to.toLowerCase() === LAUNCHPAD.toLowerCase() ? DOWN : ethCalls({ [SPLIT]: here, ...(pool ? { [LAUNCHPAD]: pool } : {}) })(m, p)) });
+  const view = (onDone = vi.fn()) => render(<SplitView token={COIN} factory={LAUNCHPAD} symbol="TEST" splitter={splitter} currencies={currencies} keys={[ETH, COIN]} onDone={onDone} />);
+  const datas = () => sendTransaction.mock.calls.map((c) => { const t = c[2] as { to: string; data: string }; return t.to + t.data.slice(0, 10); });
 
-  it("shows who gets what, what waits, and lets anyone distribute it", async () => {
-    net({ rpc: ethCalls({ [SPLIT]: (d) => (decodeFunctionData({ abi: SPLITTER_ABI, data: d }).args[0] === ETH ? splitAt(d) : contractAt(SPLITTER_ABI, { pending: 0n })(d)) }) });
+  it("shows who gets what and what waits; collects and distributes every currency that has something, in one go", async () => {
+    chain(launchpad(10n ** 16n, 0n), held(0n, 3n * 10n ** 15n));
     const onDone = vi.fn();
     view(onDone);
     expect(screen.getByText("Reading what waits to be split…")).toBeInTheDocument();
     await settle();
     expect(screen.getByText(/60%/)).toHaveTextContent("(you)");
     expect(screen.getByText(/40%/)).not.toHaveTextContent("(you)");
-    expect(screen.getByText(/waiting: 0.005 ETH/)).toBeInTheDocument();
-    expect(screen.getByText(/waiting: 0 TEST/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Distribute TEST" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Distribute ETH" }));
+    expect(screen.getByText("in the pool").nextSibling).toHaveTextContent("0.01 ETH · 0 TEST");
+    expect(screen.getByText("in the splitter").nextSibling).toHaveTextContent("0 ETH · 0.003 TEST");
+    fireEvent.click(screen.getByRole("button", { name: "Collect & distribute" }));
     await settle();
-    expect(sendTransaction).toHaveBeenCalledWith(provider, A, expect.objectContaining({ to: SPLIT, data: distributeData(ETH) }));
+    expect(sendTransaction).toHaveBeenCalledTimes(3);
+    expect(datas()).toEqual([LAUNCHPAD + collectTx(LAUNCHPAD, COIN).data!.slice(0, 10), SPLIT + distributeData(ETH).slice(0, 10), SPLIT + distributeData(COIN).slice(0, 10)]);
+    expect((sendTransaction.mock.calls[2]![2] as { data: string }).data).toBe(distributeData(COIN));
     expect(onDone).toHaveBeenCalled();
-    sendTransaction.mockRejectedValue(new Error("User rejected"));
-    onDone.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Distribute ETH" }));
-    await settle();
-    expect(onDone).not.toHaveBeenCalled();
   });
 
-  it("asks a visitor with no wallet to connect, and says when the read failed", async () => {
+  it("distributes alone when the pool is empty, says when nothing waits, and calls nothing back on a refusal", async () => {
+    chain(launchpad(0n, 0n), held(5n, 0n));
+    const onDone = vi.fn();
+    const first = view(onDone);
+    await settle();
+    sendTransaction.mockRejectedValueOnce(new Error("User rejected"));
+    fireEvent.click(screen.getByRole("button", { name: "Distribute" }));
+    await settle();
+    expect(onDone).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Distribute" }));
+    await settle();
+    expect((sendTransaction.mock.calls.at(-1)![2] as { to: string; data: string }).data).toBe(distributeData(ETH));
+    expect(onDone).toHaveBeenCalled();
+    first.unmount();
+    chain(launchpad(0n, 0n), held(0n, 0n));
+    view();
+    await settle();
+    expect(screen.getByText(/Nothing waits to be split yet/)).toBeInTheDocument();
+  });
+
+  it("says the pool was not checked rather than empty, and still distributes what the splitter holds", async () => {
+    chain(null, held(7n, 0n));
+    view();
+    await settle();
+    expect(screen.getByText("in the pool").nextSibling).toHaveTextContent("not checked");
+    expect(screen.getByRole("button", { name: "Distribute" })).toBeInTheDocument();
+  });
+
+  it("asks a visitor with no wallet to connect, and says when the splitter could not be read", async () => {
     session = { wallet: null, signingProvider: () => provider };
-    net({ rpc: ethCalls({ [SPLIT]: splitAt }) });
+    chain(launchpad(1n, 0n), held(0n, 0n));
     const first = view();
     await settle();
-    expect(screen.getAllByRole("button", { name: "Connect a wallet first" })[0]).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Connect a wallet first" })).toBeDisabled();
     first.unmount();
     net({ rpc: () => DOWN });
-    const second = view();
+    view();
     await settle();
     expect(screen.getByText(/What waits to be split was not checked:/)).toBeInTheDocument();
-    second.unmount();
   });
 });
