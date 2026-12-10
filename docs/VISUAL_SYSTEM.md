@@ -167,3 +167,73 @@ prefix the IDs and matching references in each instance.
 Handoff for Claude or Gemini: attach the SVG and this section if the model
 cannot read the repo. Ask it to reuse the vector paths, place the machine in the
 right column of a paper folio, and change only `screen-content` as needed.
+
+## Rebuilding the interactive desktop
+
+Use the visual rules above for the look, then build the window behavior independently from your app's data. Start Quadra with `npm install` and `npm run dev` to try the reference flows. A new implementation can start with sample data and a single tool window.
+
+| Layer | Quadra reference | What to recreate |
+| --- | --- | --- |
+| Desktop | `src/features/Desktop.tsx`, `src/features/DesktopWallpaper.tsx`, `src/ui/icons.tsx` | A blue halftone wallpaper, a fixed menu bar, and original icons with short text labels. Keep the wallpaper behind the interaction layer and honor reduced motion. |
+| Theme | `src/styles/theme.css`, `src/styles/workspace.css` | Warm paper for reading, cobalt for primary actions and focus, and thin borders with hard-offset shadows. In a data table, use warm gray for hover and a tinted row with a leading bar for selection. |
+| Windows | `src/ui/Window.tsx`, `src/ui/Taskbar.tsx`, `src/lib/windowManager.ts` | Give each open window an identity, bounds, stacking order, and minimized state. Restoring brings it to the front and preserves its state and position. Multiple media windows each have their own state. |
+| Inputs | `src/ui/Gel.tsx`, `src/ui/Select.tsx`, `src/features/panels/BasketPanel.tsx` | Keep the primary action visible, use real keyboard-operable controls, and let users adjust values in place. Show when input is incomplete and preserve it if a quote fails. |
+| Live data | `src/features/panels/StockReadout.tsx`, `src/adapters/http/markets.ts` | Identify the data source, give loading and retry feedback in the panel, and distinguish cached data from a fresh result. With one observation, report the point. With no trades, show the empty state. |
+| Media | `src/features/panels/MediaPlayerPanel.tsx` | Keep the screen, transport, and status in the same positions. Enable controls based on the selected source's capabilities. |
+
+### Showcase walkthrough
+
+1. Open My Computer, switch Icons to List, open an item by keyboard, then minimize and restore it from the Windows menu.
+2. In Stocks, hover another row while one is selected. Click the price cell to open it, scrub the chart by keyboard, and use Add to basket.
+3. In Treasury Basket, adjust a weight with the arrow keys and show the resulting total. Use the quote and review screens for a demo that does not send a transaction.
+4. In Media Player, open a local file, pause and seek, then open a second window. Show that the first player's state is preserved.
+
+To test your own implementation, repeat the walkthrough at a narrow viewport and with reduced motion on. Try a failed data request, a slow response followed by a quick selection change, and restoring a minimized window after opening another one.
+
+## 10 / the icon & motion system
+
+Added 2026-12-10 to unify Quadra's editorial visual language across X showcases, onboarding, docs, share cards, data infographics, and Remotion videos while keeping strict one-ink discipline (`#0a3dff` cobalt on `#fffdf6` paper).
+
+### 10a / isometric editorial icons (light / print mode)
+
+Every feature icon and spot illustration follows the exact construction of `src/assets/quadra-q001.svg`:
+
+- **angle & stroke**: 3/4 isometric projection, consistent `2px` warm ink (`#24221e`) outline, crisp corners, zero blur.
+- **shading & shadow**: warm paper (`#fffdf6` / `#f4f0e6`) body, coarse round cobalt (`#0a3dff`) halftone dots for side planes and cast floor shadows. Never use muddy gray gradients, neon, purple, cyan, or green.
+- **desktop vs editorial**: keep `src/ui/icons.tsx` (24x24 Mac OS 8 color glyphs) for in-app desktop chrome; use this isometric one-ink system for all external visuals, Launch-Kit cards, onboarding, docs, and X posts.
+
+| id | subject | cobalt `#0a3dff` accent |
+|---|---|---|
+| `01 / q-001` | vintage compact CRT computer | curved screen + side halftone + floor shadow |
+| `02 / swap` | two stacked isometric exchange cards | curved directional arrows + floor shadow |
+| `03 / human flow` | retro oscilloscope / signal monitor | blue screen wave + side halftone |
+| `04 / no custody` | physical hardware key + closed vault door | lock indicator dot + cast key/vault halftone shadow |
+| `05 / launchpad` | 3.5-inch floppy disk + padlock seal | lower shutter bar + padlock badge |
+| `06 / x402 / mcp` | isometric microchip + terminal port | side pins + port accent + floor shadow |
+
+### 10b / ascii & 1-bit bayer matrix mode (dark / motion mode)
+
+For dark surfaces, CRT screen fills, and motion transitions (Remotion videos, Devault ASCII pipeline, or interactive web split-wipes):
+
+- **palette lock**: `deep` (`#171b29`) ground + `cobalt` (`#0a3dff`) + `paper` (`#fffdf6`) only — zero cyan, zero teal, zero purple, zero neon glow.
+- **dither pattern**: 1-bit ordered Bayer matrix or coarse ASCII/Braille dot-matrix, legible at phone width.
+- **signature split-wipe transition**: a vertical `2px` divider with a centered `< >` handle transitioning seamlessly between `mode / ascii dither (#171b29)` on the left and `mode / printed ink (#fffdf6)` on the right, preserving exact silhouette alignment across both halves.
+
+### 10c / x showcase & data infographic formats (16:9 / 1:1)
+
+- **industrial specimen poster (16:9)**: `#fffdf6` paper + `#d4cfc3` graph grid + registration crop marks; huge lowercase Inter bold headline left with one cobalt accent word (`a personal computer for base.`); hairline technical spec rows bottom-left (`model / q-001`, `chain / base 8453`, `custody / zero`); isometric Q-001 right with leader-line callouts.
+- **data infographic (16:9 or 1:1)**: Platinum window frame (`#d6d6d6` bar, `4px 4px 0 #24221e` hard shadow), proportional split bars and halftone donut charts built strictly from real measured numbers — never add decorative or fabricated time/value axes.
+- **brand system folio (16:9)**: 3-column Platinum window showing `01 / one ink` swatches + 70/25/5 ratio bar, `02 / typography` (Inter / Newsreader italic / JetBrains Mono), and `03 / textures & form` (halftone dot / 1-bit bayer / blueprint grid / Q-001 mini mark).
+- **copy & QA lock**: 100% lowercase labels, `/` separators (no arrows), `%` for percentages, no em-dashes, no emojis, no `"profit"`, no unverified numbers.
+
+### 10d / prompt snippet for new isometric icons
+
+```
+Isometric 3/4 editorial icon in Quadra's printed one-ink style: warm off-white paper (#FFFDF6)
+with fine #D4CFC3 graph-paper grid, crisp 2px warm ink (#24221E) outlines, ONE ink color only —
+cobalt blue (#0A3DFF) with coarse round cobalt halftone dot shading on side planes and cast
+cobalt halftone floor shadow. Flat matte risograph print, zero gradients, zero neon, zero cyan,
+zero purple, zero green, zero emojis. Subject: [OBJECT]. Label in lowercase JetBrains Mono: "[ID / NAME]".
+```
+
+
