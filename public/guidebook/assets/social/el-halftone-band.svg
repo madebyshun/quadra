@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Cobalt Halftone Ribbon</title>
+
+<defs>
+  <pattern id="ht1" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="2.2" fill="#0a3dff"/></pattern>
+  <pattern id="ht2" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.5" fill="#0a3dff"/></pattern>
+  <pattern id="ht3" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="0.95" fill="#0a3dff"/></pattern>
+  <pattern id="ht4" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="0.5" fill="#0a3dff"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.6">
+  <rect x="34" y="80" width="258" height="84" fill="#24221e"/>
+  <rect x="30" y="76" width="258" height="84" fill="#fbf9f3"/>
+  <rect x="30" y="76" width="65" height="84" fill="url(#ht1)" stroke="none"/>
+  <rect x="95" y="76" width="65" height="84" fill="url(#ht2)" stroke="none"/>
+  <rect x="160" y="76" width="64" height="84" fill="url(#ht3)" stroke="none"/>
+  <rect x="224" y="76" width="64" height="84" fill="url(#ht4)" stroke="none"/>
+  <rect x="30" y="76" width="258" height="84" fill="none"/>
+</g>
+</svg>

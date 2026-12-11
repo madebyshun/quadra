@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadra Q-001 · Interactive 3D Studio (Three.js)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root{
+  --ink:#24221e;
+  --paper:#fffdf6;
+  --face:#f4f0e6;
+  --rule:#d4cfc3;
+  --cobalt:#0a3dff;
+  --indigo:#2422cf;
+  --deep:#171b29;
+  --butter:#fdf3c6;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --ui:"Inter",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--paper);color:var(--ink);font:13px/1.4 var(--ui)}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#stage:active{cursor:grabbing}
+
+/* Platinum HUD Chrome */
+.hud{position:fixed;inset:0;pointer-events:none;z-index:10;transition:opacity 180ms ease}
+body.clean-capture .hud{opacity:0;pointer-events:none}
+.hud-panel{
+  pointer-events:auto;
+  border:1px solid var(--ink);
+  background:var(--paper);
+  box-shadow:4px 4px 0 var(--ink);
+}
+.hud-bar{
+  background:#d6d6d6;border-bottom:1px solid var(--ink);
+  padding:5px 10px;font:600 11px var(--mono);
+  display:flex;justify-content:space-between;align-items:center;gap:12px;
+}
+
+.hud-top-left{position:fixed;top:16px;left:16px;width:270px}
+.hud-meta{padding:10px 12px;display:grid;gap:6px}
+.hud-title{font:800 22px/1 var(--ui);letter-spacing:-.04em;margin:0;text-transform:lowercase}
+.hud-title span{color:var(--cobalt)}
+.hud-sub{margin:0;font:11px/1.45 var(--mono);color:#565049}
+.hud-specs{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;padding-top:6px;border-top:1px solid var(--rule);font:10.5px var(--mono)}
+.hud-specs b{color:var(--cobalt);font-weight:600}
+
+.hud-top-right{position:fixed;top:16px;right:16px;display:flex;gap:6px;pointer-events:auto}
+.btn{
+  border:1px solid var(--ink);background:var(--paper);color:var(--ink);
+  font:500 11px var(--mono);padding:6px 10px;cursor:pointer;
+  box-shadow:2px 2px 0 var(--ink);
+  transition:transform 80ms cubic-bezier(.2,0,0,1),box-shadow 80ms cubic-bezier(.2,0,0,1),background 80ms;
+}
+.btn:hover{background:var(--butter)}
+.btn:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--ink)}
+.btn[aria-pressed="true"]{background:var(--cobalt);color:var(--paper);border-color:var(--ink)}
+
+.hud-bottom{
+  position:fixed;left:16px;right:16px;bottom:16px;
+  display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;
+}
+.dock{padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dock-label{font:600 10px var(--mono);text-transform:uppercase;color:#565049;margin-right:4px}
+.dock-sep{width:1px;height:20px;background:var(--rule);margin:0 4px}
+.slider-wrap{display:flex;align-items:center;gap:8px;font:500 11px var(--mono);padding:0 4px}
+.slider-wrap input{accent-color:var(--cobalt);width:100px;cursor:pointer}
+
+.hint-toast{
+  position:fixed;bottom:16px;right:16px;z-index:20;
+  border:1px solid var(--ink);background:var(--deep);color:var(--paper);
+  font:500 11px var(--mono);padding:6px 10px;display:none;
+}
+body.clean-capture .hint-toast{display:block}
+
+@media(max-width:720px){
+  .hud-top-left{width:210px}
+  .hud-specs{display:none}
+}
+</style>
+<script src="q001-model.js"></script>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.177.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.177.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="Interactive 3D Quadra Q-001 personal computer"></canvas>
+
+<div class="hud">
+  <div class="hud-panel hud-top-left">
+    <div class="hud-bar"><span>quadra / q-001 3d</span><span>base 8453</span></div>
+    <div class="hud-meta">
+      <h1 class="hud-title">quadra<span>.</span> q-001</h1>
+      <p class="hud-sub">100% procedural three.js · zero external meshes, textures or audio files.</p>
+      <div class="hud-specs">
+        <div>w:d:h <b>95:100:127</b></div>
+        <div>fps <b id="fps-val">60</b></div>
+        <div>custody <b>zero</b></div>
+        <div>mode <b id="mode-val">studio</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <button class="btn" id="btn-floppy" type="button" title="Eject or insert 3.5&quot; floppy (F)">floppy [f]</button>
+    <button class="btn" id="btn-boot" type="button" title="Reboot CRT electron beam (B)">boot [b]</button>
+    <button class="btn" id="btn-spin" type="button" aria-pressed="true" title="Toggle turntable (Space)">spin</button>
+    <button class="btn" id="btn-sound" type="button" aria-pressed="true" title="Synthesized Web Audio SFX">sfx: on</button>
+    <button class="btn" id="btn-clean" type="button" title="Hide UI for clean X video capture (H)">rec [h]</button>
+    <a class="btn" href="q001-scene-glitter.html" style="text-decoration:none">scene: glitter</a>
+    <a class="btn" href="q001-scene-diorama.html" style="text-decoration:none">scene: diorama</a>
+    <a class="btn" href="index.html" style="text-decoration:none">guidebook</a>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="hud-panel dock" role="group" aria-label="Real-time shader mode">
+      <span class="dock-label">shader /</span>
+      <button class="btn" data-shader="studio" aria-pressed="true">1 · studio</button>
+      <button class="btn" data-shader="riso" aria-pressed="false">2 · riso halftone</button>
+      <button class="btn" data-shader="bayer" aria-pressed="false">3 · 1-bit bayer</button>
+      <button class="btn" data-shader="blueprint" aria-pressed="false">4 · blueprint</button>
+      <span class="dock-sep"></span>
+      <label class="slider-wrap">
+        <span>explode</span>
+        <input id="explode-range" type="range" min="0" max="100" value="0" aria-label="Exploded view">
+      </label>
+    </div>
+
+    <div class="hud-panel dock" role="group" aria-label="Camera views">
+      <span class="dock-label">cam /</span>
+      <button class="btn" data-cam="hero" aria-pressed="true">3/4 hero</button>
+      <button class="btn" data-cam="front" aria-pressed="false">front</button>
+      <button class="btn" data-cam="screen" aria-pressed="false">crt</button>
+      <button class="btn" data-cam="rear" aria-pressed="false">rear</button>
+      <button class="btn" data-cam="desk" aria-pressed="false">desk</button>
+    </div>
+  </div>
+</div>
+
+<div class="hint-toast">clean capture mode · press [h] to restore hud</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ---------------------------------------------------------------------------
+// 1. ZERO-ASSET WEB AUDIO SYNTHESIZER (mechanical clicks, floppy clunk, CRT boot)
+// ---------------------------------------------------------------------------
+let audioCtx = null;
+let sfxEnabled = true;
+
+function ensureAudio() {
+  if (!sfxEnabled) return null;
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+function playClick(freq = 640) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(freq, now);
+  osc.frequency.exponentialRampToValueAtTime(120, now + 0.045);
+  gain.gain.setValueAtTime(0.08, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.055);
+}
+
+function playFloppySfx(ejecting) {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  [0, 0.075, 0.14].forEach((delay, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    const base = ejecting ? 260 - idx * 40 : 180 + idx * 55;
+    osc.frequency.setValueAtTime(base, now + delay);
+    osc.frequency.exponentialRampToValueAtTime(70, now + delay + 0.055);
+    gain.gain.setValueAtTime(0.07, now + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.06);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now + delay);
+    osc.stop(now + delay + 0.065);
+  });
+}
+
+function playCrtBootSfx() {
+  const ctx = ensureAudio();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  // Subtle CRT degauss hum + crisp harmonic boot chord
+  const hum = ctx.createOscillator();
+  const humGain = ctx.createGain();
+  hum.type = 'sine';
+  hum.frequency.setValueAtTime(62, now);
+  hum.frequency.exponentialRampToValueAtTime(110, now + 0.28);
+  humGain.gain.setValueAtTime(0.11, now);
+  humGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+  hum.connect(humGain).connect(ctx.destination);
+  hum.start(now);
+  hum.stop(now + 0.36);
+
+  [523.25, 659.25, 783.99].forEach((hz, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(hz, now + 0.16 + i * 0.035);
+    gain.gain.setValueAtTime(0.05, now + 0.16 + i * 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now + 0.16 + i * 0.035);
+    osc.stop(now + 0.75);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 2. THE MACHINE (shared with the scene pages: q001-model.js) + ITS SCREEN
+// ---------------------------------------------------------------------------
+const q = Q001.build(THREE);
+const quadraRig = q.rig;
+
+let bootProgress = 1.0;
+
+// quadra.bot `price NVDAc|AAPLc|TSLAc`, read 2026-12-10, source dexscreener.
+// Measured rows, not a simulation: re-read before reusing these anywhere.
+const SCREEN_ROWS = [
+  { name: 'NVDAc', price: 133.16, vol: 39491685.38, volLabel: '$39.5M' },
+  { name: 'AAPLc', price: 348.59, vol: 4489417.82, volLabel: '$4.49M' },
+  { name: 'TSLAc', price: 350.78, vol: 13156.67, volLabel: '$13.2K' },
+];
+
+function drawDesktop(ctx, w, h, timeSec) {
+  const grad = ctx.createRadialGradient(w * 0.5, h * 0.45, 24, w * 0.5, h * 0.5, 310);
+  grad.addColorStop(0, '#1e54ff');
+  grad.addColorStop(1, '#0827b8');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(255,253,246,0.06)';
+  for (let y = 0; y < h; y += 6) ctx.fillRect(0, y, w, 1);
+
+  // Menu bar
+  ctx.fillStyle = '#fffdf6';
+  ctx.fillRect(0, 0, w, 28);
+  ctx.fillStyle = '#24221e';
+  ctx.fillRect(0, 28, w, 2);
+  ctx.font = 'bold 14px "JetBrains Mono", monospace';
+  ctx.fillText('q  quadra os 1.0', 14, 19);
+  ctx.fillStyle = '#0a3dff';
+  ctx.fillText('BASE 8453 · ZERO CUSTODY', w - 218, 19);
+
+  // Window
+  const wx = 32, wy = 52, ww = 448, wh = 294;
+  ctx.fillStyle = '#171b29';
+  ctx.fillRect(wx + 6, wy + 6, ww, wh);
+  ctx.fillStyle = '#fffdf6';
+  ctx.fillRect(wx, wy, ww, wh);
+  ctx.strokeStyle = '#24221e';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(wx, wy, ww, wh);
+  ctx.fillStyle = '#d6d6d6';
+  ctx.fillRect(wx, wy, ww, 28);
+  ctx.strokeRect(wx, wy, ww, 28);
+  ctx.fillStyle = '#24221e';
+  ctx.font = 'bold 13px "JetBrains Mono", monospace';
+  ctx.fillText('quadra / stocks · 24h volume', wx + 12, wy + 19);
+
+  // Bars: each row's share of the three rows' combined 24h volume, so TSLAc's
+  // thin pool honestly draws as almost nothing.
+  const volSum = SCREEN_ROWS.reduce((s, r) => s + r.vol, 0);
+  const sel = Math.floor(timeSec / 2.4) % SCREEN_ROWS.length; // the cursor walks the rows
+  SCREEN_ROWS.forEach((r, i) => {
+    const ry = wy + 44 + i * 52;
+    if (i === sel) {
+      ctx.fillStyle = '#e9e6ff';
+      ctx.fillRect(wx + 12, ry - 4, ww - 24, 42);
+      ctx.fillStyle = '#0a3dff';
+      ctx.fillRect(wx + 12, ry - 4, 6, 42);
+    }
+    ctx.fillStyle = '#24221e';
+    ctx.font = 'bold 16px "JetBrains Mono", monospace';
+    ctx.fillText(r.name, wx + 28, ry + 22);
+    ctx.fillStyle = '#565049';
+    ctx.font = '14px "JetBrains Mono", monospace';
+    ctx.fillText(`$${r.price.toFixed(2)}`, wx + 118, ry + 22);
+    const bw = Math.max(1, Math.round((r.vol / volSum) * 146));
+    ctx.fillStyle = '#f4f0e6';
+    ctx.fillRect(wx + 224, ry + 7, 146, 20);
+    ctx.fillStyle = '#0a3dff';
+    ctx.fillRect(wx + 224, ry + 7, bw, 20);
+    ctx.strokeStyle = '#24221e';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(wx + 224, ry + 7, 146, 20);
+    ctx.fillStyle = '#0a3dff';
+    ctx.font = 'bold 13px "JetBrains Mono", monospace';
+    ctx.fillText(r.volLabel, wx + 380, ry + 22);
+  });
+
+  // Provenance footer
+  const sy = wy + 216;
+  ctx.fillStyle = '#fdf3c6';
+  ctx.fillRect(wx + 12, sy, ww - 24, 62);
+  ctx.strokeStyle = '#24221e';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(wx + 12, sy, ww - 24, 62);
+  ctx.fillStyle = '#24221e';
+  ctx.font = '12px "JetBrains Mono", monospace';
+  ctx.fillText('read 2026-12-10 · dexscreener · base 8453', wx + 26, sy + 48);
+  ctx.fillStyle = '#171b29';
+  ctx.fillRect(wx + 18, sy + 8, 206, 20);
+  ctx.fillStyle = '#fffdf6';
+  ctx.font = 'bold 11px "JetBrains Mono", monospace';
+  ctx.fillText(q.floppyInserted ? 'DISK: QUADRA_8453.IMG' : 'DISK: EJECTED', wx + 26, sy + 22);
+  if (Math.floor(timeSec * 2) % 2 === 0) ctx.fillRect(wx + 206, sy + 12, 8, 12);
+
+  ctx.fillStyle = 'rgba(23,27,41,0.14)';
+  for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+}
+
+function drawBoot(ctx, w, h, p) {
+  ctx.fillStyle = '#070b1a';
+  ctx.fillRect(0, 0, w, h);
+  if (p < 0.35) {
+    const bw = w * (p / 0.35);
+    ctx.fillStyle = '#fffdf6';
+    ctx.fillRect((w - bw) / 2, h / 2 - 4, bw, 8);
+  } else {
+    const bh = h * Math.min(1, (p - 0.35) / 0.55);
+    ctx.fillStyle = '#0a3dff';
+    ctx.fillRect(0, (h - bh) / 2, w, bh);
+    ctx.fillStyle = '#fffdf6';
+    ctx.fillRect(0, (h - bh) / 2, w, 3);
+    ctx.fillRect(0, (h + bh) / 2 - 3, w, 3);
+  }
+}
+
+function drawCrtScreen(timeSec) {
+  q.screen.paint((ctx, w, h) => (bootProgress < 1 ? drawBoot(ctx, w, h, bootProgress) : drawDesktop(ctx, w, h, timeSec)));
+}
+
+// ---------------------------------------------------------------------------
+// 3. THREE.JS SCENE, RENDERER & CUSTOM POST-PROCESSING SHADER PASS
+// ---------------------------------------------------------------------------
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#fffdf6');
+
+const camera = new THREE.PerspectiveCamera(32, window.innerWidth / window.innerHeight, 0.1, 60);
+camera.position.set(2.55, 1.85, 3.65);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 0.72, 0);
+controls.minDistance = 1.45;
+controls.maxDistance = 8.5;
+controls.maxPolarAngle = Math.PI * 0.49;
+
+// Lights (warm studio key + cobalt fill + crisp rim)
+const hemiLight = new THREE.HemisphereLight('#fffdf6', '#d9d3c5', 1.1);
+scene.add(hemiLight);
+
+const keyLight = new THREE.DirectionalLight('#fffbf0', 1.85);
+keyLight.position.set(4.2, 6.2, 4.6);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(2048, 2048);
+keyLight.shadow.camera.near = 1;
+keyLight.shadow.camera.far = 18;
+const d = 3.2;
+keyLight.shadow.camera.left = -d;
+keyLight.shadow.camera.right = d;
+keyLight.shadow.camera.top = d;
+keyLight.shadow.camera.bottom = -d;
+keyLight.shadow.bias = -0.0005;
+scene.add(keyLight);
+
+// Rim is a pale cobalt, not a saturated one: a saturated rim tints the beige
+// case past the post-pass `isBlue` threshold, and the riso/bayer/blueprint
+// modes then print a solid cobalt blob on the side of the machine.
+const cobaltRim = new THREE.DirectionalLight('#b8c6ff', 0.6);
+cobaltRim.position.set(-4.5, 2.5, -3.2);
+scene.add(cobaltRim);
+// The CRT spill light is a spot parented to the front bezel further down
+// (`crtGlow`), so it turns with the machine and only lights the desk.
+
+// Blueprint Floor Grid + Shadow Catcher
+const floorGroup = new THREE.Group();
+const floorGeo = new THREE.PlaneGeometry(24, 24);
+const floorShadowMat = new THREE.ShadowMaterial({ opacity: 0.16, color: '#0a3dff' });
+const floorShadow = new THREE.Mesh(floorGeo, floorShadowMat);
+floorShadow.rotation.x = -Math.PI / 2;
+floorShadow.receiveShadow = true;
+floorGroup.add(floorShadow);
+
+const gridHelper = new THREE.GridHelper(16, 32, '#c8c2b5', '#e4dfd3');
+gridHelper.position.y = 0.002;
+floorGroup.add(gridHelper);
+scene.add(floorGroup);
+
+// ---------------------------------------------------------------------------
+// 4. THE RIG (built in section 2 by q001-model.js)
+// ---------------------------------------------------------------------------
+scene.add(quadraRig);
+
+// ---------------------------------------------------------------------------
+// 5. FULLSCREEN REAL-TIME GLSL SHADER COMPOSITOR (Studio / Riso Halftone / 1-Bit Bayer / Blueprint)
+// ---------------------------------------------------------------------------
+const rt = new THREE.WebGLRenderTarget(window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio());
+const postScene = new THREE.Scene();
+const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+const postUniforms = {
+  tDiffuse: { value: rt.texture },
+  uResolution: { value: new THREE.Vector2(window.innerWidth * renderer.getPixelRatio(), window.innerHeight * renderer.getPixelRatio()) },
+  uMode: { value: 0 }, // 0=studio, 1=riso halftone, 2=1-bit bayer, 3=blueprint
+};
+
+const postMat = new THREE.ShaderMaterial({
+  uniforms: postUniforms,
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform int uMode;
+    varying vec2 vUv;
+
+    float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+
+    // 4x4 Ordered Bayer matrix
+    float bayer4(vec2 p) {
+      int x = int(mod(p.x, 4.0));
+      int y = int(mod(p.y, 4.0));
+      int idx = y * 4 + x;
+      if (idx == 0) return 0.0/16.0;  if (idx == 1) return 8.0/16.0;  if (idx == 2) return 2.0/16.0;  if (idx == 3) return 10.0/16.0;
+      if (idx == 4) return 12.0/16.0; if (idx == 5) return 4.0/16.0;  if (idx == 6) return 14.0/16.0; if (idx == 7) return 6.0/16.0;
+      if (idx == 8) return 3.0/16.0;  if (idx == 9) return 11.0/16.0; if (idx == 10) return 1.0/16.0; if (idx == 11) return 9.0/16.0;
+      if (idx == 12) return 15.0/16.0;if (idx == 13) return 7.0/16.0;  if (idx == 14) return 13.0/16.0;
+      return 5.0/16.0;
+    }
+
+    float edgeDetect(vec2 uv) {
+      vec2 px = 1.25 / uResolution;
+      float tl = luma(texture2D(tDiffuse, uv + vec2(-px.x,  px.y)).rgb);
+      float tr = luma(texture2D(tDiffuse, uv + vec2( px.x,  px.y)).rgb);
+      float bl = luma(texture2D(tDiffuse, uv + vec2(-px.x, -px.y)).rgb);
+      float br = luma(texture2D(tDiffuse, uv + vec2( px.x, -px.y)).rgb);
+      float gx = (tr + br) - (tl + bl);
+      float gy = (tl + tr) - (bl + br);
+      return length(vec2(gx, gy));
+    }
+
+    void main() {
+      vec3 col = texture2D(tDiffuse, vUv).rgb;
+      if (uMode == 0) {
+        gl_FragColor = vec4(col, 1.0);
+        return;
+      }
+
+      vec3 paper  = vec3(1.000, 0.992, 0.965); // #fffdf6
+      vec3 cobalt = vec3(0.039, 0.239, 1.000); // #0a3dff
+      vec3 indigo = vec3(0.141, 0.133, 0.812); // #2422cf
+      vec3 deep   = vec3(0.090, 0.106, 0.161); // #171b29
+      vec3 ink    = vec3(0.141, 0.133, 0.118); // #24221e
+
+      float lum = luma(col);
+      float edge = edgeDetect(vUv);
+      bool isBlue = (col.b > col.r + 0.18 && col.b > col.g + 0.08);
+
+      // Mode 1: Quadra One-Ink Risograph Halftone (paper + cobalt halftone + warm ink outlines)
+      if (uMode == 1) {
+        vec2 frag = gl_FragCoord.xy;
+        float pitch = 5.5;
+        vec2 cell = fract(frag / pitch) - 0.5;
+        float dist = length(cell);
+
+        vec3 outCol = paper;
+        if (isBlue) {
+          outCol = cobalt;
+        } else if (lum < 0.88) {
+          float dotRadius = clamp((0.92 - lum) * 0.68, 0.0, 0.48);
+          if (dist < dotRadius) outCol = cobalt;
+        }
+        if (edge > 0.14) outCol = ink;
+        gl_FragColor = vec4(outCol, 1.0);
+        return;
+      }
+
+      // Mode 2: 1-Bit Ordered Bayer Matrix on Deep #171b29 (Quadra Night/ASCII Mode)
+      if (uMode == 2) {
+        vec2 pixel = floor(gl_FragCoord.xy / 2.5);
+        float t = bayer4(pixel);
+        vec3 outCol = deep;
+        if (isBlue) {
+          outCol = (lum > t * 0.7) ? cobalt : indigo;
+        } else if (edge > 0.13) {
+          outCol = cobalt;
+        } else if (lum < 0.96) {
+          if (lum > t * 0.95) outCol = paper;
+          else if (lum > t * 0.55) outCol = cobalt;
+        }
+        gl_FragColor = vec4(outCol, 1.0);
+        return;
+      }
+
+      // Mode 3: Technical Cobalt Blueprint CAD
+      vec2 grid = abs(fract(gl_FragCoord.xy / 24.0) - 0.5);
+      float gLine = (grid.x > 0.47 || grid.y > 0.47) ? 0.12 : 0.0;
+      vec3 bp = mix(cobalt, paper, gLine);
+      if (edge > 0.09) bp = paper;
+      else if (isBlue) bp = mix(indigo, paper, 0.25);
+      gl_FragColor = vec4(bp, 1.0);
+    }
+  `,
+});
+
+const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat);
+postScene.add(postQuad);
+
+// ---------------------------------------------------------------------------
+// 6. INTERACTION, CAMERA PRESETS, EXPLODE & RENDER LOOP
+// ---------------------------------------------------------------------------
+let shaderMode = 'studio';
+let autoSpin = true;
+let camLerp = null;
+let rigTargetRot = null;
+
+const camPresets = {
+  hero:   { pos: new THREE.Vector3(2.55, 1.85, 3.65), target: new THREE.Vector3(0, 0.70, 0.12) },
+  front:  { pos: new THREE.Vector3(0.00, 1.02, 3.85), target: new THREE.Vector3(0, 0.72, 0.00) },
+  screen: { pos: new THREE.Vector3(0.00, 0.90, 1.62), target: new THREE.Vector3(0, 0.87, 0.38) },
+  rear:   { pos: new THREE.Vector3(-2.35, 1.55, -3.25), target: new THREE.Vector3(0, 0.68, -0.05) },
+  desk:   { pos: new THREE.Vector3(1.65, 2.35, 3.15), target: new THREE.Vector3(0.06, 0.42, 0.52) },
+};
+
+const modeVal = document.getElementById('mode-val');
+const fpsVal = document.getElementById('fps-val');
+const explodeRange = document.getElementById('explode-range');
+
+function setShader(mode) {
+  shaderMode = mode;
+  const map = { studio: 0, riso: 1, bayer: 2, blueprint: 3 };
+  postUniforms.uMode.value = map[mode];
+  modeVal.textContent = mode;
+  document.querySelectorAll('[data-shader]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.shader === mode))
+  );
+  scene.background.set(mode === 'bayer' ? '#ffffff' : '#fffdf6');
+  playClick(mode === 'bayer' ? 420 : 680);
+}
+
+function setCamera(name) {
+  const p = camPresets[name];
+  if (!p) return;
+  autoSpin = false;
+  document.getElementById('btn-spin').setAttribute('aria-pressed', 'false');
+  camLerp = { pos: p.pos.clone(), target: p.target.clone() };
+  // Presets are written for the machine facing +z. The turntable may have
+  // left it at any angle, so ease the rig back to the NEAREST full turn
+  // (never unwinding several spins) — otherwise "crt" frames the side panel.
+  rigTargetRot = Math.round(quadraRig.rotation.y / (Math.PI * 2)) * Math.PI * 2;
+  document.querySelectorAll('[data-cam]').forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.cam === name))
+  );
+  playClick(560);
+}
+
+function toggleFloppy() {
+  q.setFloppy(!q.floppyInserted);
+  document.getElementById('btn-floppy').setAttribute('aria-pressed', String(!q.floppyInserted));
+  playFloppySfx(!q.floppyInserted);
+}
+
+function triggerBoot() {
+  bootProgress = 0.0;
+  playCrtBootSfx();
+}
+
+document.querySelectorAll('[data-shader]').forEach((btn) =>
+  btn.addEventListener('click', () => setShader(btn.dataset.shader))
+);
+document.querySelectorAll('[data-cam]').forEach((btn) =>
+  btn.addEventListener('click', () => setCamera(btn.dataset.cam))
+);
+explodeRange.addEventListener('input', () => {
+  q.setExplode(Number(explodeRange.value) / 100);
+});
+
+document.getElementById('btn-floppy').addEventListener('click', toggleFloppy);
+document.getElementById('btn-boot').addEventListener('click', triggerBoot);
+document.getElementById('btn-spin').addEventListener('click', (e) => {
+  autoSpin = !autoSpin;
+  e.currentTarget.setAttribute('aria-pressed', String(autoSpin));
+  playClick(520);
+});
+document.getElementById('btn-sound').addEventListener('click', (e) => {
+  sfxEnabled = !sfxEnabled;
+  e.currentTarget.setAttribute('aria-pressed', String(sfxEnabled));
+  e.currentTarget.textContent = `sfx: ${sfxEnabled ? 'on' : 'off'}`;
+});
+document.getElementById('btn-clean').addEventListener('click', () => {
+  document.body.classList.toggle('clean-capture');
+});
+
+controls.addEventListener('start', () => {
+  camLerp = null;
+  autoSpin = false;
+  document.getElementById('btn-spin').setAttribute('aria-pressed', 'false');
+});
+
+// Keyboard shortcuts for smooth recording
+document.addEventListener('keydown', (e) => {
+  if (e.key === '1') setShader('studio');
+  else if (e.key === '2') setShader('riso');
+  else if (e.key === '3') setShader('bayer');
+  else if (e.key === '4') setShader('blueprint');
+  else if (e.key.toLowerCase() === 'f') toggleFloppy();
+  else if (e.key.toLowerCase() === 'b') triggerBoot();
+  else if (e.key.toLowerCase() === 'e') {
+    q.setExplode(q.explode > 0.5 ? 0 : 1);
+    explodeRange.value = String(Math.round(q.explode * 100));
+    playClick(480);
+  } else if (e.key.toLowerCase() === 'h') {
+    document.body.classList.toggle('clean-capture');
+  } else if (e.key === ' ') {
+    e.preventDefault();
+    autoSpin = !autoSpin;
+    document.getElementById('btn-spin').setAttribute('aria-pressed', String(autoSpin));
+  }
+});
+
+// Resize handler
+window.addEventListener('resize', () => {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  const pr = renderer.getPixelRatio();
+  rt.setSize(w * pr, h * pr);
+  postUniforms.uResolution.value.set(w * pr, h * pr);
+});
+
+// Animation Loop
+let lastTime = performance.now();
+let frames = 0;
+let fpsStamp = lastTime;
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  const timeSec = now * 0.001;
+
+  // FPS counter
+  frames++;
+  if (now - fpsStamp > 500) {
+    fpsVal.textContent = String(Math.round((frames * 1000) / (now - fpsStamp)));
+    frames = 0;
+    fpsStamp = now;
+  }
+
+  // CRT boot progress
+  if (bootProgress < 1.0) {
+    bootProgress = Math.min(1.0, bootProgress + dt * 1.45);
+  }
+  drawCrtScreen(timeSec);
+
+  // Explode, floppy and cable visibility all live in the shared model
+  q.update(dt);
+
+  // Subtle breathing float + optional turntable
+  if (autoSpin) {
+    rigTargetRot = null;
+    quadraRig.rotation.y += dt * 0.34;
+  } else if (rigTargetRot !== null) {
+    quadraRig.rotation.y += (rigTargetRot - quadraRig.rotation.y) * Math.min(1, dt * 6);
+    if (Math.abs(rigTargetRot - quadraRig.rotation.y) < 1e-4) {
+      quadraRig.rotation.y = rigTargetRot;
+      rigTargetRot = null;
+    }
+  }
+
+  // Camera preset lerp
+  if (camLerp) {
+    camera.position.lerp(camLerp.pos, Math.min(1, dt * 6));
+    controls.target.lerp(camLerp.target, Math.min(1, dt * 6));
+    if (camera.position.distanceTo(camLerp.pos) < 0.015) camLerp = null;
+  }
+
+  controls.update();
+
+  // Render scene into offscreen render target, then apply active GLSL shader pass
+  if (postUniforms.uMode.value === 0) {
+    renderer.setRenderTarget(null);
+    renderer.render(scene, camera);
+  } else {
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    renderer.render(postScene, postCam);
+  }
+}
+
+drawCrtScreen(0);
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

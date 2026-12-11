@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
+<title>Q-001 · right profile</title>
+<defs>
+  <pattern id="dots-fine" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+    <rect width="3.2" height="3.2" fill="#ede8dd"/>
+    <circle cx="1.6" cy="1.6" r=".72" fill="#0a3dff" opacity=".82"/>
+  </pattern>
+  <pattern id="dots-dense" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+    <circle cx="1.6" cy="1.6" r="1.05" fill="#0a3dff" opacity=".55"/>
+  </pattern>
+  <pattern id="shadow-dots" width="3.6" height="3.6" patternUnits="userSpaceOnUse">
+    <circle cx="1.8" cy="1.8" r=".88" fill="#0a3dff" opacity=".52"/>
+  </pattern>
+  <radialGradient id="crt-blue" cx="46%" cy="48%" r="62%">
+    <stop offset="0%" stop-color="#194bff"/>
+    <stop offset="68%" stop-color="#0a3dff"/>
+    <stop offset="100%" stop-color="#1621a8"/>
+  </radialGradient>
+</defs>
+<ellipse cx="154" cy="205" rx="76" ry="11" fill="url(#shadow-dots)"/>
+<g stroke="#24221e" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M103.0,198.4Q103.0,203.0 107.6,203.0L193.4,203.0Q198.0,203.0 198.0,198.4L198.0,193.6Q198.0,189.0 193.4,189.0L107.6,189.0Q103.0,189.0 103.0,193.6Z" fill="#cbc4b6"/><path d="M96.2,184.4Q96.0,189.0 100.6,189.0L199.4,189.0Q204.0,189.0 204.0,184.4L204.0,103.6Q204.0,99.0 201.0,95.5L187.0,79.5Q184.0,76.0 179.4,75.5L106.6,67.5Q102.0,67.0 101.8,71.6Z" fill="url(#dots-fine)"/><path d="M166.0,184.4Q166.0,189.0 170.6,189.0L199.4,189.0Q204.0,189.0 204.0,184.4L204.0,103.6Q204.0,99.0 201.0,95.5L187.0,79.5Q184.0,76.0 179.4,75.4L170.6,74.4Q166.0,73.8 166.0,78.4Z" fill="url(#dots-dense)" stroke="none"/><path d="M96.2,184.4Q96.0,189.0 100.6,189.0L199.4,189.0Q204.0,189.0 204.0,184.4L204.0,103.6Q204.0,99.0 201.0,95.5L187.0,79.5Q184.0,76.0 179.4,75.5L106.6,67.5Q102.0,67.0 101.8,71.6Z" fill="none"/><g transform="matrix(-1.000 0.000 0.000 -1.000 204.000 203.000)"><path d="M12 22H52M12 27H52M12 32H52" fill="none" stroke-width="1.55"/></g></g>
+</svg>

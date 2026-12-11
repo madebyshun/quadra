@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadra Q-001 · glitter build (three.js scene)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#24221e;--paper:#fffdf6;--cobalt:#0a3dff;--deep:#07080f;--mono:"JetBrains Mono",ui-monospace,monospace;--ui:"Inter",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--paper);font:13px/1.4 var(--ui)}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+/* lens vignette over the canvas — cheaper than a post pass and survives capture */
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(3,4,10,.72) 100%)}
+.hud{position:fixed;inset:0;pointer-events:none;transition:opacity 180ms ease}
+body.clean .hud{opacity:0}
+.card{position:fixed;left:16px;bottom:16px;pointer-events:auto;border:1px solid var(--paper);background:rgba(7,8,15,.72);padding:10px 12px;display:grid;gap:4px;max-width:300px}
+.card h1{margin:0;font:800 18px/1 var(--ui);letter-spacing:-.03em;text-transform:lowercase}
+.card h1 span{color:var(--cobalt)}
+.card p{margin:0;font:11px/1.5 var(--mono);color:#b9b6c8}
+.links{position:fixed;top:16px;right:16px;display:flex;gap:6px;pointer-events:auto}
+.btn{border:1px solid var(--paper);background:transparent;color:var(--paper);font:500 11px var(--mono);padding:6px 10px;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--paper);color:var(--deep)}
+.btn[aria-pressed="true"]{background:var(--cobalt);border-color:var(--cobalt)}
+.hint{position:fixed;bottom:16px;right:16px;font:500 11px var(--mono);color:#8d8aa0;display:none}
+body.clean .hint{display:block}
+</style>
+<script src="q001-model.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.177.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.177.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="Q-001 with cobalt glitter dusted around its screen, slow camera move"></canvas>
+<div class="vignette"></div>
+<div class="hud">
+  <div class="card">
+    <h1>q-001<span>.</span> glitter build</h1>
+    <p><span id="flake-n">thousands of</span> metal flakes dusted around the screen like eyeshadow. each one is a tiny mirror; it flashes only when its angle lines up with a light and your eye.</p>
+    <p>[space] pause · [r] restart · [h] hide ui · drag to look</p>
+  </div>
+  <div class="links">
+    <button class="btn" id="btn-pause" type="button" aria-pressed="false">pause</button>
+    <a class="btn" href="q001-3d.html">studio</a>
+    <a class="btn" href="q001-scene-diorama.html">diorama</a>
+  </div>
+</div>
+<div class="hint">clean capture · [h] to restore</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MeshSurfaceSampler } from 'three/addons/math/MeshSurfaceSampler.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const LOOP = 14; // seconds — one seamless camera cycle, for clean screen capture
+
+// --- renderer / scene ----------------------------------------------------------
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#07080f');
+scene.fog = new THREE.Fog('#07080f', 3.2, 7.5);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.35; // low: the flakes should flash, not glow
+
+const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 30);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minDistance = 0.9;
+controls.maxDistance = 5;
+
+// --- the machine -------------------------------------------------------------------
+const q = Q001.build(THREE, { desk: false, cables: false });
+scene.add(q.rig);
+// a darker, satin shell so cobalt flakes read against it
+q.materials.beige.color.set('#e9e3d6');
+q.materials.beige.roughness = 0.42;
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64), new THREE.MeshStandardMaterial({ color: '#0d0f1a', roughness: 0.35, metalness: 0.2 }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// --- lights: a soft key, a cobalt rim, and three small "glint" lights that orbit
+// slowly. The glints are what make individual flakes flash as they pass.
+scene.add(new THREE.HemisphereLight('#c9cff5', '#0b0c16', 0.25));
+const key = new THREE.SpotLight('#fff3e4', 3.4, 9, 0.55, 0.8, 2);
+key.position.set(1.8, 2.6, 2.4);
+key.target.position.set(0, 0.8, 0.3);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+key.shadow.bias = -0.0004;
+scene.add(key, key.target);
+const rim = new THREE.DirectionalLight('#4a74ff', 1.1);
+rim.position.set(-2.5, 2.2, -2.8);
+scene.add(rim);
+const glints = [0, 1, 2].map((i) => {
+  const l = new THREE.PointLight(i === 1 ? '#fdf3c6' : '#ffffff', 0.32, 2.2, 2);
+  scene.add(l);
+  return l;
+});
+
+// --- glitter ---------------------------------------------------------------------
+// Flakes are scattered over the bezel and the sloped surround, densest right at
+// the screen's edge and fading with distance — eyeshadow around the "eye".
+const flakeCount = 14000;
+const flakeGeo = new THREE.CircleGeometry(1, 6);
+const flakeMat = new THREE.MeshStandardMaterial({ metalness: 0.9, roughness: 0.2, envMapIntensity: 3, side: THREE.DoubleSide });
+const flakes = new THREE.InstancedMesh(flakeGeo, flakeMat, flakeCount);
+flakes.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+
+const PALETTE = [
+  ['#0a3dff', 0.55], ['#2b5bff', 0.15], ['#fffdf6', 0.18], ['#fdf3c6', 0.08], ['#2422cf', 0.04],
+].map(([c, w]) => [new THREE.Color(c), w]);
+function pickColor(r) {
+  let a = 0;
+  for (const [c, w] of PALETTE) { a += w; if (r <= a) return c; }
+  return PALETTE[0][0];
+}
+
+// Screen opening in the bezel's local frame (see q001-model.js): centre y 0.83,
+// 0.72 × 0.54. Distance from a point to that rectangle's EDGE drives density.
+function edgeDistance(p) {
+  const dx = Math.max(Math.abs(p.x) - 0.36, 0);
+  const dy = Math.max(Math.abs(p.y - 0.83) - 0.27, 0);
+  return Math.hypot(dx, dy);
+}
+
+const samplers = [
+  { mesh: q.surfaces.front, share: 0.72 },
+  { mesh: q.surfaces.surround, share: 0.28 },
+].map((s) => ({ ...s, sampler: new MeshSurfaceSampler(s.mesh).build() }));
+
+const P = new THREE.Vector3(), N = new THREE.Vector3(), M4 = new THREE.Matrix4();
+const Qt = new THREE.Quaternion(), S = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+const jitter = new THREE.Vector3();
+let placed = 0, guard = 0;
+const rand = mulberry32(8453); // seeded, so every load is the same frame-for-frame
+while (placed < flakeCount && guard++ < flakeCount * 40) {
+  const s = rand() < samplers[0].share ? samplers[0] : samplers[1];
+  s.sampler.sample(P, N);
+  if (N.z < 0.25 && s === samplers[0]) continue; // front faces only, not the sides
+  const d = s === samplers[1] ? 0 : edgeDistance(P);
+  if (rand() > Math.exp(-d / 0.04)) continue;
+  // tilt each flake up to ~35° off the surface so they disagree about the light
+  jitter.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).multiplyScalar(1.2);
+  N.add(jitter).normalize();
+  Qt.setFromUnitVectors(Z, N);
+  const r = 0.0015 + rand() * rand() * 0.0042;
+  S.set(r, r, r);
+  P.addScaledVector(N, 0.0016);
+  M4.compose(P, Qt, S);
+  flakes.setMatrixAt(placed, M4);
+  flakes.setColorAt(placed, pickColor(rand()));
+  placed++;
+}
+flakes.count = placed;
+document.getElementById("flake-n").textContent = placed.toLocaleString("en-US");
+q.groups.front.add(flakes); // lives in the bezel's frame, like the bezel itself
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// --- screen: the wordmark, nothing else ---------------------------------------------
+function drawScreen(t) {
+  q.screen.paint((ctx, w, h) => {
+    const g = ctx.createRadialGradient(w / 2, h * 0.45, 20, w / 2, h / 2, 330);
+    g.addColorStop(0, '#1e54ff');
+    g.addColorStop(1, '#061c8f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fffdf6';
+    ctx.font = '800 96px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('quadra', w / 2 - 14, h / 2 - 12);
+    ctx.fillStyle = '#fdf3c6';
+    ctx.fillText('.', w / 2 + 156, h / 2 - 12);
+    ctx.font = '500 15px "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(255,253,246,.8)';
+    ctx.fillText('q-001 · glitter build', w / 2, h / 2 + 62);
+    if (Math.floor(t * 2) % 2 === 0) ctx.fillRect(w / 2 + 96, h / 2 + 54, 9, 16);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+  });
+}
+q.materials.glass.emissiveIntensity = 0.7;
+
+// --- post ------------------------------------------------------------------------------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.3, 0.92);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// --- camera path: a slow beauty pass across the face, looping every LOOP s ----------
+const sc = q.screenCenter;
+function cameraAt(t) {
+  const a = (t / LOOP) * Math.PI * 2;
+  const yaw = Math.sin(a) * 0.55;               // ±31° across the front
+  const dist = 2.15 + Math.cos(a * 2) * 0.25;   // breathe in and out twice
+  const y = sc.y + 0.05 + Math.sin(a + 1.2) * 0.12;
+  return {
+    pos: new THREE.Vector3(sc.x + Math.sin(yaw) * dist, y, sc.z + Math.cos(yaw) * dist),
+    target: new THREE.Vector3(sc.x + Math.sin(a) * 0.05, sc.y - 0.12, sc.z),
+  };
+}
+
+let paused = false, userDriving = false, clock = 0, last = performance.now();
+controls.addEventListener('start', () => { userDriving = true; });
+function setPaused(v) {
+  paused = v;
+  document.getElementById('btn-pause').setAttribute('aria-pressed', String(v));
+}
+document.getElementById('btn-pause').addEventListener('click', () => setPaused(!paused));
+addEventListener('keydown', (e) => {
+  if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
+  else if (e.key.toLowerCase() === 'r') { clock = 0; userDriving = false; }
+  else if (e.key.toLowerCase() === 'h') document.body.classList.toggle('clean');
+});
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+// Test hook: jump the loop to a given second (used for stills and capture).
+window.__seek = (s) => { clock = s; userDriving = false; return clock; };
+
+const start = cameraAt(0);
+camera.position.copy(start.pos);
+controls.target.copy(start.target);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!paused) clock = (clock + dt) % LOOP;
+  const a = (clock / LOOP) * Math.PI * 2;
+
+  // glint lights orbit at different speeds so the sparkle never repeats inside a loop
+  glints.forEach((l, i) => {
+    const s = a * (i + 1) + i * 2.1;
+    l.position.set(sc.x + Math.cos(s) * (0.7 + i * 0.2), sc.y + 0.2 + Math.sin(s * 1.3) * 0.3, sc.z + 1.15 + Math.sin(s) * 0.25);
+  });
+
+  if (!userDriving) {
+    const c = cameraAt(clock);
+    camera.position.copy(c.pos);
+    controls.target.copy(c.target);
+  }
+  controls.update();
+  q.update(dt);
+  drawScreen(clock);
+  composer.render();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

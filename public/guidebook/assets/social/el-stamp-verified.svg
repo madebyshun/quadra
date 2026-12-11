@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Editorial Verification Seal</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#0a3dff" stroke-width="1.8" fill="none">
+  <ellipse cx="160" cy="202" rx="62" ry="9" fill="url(#ht-soft)" stroke="none"/>
+  <circle cx="160" cy="114" r="70" fill="#fffdf6"/>
+  <circle cx="160" cy="114" r="62" stroke-dasharray="4 4"/>
+  <circle cx="160" cy="114" r="48" fill="#fdf3c6" stroke="#24221e" stroke-width="1.6"/>
+  <circle cx="160" cy="114" r="33" fill="#0a3dff" stroke="#24221e" stroke-width="1.6"/>
+  <path d="M146 114l9 9 20-20" stroke="#fffdf6" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- 4 cardinal stars/dots -->
+  <circle cx="160" cy="56" r="2.5" fill="#0a3dff" stroke="none"/>
+  <circle cx="160" cy="172" r="2.5" fill="#0a3dff" stroke="none"/>
+  <circle cx="102" cy="114" r="2.5" fill="#0a3dff" stroke="none"/>
+  <circle cx="218" cy="114" r="2.5" fill="#0a3dff" stroke="none"/>
+</g>
+</svg>

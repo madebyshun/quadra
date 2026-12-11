@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Q-001 Mechanical Keyboard</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.5" stroke-linejoin="round">
+  <ellipse cx="164" cy="184" rx="126" ry="12" fill="url(#ht-soft)" stroke="none"/>
+  <!-- Chassis -->
+  <path d="M46 86H274L286 164H34Z" fill="#e8e2d5"/>
+  <rect x="34" y="164" width="252" height="14" rx="2" fill="#cfc8ba"/>
+  <!-- Key rows -->
+  <rect x="56" y="96" width="16" height="14" rx="1.5" fill="#0a3dff"/><rect x="77" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="98" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="119" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="140" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="161" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="182" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="203" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="224" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="245" y="96" width="16" height="14" rx="1.5" fill="#fffdf6"/>
+  <rect x="60" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="81" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="102" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="123" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="144" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="165" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="186" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="207" y="116" width="16" height="14" rx="1.5" fill="#fffdf6"/><rect x="228" y="116" width="16" height="14" rx="1.5" fill="#fdf3c6"/>
+  <rect x="249" y="116" width="22" height="14" rx="1.5" fill="#0a3dff"/>
+  <!-- Spacebar row -->
+  <rect x="52" y="138" width="32" height="15" rx="1.5" fill="#e4e0d5"/>
+  <rect x="90" y="138" width="136" height="15" rx="1.5" fill="#fffdf6"/>
+  <rect x="232" y="138" width="38" height="15" rx="1.5" fill="#0a3dff"/>
+</g>
+</svg>

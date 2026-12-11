@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Concentrated Liquidity Range</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.4" stroke-linejoin="round">
+  <rect x="38" y="42" width="248" height="156" fill="#24221e"/>
+  <rect x="34" y="38" width="248" height="156" fill="#fbf9f3"/>
+  <rect x="50" y="160" width="14" height="14" fill="#e5dfd2"/><rect x="68" y="152" width="14" height="22" fill="#e5dfd2"/><rect x="86" y="140" width="14" height="34" fill="#e5dfd2"/><rect x="104" y="122" width="14" height="52" fill="#0a3dff"/><rect x="122" y="96" width="14" height="78" fill="#0a3dff"/><rect x="140" y="76" width="14" height="98" fill="#0a3dff"/><rect x="158" y="66" width="14" height="108" fill="#fdf3c6"/><rect x="176" y="82" width="14" height="92" fill="#0a3dff"/><rect x="194" y="106" width="14" height="68" fill="#0a3dff"/><rect x="212" y="130" width="14" height="44" fill="#e5dfd2"/><rect x="230" y="148" width="14" height="26" fill="#e5dfd2"/><rect x="248" y="158" width="14" height="16" fill="#e5dfd2"/>
+  <line x1="165" y1="50" x2="165" y2="174" stroke="#24221e" stroke-width="1.6" stroke-dasharray="3 3"/>
+  <circle cx="165" cy="54" r="4.5" fill="#0a3dff"/>
+  <line x1="44" y1="174" x2="272" y2="174" stroke="#24221e" stroke-width="1.6"/>
+</g>
+</svg>

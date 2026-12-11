@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Vintage CRT Mouse</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="164" cy="194" rx="58" ry="10" fill="url(#ht-soft)" stroke="none"/>
+  <!-- Cord -->
+  <path d="M160 62 C160 36 202 32 218 48 C230 60 252 56 264 38" fill="none" stroke="#24221e" stroke-width="2.2"/>
+  <!-- Mouse Body -->
+  <rect x="116" y="66" width="96" height="120" rx="12" fill="#24221e"/>
+  <rect x="112" y="62" width="96" height="120" rx="12" fill="#faf7ef"/>
+  <!-- Single Cobalt Click Button -->
+  <rect x="124" y="74" width="72" height="44" rx="6" fill="#0a3dff"/>
+  <path d="M112 128H208" stroke="#cfc8ba" stroke-width="1.4"/>
+  <!-- Subtle q mark -->
+  <rect x="154" y="152" width="12" height="12" rx="2" fill="#fdf3c6"/>
+</g>
+</svg>

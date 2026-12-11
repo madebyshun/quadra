@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · On-Chain Routing Flow</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="160" cy="182" rx="118" ry="10" fill="url(#ht-soft)" stroke="none"/>
+  <path d="M96 118H128M192 118H224" fill="none" stroke="#0a3dff" stroke-width="2.2"/>
+  <path d="M122 112l6 6-6 6M218 112l6 6-6 6" fill="none" stroke="#0a3dff" stroke-width="2.2"/>
+  <!-- Node 1: Scan -->
+  <rect x="34" y="88" width="64" height="64" fill="#24221e"/>
+  <rect x="30" y="84" width="64" height="64" fill="#fffdf6"/>
+  <circle cx="59" cy="113" r="11" fill="#fdf3c6"/>
+  <path d="M67 121l9 9" stroke="#24221e" stroke-width="2.4"/>
+  <!-- Node 2: Sign -->
+  <rect x="132" y="88" width="64" height="64" fill="#24221e"/>
+  <rect x="128" y="84" width="64" height="64" fill="#0a3dff"/>
+  <rect x="144" y="102" width="32" height="24" rx="2" fill="#fffdf6"/>
+  <rect x="164" y="110" width="12" height="8" rx="1" fill="#0a3dff"/>
+  <!-- Node 3: Settle -->
+  <rect x="230" y="88" width="64" height="64" fill="#24221e"/>
+  <rect x="226" y="84" width="64" height="64" fill="#f4f0e6"/>
+  <circle cx="258" cy="116" r="14" fill="#fdf3c6"/>
+  <path d="M251 116l5 5 10-10" fill="none" stroke="#0a3dff" stroke-width="2.4"/>
+</g>
+</svg>

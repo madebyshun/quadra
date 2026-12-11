@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quadra Q-001 · overgrown (three.js diorama)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root{--ink:#24221e;--paper:#fffdf6;--cobalt:#0a3dff;--bg:#1f2b2b;--mono:"JetBrains Mono",ui-monospace,monospace;--ui:"Inter",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--paper);font:13px/1.4 var(--ui)}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(110% 85% at 50% 48%,transparent 50%,rgba(8,12,12,.7) 100%)}
+.hud{position:fixed;inset:0;pointer-events:none;transition:opacity 180ms ease}
+body.clean .hud{opacity:0}
+.card{position:fixed;left:16px;bottom:16px;pointer-events:auto;border:1px solid var(--paper);background:rgba(16,22,22,.72);padding:10px 12px;display:grid;gap:4px;max-width:320px}
+.card h1{margin:0;font:800 18px/1 var(--ui);letter-spacing:-.03em;text-transform:lowercase}
+.card h1 span{color:var(--cobalt)}
+.card p{margin:0;font:11px/1.5 var(--mono);color:#c3c9bf}
+.links{position:fixed;top:16px;right:16px;display:flex;gap:6px;pointer-events:auto}
+.btn{border:1px solid var(--paper);background:transparent;color:var(--paper);font:500 11px var(--mono);padding:6px 10px;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--paper);color:var(--bg)}
+.btn[aria-pressed="true"]{background:var(--cobalt);border-color:var(--cobalt)}
+.hint{position:fixed;bottom:16px;right:16px;font:500 11px var(--mono);color:#8e978b;display:none}
+body.clean .hint{display:block}
+</style>
+<script src="q001-model.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.177.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.177.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="stage" aria-label="Isometric diorama: the Q-001 on a cracked slab, grass grown over a rail line, a terminal typing on its screen at dusk"></canvas>
+<div class="vignette"></div>
+<div class="hud">
+  <div class="card">
+    <h1>q-001<span>.</span> overgrown</h1>
+    <p>everything around it grew over. the machine kept running. it never held a key, so there was never anything here to take.</p>
+    <p>[space] pause · [r] restart · [h] hide ui · drag to look</p>
+  </div>
+  <div class="links">
+    <button class="btn" id="btn-pause" type="button" aria-pressed="false">pause</button>
+    <a class="btn" href="q001-3d.html">studio</a>
+    <a class="btn" href="q001-scene-glitter.html">glitter</a>
+  </div>
+</div>
+<div class="hint">clean capture · [h] to restore</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const LOOP = 16; // seconds: terminal types, holds, camera drifts back — then repeats exactly
+const rand = mulberry32(8453);
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const R = (a, b) => a + rand() * (b - a);
+
+// --- renderer / scene ------------------------------------------------------------
+const canvas = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const BG = new THREE.Color('#2a3a39');
+const scene = new THREE.Scene();
+scene.background = BG;
+scene.fog = new THREE.Fog(BG, 13, 21);
+
+// Isometric-ish orthographic camera.
+const VIEW = 3.7;
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 60);
+function fitCamera() {
+  const a = innerWidth / innerHeight;
+  camera.left = (-VIEW * a) / 2; camera.right = (VIEW * a) / 2;
+  camera.top = VIEW / 2; camera.bottom = -VIEW / 2;
+  camera.updateProjectionMatrix();
+}
+fitCamera();
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.enablePan = false;
+controls.minZoom = 0.6;
+controls.maxZoom = 2.5;
+controls.maxPolarAngle = Math.PI * 0.45;
+const LOOK = new THREE.Vector3(0.15, 0.5, 0.25);
+
+// --- light: low warm sun, cool sky ----------------------------------------------------
+scene.add(new THREE.HemisphereLight('#b4cacb', '#4a4130', 1.5));
+const sun = new THREE.DirectionalLight('#ffb072', 3.4);
+sun.position.set(-4.2, 3.4, 3.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 16 });
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.02;
+scene.add(sun);
+
+const std = (color, roughness = 0.9, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
+function box(w, h, d, mat, x, y, z, cast = true, receive = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  scene.add(m);
+  return m;
+}
+
+// --- the diorama block: soil strata under a grass top, floating in the dusk ------------
+const SIZE = 4.4;
+box(SIZE, 0.1, SIZE, std('#4f5d35'), 0, -0.05, 0);
+const strata = [['#6b5240', 0.26], ['#5a4436', 0.2], ['#4a382c', 0.3], ['#3b2d24', 0.22]];
+let sy = -0.1;
+strata.forEach(([c, h], i) => {
+  const inset = i * 0.03 + rand() * 0.02;
+  box(SIZE - inset, h, SIZE - inset, std(c), 0, sy - h / 2, 0, false, true);
+  sy -= h;
+});
+// stones pushing out of the cut faces
+for (let i = 0; i < 26; i++) {
+  const s = new THREE.Mesh(new THREE.DodecahedronGeometry(R(0.05, 0.12), 0), std(['#7b7468', '#68625a', '#8b8478'][i % 3]));
+  const side = Math.floor(rand() * 4);
+  const t = R(-SIZE / 2 + 0.2, SIZE / 2 - 0.2);
+  const y = R(-0.9, -0.15);
+  const e = SIZE / 2 - 0.02;
+  s.position.set(side === 0 ? e : side === 1 ? -e : t, y, side === 2 ? e : side === 3 ? -e : t);
+  s.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+  scene.add(s);
+}
+
+// --- cracked concrete slab under the machine ------------------------------------------
+const SLAB = { x: 0.12, z: 0.32, w: 2.35, d: 2.3 };
+box(SLAB.w, 0.08, SLAB.d, std('#8b877c', 0.95), SLAB.x, 0.04, SLAB.z);
+const crackMat = std('#3e3b35');
+[[-0.4, 0.7, 0.9, 0.35], [0.6, -0.5, 1.1, -0.6], [0.1, 1.15, 0.7, 0.1]].forEach(([x, z, len, rot]) => {
+  const c = box(len, 0.004, 0.018, crackMat, SLAB.x + x, 0.081, SLAB.z + z, false, false);
+  c.rotation.y = rot;
+});
+
+// --- the machine -------------------------------------------------------------------------
+const q = Q001.build(THREE);
+q.rig.position.set(0.05, 0.08, 0.05);
+q.rig.rotation.y = 0.42; // face the iso camera (which sits at +x +z), showing the left flank
+scene.add(q.rig);
+// weathered: the shell has yellowed a little
+q.materials.beige.color.set('#ebe2cc');
+q.materials.beigeDark.color.set('#d4c9b0');
+q.materials.glass.emissiveIntensity = 0.9;
+q.lights.crtGlow.intensity = 2.2;
+q.rig.updateMatrixWorld(true);
+
+// --- rail line along the back edge -------------------------------------------------------
+const wood = std('#5b4636'), rust = std('#6e4a3a', 0.6, 0.5);
+for (let x = -SIZE / 2 + 0.15; x < SIZE / 2; x += 0.3) {
+  const s = box(0.16, 0.05, 0.72, wood, x, 0.025, -1.62);
+  s.rotation.y = R(-0.06, 0.06);
+}
+for (const dz of [-0.22, 0.22]) box(SIZE, 0.06, 0.05, rust, 0, 0.08, -1.62 + dz);
+
+// --- utility pole, cable down to the machine's rear port ------------------------------------
+const POLE = new THREE.Vector3(-1.65, 0, -0.95);
+const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 2.7, 10), std('#4a3a2e'));
+pole.position.set(POLE.x, 1.35, POLE.z);
+pole.castShadow = true;
+scene.add(pole);
+const arm = box(0.9, 0.06, 0.06, std('#4a3a2e'), POLE.x, 2.5, POLE.z);
+arm.rotation.y = 0.5;
+const insul = std('#d9d3c4', 0.4);
+for (const k of [-0.38, 0.38]) {
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.08, 8), insul);
+  p.position.set(POLE.x + Math.cos(0.5) * k, 2.57, POLE.z - Math.sin(0.5) * k);
+  scene.add(p);
+}
+function sagCable(a, b, sag, radius, mat) {
+  const pts = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const p = new THREE.Vector3().lerpVectors(a, b, t);
+    p.y -= Math.sin(Math.PI * t) * sag;
+    pts.push(p);
+  }
+  const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, radius, 6), mat);
+  m.castShadow = true;
+  scene.add(m);
+  return m;
+}
+const cableMat = std('#1c1b1a', 0.6);
+const port = q.rig.localToWorld(new THREE.Vector3(-0.2, 0.15, -0.6));
+const armEnd = new THREE.Vector3(POLE.x + Math.cos(0.5) * 0.38, 2.55, POLE.z - Math.sin(0.5) * 0.38);
+// Power line: down the pole, along the ground, up to the port.
+sagCable(armEnd, new THREE.Vector3(POLE.x + 0.08, 0.6, POLE.z + 0.04), 0.25, 0.012, cableMat);
+sagCable(new THREE.Vector3(POLE.x + 0.08, 0.6, POLE.z + 0.04), new THREE.Vector3(port.x - 0.15, 0.03, port.z - 0.2), 0.32, 0.012, cableMat);
+sagCable(new THREE.Vector3(port.x - 0.15, 0.03, port.z - 0.2), port, -0.03, 0.012, cableMat);
+// A dead line hanging off the far end of the arm, out of the frame.
+const armFar = new THREE.Vector3(POLE.x - Math.cos(0.5) * 0.38, 2.55, POLE.z + Math.sin(0.5) * 0.38);
+sagCable(armFar, new THREE.Vector3(SIZE / 2, 1.2, -SIZE / 2), 0.4, 0.01, cableMat);
+
+// --- crates and a barrel ---------------------------------------------------------------------
+const crate = std('#7a6248');
+box(0.42, 0.42, 0.42, crate, 1.45, 0.21, -0.75).rotation.y = 0.3;
+box(0.3, 0.3, 0.3, crate, 1.48, 0.57, -0.72).rotation.y = -0.2;
+const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.5, 18), std('#2f4a6b', 0.7, 0.3));
+barrel.position.set(-1.45, 0.25, 1.35);
+barrel.castShadow = barrel.receiveShadow = true;
+scene.add(barrel);
+
+// --- grass: instanced blades with a wind sway, avoiding the slab -------------------------------
+const bladeGeo = new THREE.PlaneGeometry(0.035, 0.24, 1, 4);
+bladeGeo.translate(0, 0.12, 0);
+{
+  const p = bladeGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 - p.getY(i) / 0.25)); // taper to a point
+}
+const uTime = { value: 0 };
+const grassMat = new THREE.MeshStandardMaterial({ roughness: 0.85, side: THREE.DoubleSide });
+grassMat.onBeforeCompile = (sh) => {
+  sh.uniforms.uTime = uTime;
+  sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float hh = clamp(position.y / 0.24, 0.0, 1.0);
+    vec3 ip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+    float sway = sin(uTime * 1.6 + ip.x * 1.3 + ip.z * 0.9) * 0.07 + sin(uTime * 3.3 + ip.x * 4.0) * 0.02;
+    transformed.x += sway * hh * hh;
+    transformed.z += sway * 0.5 * hh * hh;`);
+};
+const GRASS = 18000;
+const grass = new THREE.InstancedMesh(bladeGeo, grassMat, GRASS);
+grass.receiveShadow = true;
+const greens = ['#5f7a3a', '#6f8a40', '#7d8f45', '#94a456', '#a8a065', '#56702f'].map((c) => new THREE.Color(c));
+const dummy = new THREE.Object3D();
+const half = SIZE / 2 - 0.05;
+let gi = 0;
+while (gi < GRASS) {
+  const x = R(-half, half), z = R(-half, half);
+  const onSlab = Math.abs(x - SLAB.x) < SLAB.w / 2 && Math.abs(z - SLAB.z) < SLAB.d / 2;
+  // On the slab only along its edges and cracks — weeds through concrete.
+  const edge = Math.min(SLAB.w / 2 - Math.abs(x - SLAB.x), SLAB.d / 2 - Math.abs(z - SLAB.z));
+  if (onSlab && (edge > 0.12 || rand() > 0.5)) continue;
+  const tall = Math.abs(z + 1.62) < 0.5 || Math.hypot(x - POLE.x, z - POLE.z) < 0.6; // rail bed and pole base grow wild
+  dummy.position.set(x, onSlab ? 0.08 : 0, z);
+  dummy.rotation.set(R(-0.25, 0.25), rand() * Math.PI, R(-0.25, 0.25));
+  const s = R(0.35, 0.85) * (tall ? 1.7 : 1) * (onSlab ? 0.6 : 1);
+  dummy.scale.set(s, s, s);
+  dummy.updateMatrix();
+  grass.setMatrixAt(gi, dummy.matrix);
+  grass.setColorAt(gi, greens[Math.floor(rand() * greens.length)]);
+  gi++;
+}
+scene.add(grass);
+
+// small flowers in the long grass
+const flowerGeo = new THREE.IcosahedronGeometry(0.018, 0);
+const flowers = new THREE.InstancedMesh(flowerGeo, new THREE.MeshStandardMaterial({ roughness: 0.6 }), 140);
+const petals = ['#fdf3c6', '#fffdf6', '#f2c14e'].map((c) => new THREE.Color(c));
+for (let i = 0; i < 140; i++) {
+  let x, z;
+  do { x = R(-half, half); z = R(-half, half); } while (Math.abs(x - SLAB.x) < SLAB.w / 2 && Math.abs(z - SLAB.z) < SLAB.d / 2);
+  dummy.position.set(x, R(0.1, 0.2), z);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.setScalar(R(0.7, 1.3));
+  dummy.updateMatrix();
+  flowers.setMatrixAt(i, dummy.matrix);
+  flowers.setColorAt(i, petals[i % 3]);
+}
+scene.add(flowers);
+
+// --- vines climbing the machine's left side and the pole -----------------------------------------
+const vineMat = std('#3f5a2a', 0.8);
+const leafGeo = new THREE.PlaneGeometry(0.05, 0.035);
+leafGeo.translate(0.025, 0, 0);
+const leafMat = new THREE.MeshStandardMaterial({ color: '#557a35', roughness: 0.7, side: THREE.DoubleSide });
+const leaves = new THREE.InstancedMesh(leafGeo, leafMat, 600);
+leaves.castShadow = true;
+let li = 0;
+function vine(localPts, space) {
+  const pts = localPts.map((p) => (space ? space.localToWorld(new THREE.Vector3(...p)) : new THREE.Vector3(...p)));
+  const curve = new THREE.CatmullRomCurve3(pts);
+  const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 80, 0.007, 5), vineMat);
+  m.castShadow = true;
+  scene.add(m);
+  for (let i = 0; i < 70 && li < 600; i++) {
+    const t = i / 70;
+    const p = curve.getPointAt(t);
+    dummy.position.copy(p);
+    dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+    dummy.scale.setScalar(R(0.7, 1.4));
+    dummy.updateMatrix();
+    leaves.setMatrixAt(li++, dummy.matrix);
+  }
+}
+// Rig-local points: up the right flank (x = +0.49, the side the camera sees) and over the roof edge.
+vine([[0.5, 0.0, 0.1], [0.5, 0.25, 0.0], [0.49, 0.5, -0.15], [0.49, 0.8, -0.05], [0.49, 1.05, -0.25], [0.46, 1.22, -0.35], [0.3, 1.24, -0.42]], q.rig);
+vine([[0.5, 0.0, -0.4], [0.49, 0.3, -0.45], [0.49, 0.55, -0.3], [0.5, 0.7, -0.5]], q.rig);
+vine([[POLE.x + 0.06, 0, POLE.z], [POLE.x + 0.07, 0.6, POLE.z + 0.03], [POLE.x - 0.02, 1.2, POLE.z + 0.07], [POLE.x + 0.06, 1.8, POLE.z]]);
+leaves.count = li;
+scene.add(leaves);
+
+// --- fireflies -------------------------------------------------------------------------------------
+const FLIES = 90;
+const flyPos = new Float32Array(FLIES * 3);
+const flySeed = [];
+for (let i = 0; i < FLIES; i++) flySeed.push([R(-half, half), R(0.15, 1.6), R(-half, half), R(0, 6.28), R(0.4, 1.1)]);
+const flyGeo = new THREE.BufferGeometry();
+flyGeo.setAttribute('position', new THREE.BufferAttribute(flyPos, 3));
+const flySprite = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,240,190,1)');
+  g.addColorStop(0.3, 'rgba(255,210,120,.6)');
+  g.addColorStop(1, 'rgba(255,200,100,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(c);
+})();
+const flies = new THREE.Points(flyGeo, new THREE.PointsMaterial({
+  map: flySprite, size: 0.16, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: '#ffd58a',
+}));
+scene.add(flies);
+
+// --- the terminal on the screen -----------------------------------------------------------------------
+// Fiction, but no invented figures: the only "number" it prints is the claim
+// Quadra actually makes — it holds no keys.
+const LINES = [
+  ['quadra os 1.0 · base 8453', '#6f8cff'],
+  ['', ''],
+  ['> scan --for private-keys', '#fffdf6'],
+  ['  found: 0', '#fdf3c6'],
+  ['', ''],
+  ['> nothing here can sign.', '#fffdf6'],
+  ['> still running.', '#fffdf6'],
+];
+const TYPE_START = 1.2, CPS = 16; // characters per second
+function drawTerminal(t) {
+  q.screen.paint((ctx, w, h) => {
+    ctx.fillStyle = '#081046';
+    ctx.fillRect(0, 0, w, h);
+    ctx.font = '700 30px "JetBrains Mono", monospace';
+    let budget = Math.max(0, (t - TYPE_START) * CPS);
+    let cx = 28, cy = 62, done = true;
+    for (const [text, color] of LINES) {
+      const n = Math.min(text.length, Math.floor(budget));
+      budget -= text.length + 3; // a short pause at each line end
+      ctx.fillStyle = color || '#fffdf6';
+      ctx.fillText(text.slice(0, n), 28, cy);
+      if (n < text.length) { cx = 28 + ctx.measureText(text.slice(0, n)).width; done = false; break; }
+      cx = 28 + ctx.measureText(text).width;
+      cy += 48;
+    }
+    if (done) cy -= 48;
+    if (Math.floor(t * 2.2) % 2 === 0) {
+      ctx.fillStyle = '#fffdf6';
+      ctx.fillRect(cx + 4, cy - 24, 16, 30);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
+  });
+}
+
+// --- post --------------------------------------------------------------------------------------------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.55, 0.5, 0.86));
+composer.addPass(new OutputPass());
+
+// --- camera: a slow drift around the iso angle, closing the loop exactly -------------------------
+function cameraAt(t) {
+  const a = (t / LOOP) * Math.PI * 2;
+  const yaw = Math.PI / 4 + Math.sin(a) * 0.22;
+  const r = 12;
+  return {
+    pos: new THREE.Vector3(LOOK.x + Math.sin(yaw) * r * 0.78, LOOK.y + r * 0.62, LOOK.z + Math.cos(yaw) * r * 0.78),
+    zoom: 1.0 + (1 - Math.cos(a)) * 0.06,
+  };
+}
+
+let paused = false, userDriving = false, clock = 0, last = performance.now();
+controls.addEventListener('start', () => { userDriving = true; });
+function setPaused(v) {
+  paused = v;
+  document.getElementById('btn-pause').setAttribute('aria-pressed', String(v));
+}
+document.getElementById('btn-pause').addEventListener('click', () => setPaused(!paused));
+addEventListener('keydown', (e) => {
+  if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
+  else if (e.key.toLowerCase() === 'r') { clock = 0; userDriving = false; }
+  else if (e.key.toLowerCase() === 'h') document.body.classList.toggle('clean');
+});
+addEventListener('resize', () => {
+  fitCamera();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+window.__seek = (s) => { clock = s; userDriving = false; return clock; };
+
+const c0 = cameraAt(0);
+camera.position.copy(c0.pos);
+controls.target.copy(LOOK);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!paused) clock = (clock + dt) % LOOP;
+  uTime.value = clock * (Math.PI * 2 / LOOP) * 3; // wind phase also closes the loop
+
+  for (let i = 0; i < FLIES; i++) {
+    const [x, y, z, ph, sp] = flySeed[i];
+    const a = (clock / LOOP) * Math.PI * 2 * (sp > 0.75 ? 2 : 1) + ph;
+    flyPos[i * 3] = x + Math.sin(a) * 0.25;
+    flyPos[i * 3 + 1] = y + Math.sin(a * 2) * 0.12;
+    flyPos[i * 3 + 2] = z + Math.cos(a) * 0.25;
+  }
+  flyGeo.attributes.position.needsUpdate = true;
+  flies.material.opacity = 0.75 + Math.sin(clock * 5) * 0.15;
+
+  if (!userDriving) {
+    const c = cameraAt(clock);
+    camera.position.copy(c.pos);
+    camera.zoom = c.zoom;
+    camera.updateProjectionMatrix();
+    controls.target.copy(LOOK);
+  }
+  controls.update();
+  q.update(dt);
+  drawTerminal(clock);
+  composer.render();
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

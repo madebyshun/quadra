@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Segmented Burn Meter</title>
+
+<g stroke="#24221e" stroke-width="1.5" stroke-linejoin="round">
+  <rect x="34" y="72" width="258" height="96" fill="#24221e"/>
+  <rect x="28" y="66" width="258" height="96" fill="#fbf9f3"/>
+  <rect x="28" y="66" width="258" height="24" fill="#e4e0d5"/>
+  <circle cx="42" cy="78" r="4" fill="#0a3dff"/>
+  <path d="M54 78h88" stroke="#24221e" stroke-width="1.6"/>
+  <rect x="234" y="72" width="42" height="12" fill="#0a3dff"/>
+  <!-- 12 Beveled Progress Blocks -->
+  <rect x="40.0" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="59.8" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="79.6" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="99.4" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="119.2" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="139.0" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="158.8" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="178.6" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="198.4" y="108" width="14.5" height="36" fill="#0a3dff"/><rect x="218.2" y="108" width="14.5" height="36" fill="#fdf3c6"/><rect x="238.0" y="108" width="14.5" height="36" fill="#ede8dd"/><rect x="257.8" y="108" width="14.5" height="36" fill="#ede8dd"/>
+</g>
+</svg>

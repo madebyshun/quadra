@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Orderbook Depth Ladder</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.45" stroke-linejoin="round">
+  <rect x="38" y="42" width="248" height="156" fill="#24221e"/>
+  <rect x="34" y="38" width="248" height="156" fill="#fbf9f3"/>
+  <line x1="158" y1="48" x2="158" y2="184" stroke="#24221e" stroke-width="1.4" stroke-dasharray="3 3"/>
+  <!-- Bids (Left) -->
+  <rect x="116" y="56" width="42" height="22" fill="#0a3dff"/>
+  <rect x="90" y="86" width="68" height="22" fill="#0a3dff"/>
+  <rect x="66" y="116" width="92" height="22" fill="url(#ht)"/>
+  <rect x="48" y="146" width="110" height="22" fill="#fdf3c6"/>
+  <!-- Asks (Right) -->
+  <rect x="158" y="56" width="36" height="22" fill="#f4f0e6"/>
+  <rect x="158" y="86" width="62" height="22" fill="#f4f0e6"/>
+  <rect x="158" y="116" width="86" height="22" fill="#f4f0e6"/>
+  <rect x="158" y="146" width="110" height="22" fill="#d6342b"/>
+  <!-- Center spread pill -->
+  <rect x="142" y="174" width="32" height="12" rx="2" fill="#24221e"/>
+  <path d="M150 180h16" stroke="#fffdf6" stroke-width="1.4"/>
+</g>
+</svg>

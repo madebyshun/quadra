@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Hardware Signer Dongle</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="164" cy="176" rx="108" ry="11" fill="url(#ht-soft)" stroke="none"/>
+  <!-- USB Plug -->
+  <rect x="44" y="102" width="38" height="36" fill="#e4e0d5"/>
+  <rect x="54" y="110" width="12" height="7" fill="#24221e"/>
+  <rect x="54" y="123" width="12" height="7" fill="#24221e"/>
+  <!-- Dongle Body -->
+  <rect x="86" y="88" width="194" height="72" rx="10" fill="#24221e"/>
+  <rect x="82" y="84" width="194" height="72" rx="10" fill="#fbf9f3"/>
+  <!-- Cobalt OLED Screen -->
+  <rect x="102" y="98" width="108" height="44" rx="4" fill="#171b29"/>
+  <path d="M118 120l10 10 22-22" fill="none" stroke="#0a3dff" stroke-width="3.2"/>
+  <path d="M164 114h32M164 126h22" fill="none" stroke="#fffdf6" stroke-width="2"/>
+  <!-- Tactile Confirm Button -->
+  <circle cx="244" cy="120" r="14" fill="#fdf3c6"/>
+  <circle cx="244" cy="120" r="6" fill="#0a3dff" stroke="none"/>
+</g>
+</svg>

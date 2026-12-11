@@ -37,7 +37,18 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/guidebook",
+      "destination": "/guidebook/",
+      "permanent": true
+    }
+  ],
   "rewrites": [
+    {
+      "source": "/guidebook/3d",
+      "destination": "/guidebook/q001-3d.html"
+    },
     {
       "source": "/launchpad/:kind(t|token)/:address(0x[0-9a-fA-F]{40})",
       "destination": "/api/token-og/:address?view=launchpad"
@@ -53,7 +64,7 @@
       "destination": "/api/token-og/:address?view=launch"
     },
     {
-      "source": "/((?!api/|_vercel/|k/|w/|base-wrapped-2026|llms\\.txt).*)",
+      "source": "/((?!api/|_vercel/|k/|w/|guidebook(?:/|$)|base-wrapped-2026|llms\\.txt).*)",
       "destination": "/index.html"
     },
     {

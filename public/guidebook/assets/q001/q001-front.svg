@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
+<title>Q-001 · front</title>
+<defs>
+  <pattern id="dots-fine" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+    <rect width="3.2" height="3.2" fill="#ede8dd"/>
+    <circle cx="1.6" cy="1.6" r=".72" fill="#0a3dff" opacity=".82"/>
+  </pattern>
+  <pattern id="dots-dense" width="3.2" height="3.2" patternUnits="userSpaceOnUse">
+    <circle cx="1.6" cy="1.6" r="1.05" fill="#0a3dff" opacity=".55"/>
+  </pattern>
+  <pattern id="shadow-dots" width="3.6" height="3.6" patternUnits="userSpaceOnUse">
+    <circle cx="1.8" cy="1.8" r=".88" fill="#0a3dff" opacity=".52"/>
+  </pattern>
+  <radialGradient id="crt-blue" cx="46%" cy="48%" r="62%">
+    <stop offset="0%" stop-color="#194bff"/>
+    <stop offset="68%" stop-color="#0a3dff"/>
+    <stop offset="100%" stop-color="#1621a8"/>
+  </radialGradient>
+</defs>
+<ellipse cx="154" cy="205" rx="76" ry="11" fill="url(#shadow-dots)"/>
+<g stroke="#24221e" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="M109.0,198.4Q109.0,203.0 113.6,203.0L186.4,203.0Q191.0,203.0 191.0,198.4L191.0,193.6Q191.0,189.0 186.4,189.0L113.6,189.0Q109.0,189.0 109.0,193.6Z" fill="#dad3c5"/><path d="M103.0,184.4Q103.0,189.0 107.6,189.0L192.4,189.0Q197.0,189.0 197.0,184.4L197.0,71.6Q197.0,67.0 192.4,67.0L107.6,67.0Q103.0,67.0 103.0,71.6Z" fill="#faf7ef"/><g transform="matrix(1.000 0.000 0.000 1.000 103.000 67.000)">
+      <rect x="9" y="10" width="76" height="68" rx="8" fill="#e5dfd2" stroke="none"/>
+      <path d="M10 17C10 12.5 13 10 17 10H77C81 10 84 12.5 84 17V21H10Z" fill="#cfc8ba" stroke="none"/>
+      <rect x="14" y="15" width="66" height="57" rx="6.5" fill="url(#crt-blue)" stroke="#24221e" stroke-width="1.5"/>
+      <path d="M18 22h58M18 27h58M18 32h58M18 37h58M18 42h58M18 47h58M18 52h58M18 57h58M18 62h58" stroke="#1824b5" stroke-width="0.7" opacity=".42"/>
+      <path d="M20 26l19-7m-19 12 31-12" stroke="#fffdf6" stroke-width="1.15" opacity=".42"/>
+      <path d="M0 93H94" stroke="#565049" stroke-width="1.05"/>
+      <rect x="46" y="91.5" width="36" height="3.2" rx="1" fill="#24221e" stroke="none"/>
+      <circle cx="85.5" cy="93.1" r="0.9" fill="#24221e" stroke="none"/>
+      <rect x="11" y="83" width="7.5" height="7.5" rx="1.2" fill="#0a3dff" stroke="none"/>
+      <circle cx="14.7" cy="86.4" r="1.65" fill="none" stroke="#fffdf6" stroke-width="1"/>
+      <path d="M16.35 86.4v2.7" stroke="#fffdf6" stroke-width="1"/>
+    </g></g>
+</svg>

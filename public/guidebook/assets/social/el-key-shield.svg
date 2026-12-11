@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Zero-Custody Key Shield</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="160" cy="204" rx="64" ry="9" fill="url(#ht-soft)" stroke="none"/>
+  <path d="M164 40 L222 62 V118 C222 156 196 182 164 198 C132 182 106 156 106 118 V62 Z" fill="#24221e"/>
+  <path d="M160 36 L218 58 V114 C218 152 192 178 160 194 C128 178 102 152 102 114 V58 Z" fill="#fdf3c6"/>
+  <path d="M160 52 L204 69 V112 C204 142 184 163 160 176 C136 163 116 142 116 112 V69 Z" fill="#0a3dff"/>
+  <circle cx="160" cy="100" r="14" fill="#fffdf6"/>
+  <circle cx="160" cy="100" r="5" fill="#0a3dff" stroke="none"/>
+  <path d="M160 114V146M160 132H172M160 142H169" fill="none" stroke="#fffdf6" stroke-width="3"/>
+</g>
+</svg>

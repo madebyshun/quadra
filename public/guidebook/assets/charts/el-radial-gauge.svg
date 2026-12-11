@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Pre-Sign Risk Gauge</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round">
+  <ellipse cx="160" cy="186" rx="92" ry="10" fill="url(#ht-soft)" stroke="none"/>
+  <!-- Gauge body -->
+  <path d="M72 168 A88 88 0 0 1 248 168 Z" fill="#fffdf6"/>
+  <!-- 3 Colored risk zones -->
+  <path d="M84 168 A76 76 0 0 1 132 97 L144 126 A44 44 0 0 0 116 168 Z" fill="#0a3dff"/>
+  <path d="M132 97 A76 76 0 0 1 188 97 L176 126 A44 44 0 0 0 144 126 Z" fill="#fdf3c6"/>
+  <path d="M188 97 A76 76 0 0 1 236 168 L204 168 A44 44 0 0 0 176 126 Z" fill="#d6342b"/>
+  <!-- Needle pointing to safe cobalt -->
+  <path d="M160 168 L114 114" stroke="#24221e" stroke-width="3.2"/>
+  <circle cx="160" cy="168" r="10" fill="#24221e"/>
+  <circle cx="160" cy="168" r="4" fill="#fffdf6" stroke="none"/>
+</g>
+</svg>

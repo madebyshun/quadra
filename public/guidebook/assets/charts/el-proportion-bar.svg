@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240" role="img">
+<title>Element · Split Proportion Bar</title>
+<defs>
+  <pattern id="ht" width="4.5" height="4.5" patternUnits="userSpaceOnUse"><circle cx="2.25" cy="2.25" r="0.95" fill="#0a3dff" opacity=".72"/></pattern>
+  <pattern id="ht-soft" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2.5" cy="2.5" r="0.85" fill="#0a3dff" opacity=".35"/></pattern>
+</defs>
+<g stroke="#24221e" stroke-width="1.5" stroke-linejoin="round">
+  <rect x="30" y="182" width="260" height="10" fill="url(#ht-soft)" stroke="none"/>
+  <!-- Top 80/20 bar -->
+  <rect x="34" y="54" width="256" height="44" fill="#24221e"/>
+  <rect x="30" y="50" width="256" height="44" fill="#fdf3c6"/>
+  <rect x="30" y="50" width="194" height="44" fill="#0a3dff"/>
+  <path d="M40 60h34M40 68h18" stroke="#fffdf6" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M234 60h22" stroke="#24221e" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- Bottom 17/83 bar -->
+  <rect x="34" y="118" width="256" height="32" fill="#24221e"/>
+  <rect x="30" y="114" width="256" height="32" fill="#f4f0e6"/>
+  <rect x="30" y="114" width="58" height="32" fill="#0a3dff"/>
+  <rect x="88" y="114" width="198" height="32" fill="url(#ht-soft)" stroke="none"/>
+  <rect x="30" y="114" width="256" height="32" fill="none"/>
+  <!-- Precision Ruler -->
+  <path d="M30 174H286M30 168v10M94 170v8M158 168v10M222 170v8M286 168v10" fill="none" stroke="#565049" stroke-width="1.2"/>
+</g>
+</svg>
